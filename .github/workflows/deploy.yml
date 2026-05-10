@@ -75,12 +75,15 @@ jobs:
               cp "$RELEASE_DIR/data/app-state.json" "$APP_DIR/data/app-state.json"
             fi
 
-            rsync -a --delete \
-              --exclude ".env.local" \
-              --exclude ".env.*.local" \
-              --exclude "data/app-state.json" \
-              --exclude "ecosystem.config.js" \
-              "$RELEASE_DIR"/ "$APP_DIR"/
+            find "$APP_DIR" -mindepth 1 \
+              ! -path "$APP_DIR/.env.local" \
+              ! -path "$APP_DIR/.env.*.local" \
+              ! -path "$APP_DIR/data" \
+              ! -path "$APP_DIR/data/*" \
+              ! -path "$APP_DIR/ecosystem.config.js" \
+              -exec rm -rf {} +
+
+            cp -a "$RELEASE_DIR"/. "$APP_DIR"/
 
             cd "$APP_DIR"
             npm ci --omit=dev

@@ -1,6 +1,32 @@
 # Deployment
 
-Production deploys are intended to build in GitHub Actions and deploy the compiled app to the small VM. The current workflow keeps compatibility with the server's existing PM2 `next start --port 3000` production config.
+Production deploys are currently paused. The app is intended to run locally during development, and the VM should not be treated as the active runtime target.
+
+The GitHub Actions deploy workflow is manual-only via `workflow_dispatch`; pushes to `main` do not deploy.
+
+## Local Development
+
+Run the local app with:
+
+```powershell
+npm run dev:local
+```
+
+That starts Next on:
+
+- `http://localhost:3001`
+
+The existing helper script also starts the same local dev server:
+
+```powershell
+.\start-dev.ps1
+```
+
+## Remote Status
+
+The `language-tool` PM2 process on the VM has been deleted and the empty PM2 process list saved, so `language.informededucation.com` is no longer expected to serve this app.
+
+If remote deployment is needed again later, manually run the `Build and deploy` workflow from GitHub Actions.
 
 ## GitHub Secret
 

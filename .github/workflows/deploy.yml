@@ -1,0 +1,94 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Package build artifact
+        run: |
+          tar \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='node_modules' \
+            --exclude='.env.local' \
+            --exclude='.env.*.local' \
+            --exclude='data/app-state.json' \
+            --exclude='ecosystem.config.js' \
+            -czf language-tool.tar.gz .
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H 141.147.118.120 >> ~/.ssh/known_hosts
+
+      - name: Upload artifact
+        run: |
+          scp -i ~/.ssh/deploy_key language-tool.tar.gz ubuntu@141.147.118.120:/tmp/language-tool.tar.gz
+
+      - name: Deploy on server
+        run: |
+          ssh -i ~/.ssh/deploy_key ubuntu@141.147.118.120 'set -euo pipefail
+            APP_DIR=/home/ubuntu/language-tool
+            RELEASE_DIR=/tmp/language-tool-release
+
+            rm -rf "$RELEASE_DIR"
+            mkdir -p "$RELEASE_DIR"
+            tar -xzf /tmp/language-tool.tar.gz -C "$RELEASE_DIR"
+
+            mkdir -p "$APP_DIR/data"
+            if [ ! -f "$APP_DIR/data/app-state.json" ] && [ -f "$RELEASE_DIR/data/app-state.json" ]; then
+              cp "$RELEASE_DIR/data/app-state.json" "$APP_DIR/data/app-state.json"
+            fi
+
+            rsync -a --delete \
+              --exclude ".env.local" \
+              --exclude ".env.*.local" \
+              --exclude "data/app-state.json" \
+              --exclude "ecosystem.config.js" \
+              "$RELEASE_DIR"/ "$APP_DIR"/
+
+            cd "$APP_DIR"
+            npm ci --omit=dev
+
+            if pm2 describe language-tool >/dev/null 2>&1; then
+              pm2 restart language-tool --update-env
+            else
+              pm2 start ecosystem.config.js
+            fi
+            pm2 save
+
+            rm -rf "$RELEASE_DIR" /tmp/language-tool.tar.gz
+          '

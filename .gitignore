@@ -1,0 +1,9 @@
+.env.local
+.env.*.local
+.local
+.claude
+CLAUDE_CODE_STATUS.md
+node_modules
+.next
+*.tsbuildinfo
+data/app-state.json

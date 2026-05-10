@@ -75,13 +75,16 @@ jobs:
               cp "$RELEASE_DIR/data/app-state.json" "$APP_DIR/data/app-state.json"
             fi
 
-            find "$APP_DIR" -mindepth 1 \
-              ! -path "$APP_DIR/.env.local" \
-              ! -path "$APP_DIR/.env.*.local" \
-              ! -path "$APP_DIR/data" \
-              ! -path "$APP_DIR/data/*" \
-              ! -path "$APP_DIR/ecosystem.config.js" \
-              -exec rm -rf {} +
+            for path in "$APP_DIR"/* "$APP_DIR"/.[!.]* "$APP_DIR"/..?*; do
+              [ -e "$path" ] || continue
+              name="$(basename "$path")"
+              case "$name" in
+                .env.local|.env.*.local|data|ecosystem.config.js)
+                  continue
+                  ;;
+              esac
+              rm -rf -- "$path"
+            done
 
             cp -a "$RELEASE_DIR"/. "$APP_DIR"/
 

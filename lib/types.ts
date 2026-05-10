@@ -94,11 +94,26 @@ export interface Exercise {
   passageMeta?: Record<string, string>;
 }
 
+export interface LessonIntro {
+  overview: string;
+  revises: string[];
+  practices: string[];
+  introduces: string[];
+  connection: string;
+  preparesFor: string;
+  languageNote?: string;
+  supportTerms?: {
+    term: string;
+    meaning: string;
+  }[];
+}
+
 export interface Lesson {
   id: string;
   sectionId: string;
   title: string;
   cefrBand: CEFRBand;
+  unitIntro?: LessonIntro;
   targetSkills: string[];
   prerequisiteTags: string[];
   published: boolean;

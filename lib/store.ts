@@ -41,8 +41,9 @@ function migrateState(state: AppState): AppState {
       ? {
           ...fallback,
           ...lesson,
-          targetSkills: lesson.targetSkills ?? fallback.targetSkills,
-          prerequisiteTags: lesson.prerequisiteTags ?? fallback.prerequisiteTags,
+          targetSkills: fallback.targetSkills ?? lesson.targetSkills,
+          prerequisiteTags: fallback.prerequisiteTags ?? lesson.prerequisiteTags,
+          unitIntro: fallback.unitIntro ?? lesson.unitIntro,
           itemIds: lesson.itemIds ?? fallback.itemIds,
           grammarPatternIds: lesson.grammarPatternIds ?? fallback.grammarPatternIds,
           exerciseIds: lesson.exerciseIds ?? fallback.exerciseIds

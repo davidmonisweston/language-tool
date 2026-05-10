@@ -17,6 +17,69 @@ interface Props {
   exercises: Exercise[];
 }
 
+function UnitIntroCard({ lesson }: { lesson: Lesson }) {
+  const intro = lesson.unitIntro;
+  if (!intro) return null;
+
+  const sections = [
+    { label: "Revises", items: intro.revises },
+    { label: "Practises", items: intro.practices },
+    { label: "Introduces", items: intro.introduces },
+  ].filter((section) => section.items.length > 0);
+
+  return (
+    <div className="unit-intro">
+      <div className="unit-intro-main">
+        <p className="section-title">Unit preview</p>
+        <h2>What this unit is doing</h2>
+        <p>{intro.overview}</p>
+      </div>
+      <div className="unit-intro-grid">
+        {sections.map((section) => (
+          <div key={section.label} className="unit-intro-panel">
+            <strong>{section.label}</strong>
+            <ul>
+              {section.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="unit-intro-path">
+        <div>
+          <span>Builds from</span>
+          <p>{intro.connection}</p>
+        </div>
+        <div>
+          <span>Prepares for</span>
+          <p>{intro.preparesFor}</p>
+        </div>
+      </div>
+      {(intro.languageNote || intro.supportTerms?.length) ? (
+        <div className="unit-language-support">
+          {intro.languageNote ? (
+            <div>
+              <span>Task language</span>
+              <p>{intro.languageNote}</p>
+            </div>
+          ) : null}
+          {intro.supportTerms?.length ? (
+            <dl>
+              {intro.supportTerms.map((item) => (
+                <React.Fragment key={item.term}>
+                  <dt>{item.term}</dt>
+                  <dd>{item.meaning}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function PassageBlock({ exercise }: { exercise: Exercise }) {
   const { passageType, passageText, passageMeta } = exercise;
   if (!passageText) return null;
@@ -125,7 +188,10 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   const router = useRouter();
   const currentExercise = exercises[session.currentStepIndex];
   const previousInputExercise =
-    currentExercise.stepType === "noticing" || currentExercise.stepType === "comprehension_task"
+    currentExercise.stepType === "noticing"
+      || currentExercise.stepType === "comprehension_task"
+      || currentExercise.stepType === "focus_on_form"
+      || currentExercise.stepType === "controlled_practice"
       ? [...exercises.slice(0, session.currentStepIndex)].reverse().find((exercise) => exercise.stepType === "input")
       : null;
   const previousProductionExercise =
@@ -589,6 +655,13 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     );
   }
 
+  function isCleanSuccess(feedbackEvent: FeedbackEvent) {
+    return !feedbackEvent.retryRequested
+      && !feedbackEvent.correctionNote
+      && !feedbackEvent.annotatedAnswer
+      && feedbackEvent.nextAction === "advance";
+  }
+
   return (
     <div className="page">
       <section className="hero">
@@ -625,6 +698,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
             </div>
           </div>
         ) : null}
+        <UnitIntroCard lesson={lesson} />
       </section>
 
       <section className="card stack" data-step={currentExercise.stepType}>
@@ -721,6 +795,15 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
             <p className="small"><strong>Focus on form:</strong> Look back at the target construction from this lesson before answering.</p>
           </div>
         ) : null}
+        {(currentExercise.stepType === "focus_on_form" || currentExercise.stepType === "controlled_practice") && previousInputExercise?.passageText ? (
+          <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
+            <div className="stack">
+              <strong>Source text</strong>
+              <p className="muted small">Use this text to answer the task.</p>
+              <PassageBlock exercise={previousInputExercise} />
+            </div>
+          </div>
+        ) : null}
         {currentExercise.stepType === "controlled_practice" ? (
           <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--panel-strong)" }}>
             <p className="small"><strong>Controlled practice:</strong> Use the target form accurately. Aim for a complete, correct sentence.</p>
@@ -734,21 +817,26 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
         {currentExercise.interactionMode === "listen_type" && currentExercise.transcript && transcriptVisible ? <p className="muted small">Transcript: {currentExercise.transcript}</p> : null}
         <form className="stack" onSubmit={handleAttempt}>
           {currentExercise.interactionMode === "speak_response" ? (
-            <div className="row wrap" role="tablist" aria-label="Answer mode">
-              <button type="button" className={`button${answerMode === "text" ? "" : " secondary"}`} onClick={() => setAnswerMode("text")} aria-pressed={answerMode === "text"}>
-                Written answer
-              </button>
-              <button
-                type="button"
-                className={`button${answerMode === "audio" ? "" : " secondary"}`}
-                onClick={() => setAnswerMode("audio")}
-                aria-pressed={answerMode === "audio"}
-                disabled={!localWhisperSupported}
-                title={localWhisperSupported ? undefined : "Use Written answer on iPhone."}
-              >
-                Spoken answer
-              </button>
-            </div>
+            <>
+              <div className="row wrap" role="tablist" aria-label="Answer mode">
+                <button type="button" className={`button${answerMode === "text" ? "" : " secondary"}`} onClick={() => setAnswerMode("text")} aria-pressed={answerMode === "text"}>
+                  Written answer
+                </button>
+                <button
+                  type="button"
+                  className={`button${answerMode === "audio" ? "" : " secondary"}`}
+                  onClick={() => setAnswerMode("audio")}
+                  aria-pressed={answerMode === "audio"}
+                  disabled={!localWhisperSupported}
+                  title={localWhisperSupported ? undefined : "Use Written answer on iPhone."}
+                >
+                  Spoken answer
+                </button>
+              </div>
+              {!localWhisperSupported ? (
+                <p className="muted small">This is a speaking-practice step, but iPhone speech transcription is not reliable yet. Use Written answer on this device.</p>
+              ) : null}
+            </>
           ) : null}
           {isClozeExercise ? (
             <label className="field">
@@ -811,13 +899,13 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
 
       {feedback ? (
         <section ref={feedbackRef} className={`card feedback${feedback.retryRequested ? " error" : ""}`}>
-          <h3>Feedback</h3>
-          {feedback.gradingSource && currentExercise.stepType !== "feedback" ? <p className="small muted">Graded by: {feedback.gradingSource === "anthropic" ? "Anthropic" : "Rule-based fallback"}</p> : null}
-          <p>{feedback.hint}</p>
+          <h3>{isCleanSuccess(feedback) ? "✓ Correct" : "Feedback"}</h3>
+          {feedback.gradingSource && currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">Graded by: {feedback.gradingSource === "anthropic" ? "Anthropic" : "Rule-based fallback"}</p> : null}
+          {!isCleanSuccess(feedback) ? <p>{feedback.hint}</p> : null}
           {renderAnnotatedFeedback(feedback)}
-          {currentExercise.stepType !== "feedback" ? <p className="small muted">Model: {feedback.modelAnswer}</p> : null}
+          {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">Model: {feedback.modelAnswer}</p> : null}
           {feedback.correctionNote ? <p className="small">{feedback.correctionNote}</p> : null}
-          <p className="small">{feedback.explanation}</p>
+          {!isCleanSuccess(feedback) ? <p className="small">{feedback.explanation}</p> : null}
           {feedback.retryRequested ? (
             <div className="feedback-help stack">
               <div className="row wrap">
@@ -846,7 +934,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
             </div>
           ) : null}
           <div className="row wrap">
-            <span className="pill">Next action: {feedback.nextAction}</span>
+            {!isCleanSuccess(feedback) ? <span className="pill">Next action: {feedback.nextAction}</span> : null}
             {!feedback.retryRequested ? (
               <button
                 className={`button ${currentExercise.stepType === "reflection" ? "success" : currentExercise.stepType === "transfer" ? "" : "secondary"}`}

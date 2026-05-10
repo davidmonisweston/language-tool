@@ -31,12 +31,13 @@
 html { font-size: 16px; -webkit-text-size-adjust: 100%; }
 
 body {
-  font-family: var(--font-nunito), 'Nunito', 'Segoe UI', sans-serif;
+  font-family: var(--font-nunito), 'Nunito', 'Segoe UI', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   font-size: 1rem;
   line-height: 1.6;
   color: var(--ink);
   background: var(--bg);
   min-height: 100vh;
+  font-variant-emoji: emoji;
 }
 
 a { color: inherit; text-decoration: none; }
@@ -79,6 +80,16 @@ img { max-width: 100%; }
   letter-spacing: -0.02em;
   padding: 4px 12px 20px;
   display: block;
+}
+
+.brand-flag {
+  width: 1.1em;
+  height: 0.73em;
+  display: inline-block;
+  vertical-align: -0.08em;
+  margin-right: 0.42em;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
 }
 
 .brand small {
@@ -196,6 +207,90 @@ img { max-width: 100%; }
   color: var(--muted);
   margin-top: 6px;
   font-size: 0.95rem;
+}
+
+.unit-intro {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: var(--radius);
+  border: 1px solid #BFD7FF;
+  background:
+    radial-gradient(circle at top left, rgba(90, 103, 216, 0.14), transparent 34%),
+    linear-gradient(135deg, #FFFFFF 0%, #F7FBFF 52%, #EEF6FF 100%);
+  box-shadow: var(--shadow-xs);
+}
+
+.unit-intro-main { max-width: 680px; }
+
+.unit-intro-main h2 {
+  margin-top: 4px;
+  font-size: 1.15rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.unit-intro-main p:last-child {
+  color: var(--ink-2);
+  font-size: 1rem;
+}
+
+.unit-intro-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.unit-intro-panel {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(90, 103, 216, 0.16);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.unit-intro-panel strong {
+  display: block;
+  color: var(--primary-dark);
+  font-size: 0.86rem;
+  margin-bottom: 6px;
+}
+
+.unit-intro-panel ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.unit-intro-path {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.unit-intro-path div {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(235, 244, 255, 0.78);
+}
+
+.unit-intro-path span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.unit-intro-path p {
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  line-height: 1.4;
 }
 
 /* ── Cards ──────────────────────────────────────── */
@@ -629,6 +724,15 @@ img { max-width: 100%; }
   }
 
   .hero h1 { font-size: 1.4rem; }
+
+  .unit-intro {
+    padding: 14px;
+  }
+
+  .unit-intro-grid,
+  .unit-intro-path {
+    grid-template-columns: 1fr;
+  }
 
   .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid.cols-2 { grid-template-columns: 1fr; }

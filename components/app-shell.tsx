@@ -56,7 +56,12 @@ export function AppShell({ children }: PropsWithChildren) {
     <div className="app-shell">
       <aside className="sidebar">
         <span className="brand">
-          🇳🇱 Dutch Tutor
+          <svg className="brand-flag" viewBox="0 0 3 2" aria-hidden="true">
+            <rect width="3" height="2" fill="#21468B" />
+            <rect width="3" height="1.3333" fill="#FFFFFF" />
+            <rect width="3" height="0.6667" fill="#AE1C28" />
+          </svg>
+          Dutch Tutor
           <small>A1 / A2 → B1</small>
         </span>
         <nav className="nav-links" aria-label="Primary">

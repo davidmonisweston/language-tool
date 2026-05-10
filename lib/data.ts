@@ -1,4 +1,4 @@
-import { AppState, CEFRBand, CanDoStatement, CourseSection, Exercise, GrammarPattern, LanguageItem, Lesson, PassageType, PlacementTask, UserProfile } from "@/lib/types";
+import { AppState, CEFRBand, CanDoStatement, CourseSection, Exercise, GrammarPattern, LanguageItem, Lesson, LessonIntro, PassageType, PlacementTask, UserProfile } from "@/lib/types";
 
 type LessonSeed = {
   id: string;
@@ -126,7 +126,7 @@ const chapterSeed: LessonSeed[] = [
     title: "Essential greetings and simple questions",
     cefrBand: "Intro",
     chapterLabel: "Intro Units 1-9",
-    targetSkills: ["reading", "writing", "listening"],
+    targetSkills: ["reading", "writing", "listening", "speaking"],
     prerequisiteTags: [],
     itemIds: ["item-goedemorgen"],
     grammarPatternIds: [],
@@ -267,7 +267,7 @@ const chapterSeed: LessonSeed[] = [
     title: "Familie en relaties",
     cefrBand: "A1 Review",
     chapterLabel: "A1 Units 10-39",
-    targetSkills: ["reading", "writing"],
+    targetSkills: ["reading", "writing", "speaking"],
     prerequisiteTags: ["identity"],
     itemIds: ["item-moeder", "item-vader", "item-broer", "item-zus"],
     grammarPatternIds: ["gp-possessives"],
@@ -300,7 +300,7 @@ const chapterSeed: LessonSeed[] = [
     title: "Jouw huis beschrijven",
     cefrBand: "A1 Review",
     chapterLabel: "A1 Units 10-39",
-    targetSkills: ["reading", "writing"],
+    targetSkills: ["reading", "writing", "speaking"],
     prerequisiteTags: ["housing"],
     itemIds: ["item-kamer", "item-tuin"],
     grammarPatternIds: ["gp-er-is"],
@@ -328,7 +328,7 @@ const chapterSeed: LessonSeed[] = [
     title: "Kunnen, moeten en willen",
     cefrBand: "A1 Review",
     chapterLabel: "A1 Units 40-69",
-    targetSkills: ["writing", "reading"],
+    targetSkills: ["writing", "reading", "speaking"],
     prerequisiteTags: ["present-tense"],
     itemIds: ["item-kunnen", "item-moeten"],
     grammarPatternIds: ["gp-modals-a1"],
@@ -357,7 +357,7 @@ const chapterSeed: LessonSeed[] = [
     title: "Woordvolgorde: inversie na tijdsuitdrukkingen",
     cefrBand: "A1 Review",
     chapterLabel: "A1 Units 40-69",
-    targetSkills: ["writing", "reading"],
+    targetSkills: ["writing", "reading", "speaking"],
     prerequisiteTags: ["present-tense", "word-order"],
     itemIds: ["item-heeft", "item-kunnen"],
     grammarPatternIds: ["gp-inversion"],
@@ -443,7 +443,7 @@ const chapterSeed: LessonSeed[] = [
     title: "Mediation: een verhaal doorgeven",
     cefrBand: "A2 Consolidation",
     chapterLabel: "A2 Units 70-123",
-    targetSkills: ["reading", "writing"],
+    targetSkills: ["reading", "writing", "speaking"],
     prerequisiteTags: ["perfect-tense", "identity"],
     itemIds: ["item-gegaan", "item-gekocht"],
     grammarPatternIds: ["gp-hebben-perfect", "gp-perfect-zijn"],
@@ -457,10 +457,10 @@ const chapterSeed: LessonSeed[] = [
         passageMeta: { title: "Amara's eerste jaar in Nederland" },
         passageText: "Amara Diallo kwam vijf jaar geleden uit Senegal naar Nederland. In het begin was alles moeilijk: de taal, het weer en de cultuur. Maar Amara leerde snel Nederlands en maakte nieuwe vrienden op haar werk in Utrecht. Nu voelt ze zich thuis in Nederland en heeft ze een appartement met een tuin."
       },
-      comprehension_task: { prompt: "Wat heeft Amara in Nederland geleerd? Noem twee dingen uit de tekst.", outputs: ["Nederlands", "vrienden", "taal"], hint: "Kijk naar de derde zin." },
+      comprehension_task: { prompt: "In de derde zin staan twee dingen die Amara hielpen in Nederland. Welke twee zijn dat?", outputs: ["ze leerde snel Nederlands en maakte nieuwe vrienden", "ze leerde snel Nederlands", "ze maakte nieuwe vrienden", "Nederlands en nieuwe vrienden"], hint: "Kijk alleen naar de derde zin: één antwoord gaat over taal, één over mensen." },
       noticing: { prompt: "Welke tijduitdrukking laat zien hoe lang Amara al in Nederland woont?", outputs: ["vijf jaar geleden", "vijf jaar"], hint: "Kijk naar de eerste zin." },
       focus_on_form: { prompt: "Herschrijf de informatie als indirecte rede: 'Amara zegt dat ze...' (gebruik twee dingen uit de tekst)", outputs: ["amara zegt dat ze", "dat ze"], hint: "Amara zegt dat ze + volledige bijzin met werkwoord achteraan." },
-      controlled_practice: { prompt: "Vul het profiel in voor Amara: Naam: ___, Herkomst: ___, Woonplaats nu: ___, Bijzonderheid: ___", outputs: ["Amara", "Senegal", "Nederland", "Utrecht"], hint: "Gebruik de tekst als bron." },
+      controlled_practice: { prompt: "Vul het profiel in voor Amara:\nNaam: ___\nHerkomst: ___\nWoonplaats nu: ___\nWoningtype: ___", outputs: ["Amara", "Senegal", "Utrecht", "een appartement met een tuin"], hint: "Gebruik de tekst als bron." },
       production: { prompt: "Je vriend spreekt geen Nederlands. Schrijf hem/haar 3–4 zinnen in het Nederlands over Amara. Gebruik eigen woorden.", outputs: ["amara", "is", "heeft", "woont"], hint: "Gebruik de perfectum en de derde persoon." },
       transfer: { prompt: "Schrijf nu een formeel kort profiel van Amara voor een inschrijvingsformulier (3–4 zinnen).", outputs: ["mevrouw", "is", "afkomstig", "woont"], hint: "Formeel register: mevrouw Diallo, is afkomstig uit, woont in..." },
       reflection: { prompt: "Wat vind je moeilijker: jouw eigen verhaal of het verhaal van iemand anders vertellen? Schrijf één zin.", outputs: [""] }
@@ -472,7 +472,7 @@ const chapterSeed: LessonSeed[] = [
     title: "Verbindingswoorden: ideeën samenvoegen",
     cefrBand: "A2 Consolidation",
     chapterLabel: "A2–B1 Brug",
-    targetSkills: ["reading", "writing"],
+    targetSkills: ["reading", "writing", "speaking"],
     prerequisiteTags: ["word-order"],
     itemIds: ["item-omdat", "item-hoewel"],
     grammarPatternIds: ["gp-connectors", "gp-inversion"],
@@ -501,7 +501,7 @@ const chapterSeed: LessonSeed[] = [
     title: "Formeel en informeel: register aanpassen",
     cefrBand: "A2 Consolidation",
     chapterLabel: "A2–B1 Brug",
-    targetSkills: ["reading", "writing"],
+    targetSkills: ["reading", "writing", "speaking"],
     prerequisiteTags: ["identity"],
     itemIds: ["item-afspraak"],
     grammarPatternIds: ["gp-u-register"],
@@ -1032,6 +1032,262 @@ const generatedB1Lessons: LessonSeed[] = b1ChapterLessons.map(([id, sectionId, c
 
 const lessonSeed: LessonSeed[] = [...chapterSeed, ...generatedB1Lessons];
 
+const authoredLessonIntros: Record<string, LessonIntro> = {
+  "lesson-intro-greetings": {
+    overview: "This opening unit turns the simplest Dutch greeting into a usable mini-exchange.",
+    revises: ["Recognising a fixed greeting", "Answering a very short spoken prompt"],
+    practices: ["Typing a short phrase accurately", "Building a two-line greeting exchange"],
+    introduces: ["Goedemorgen as a morning greeting", "Hoe gaat het? as a basic follow-up question"],
+    connection: "It assumes no Dutch grammar knowledge and starts with whole useful chunks before analysing form.",
+    preparesFor: "You will use the same pattern later when short dialogues become longer everyday conversations."
+  },
+  "lesson-a1-home": {
+    overview: "This unit checks whether you can state where you live and notice the third-person form.",
+    revises: ["Ik woon in ...", "Reading a short personal introduction"],
+    practices: ["Answering factual questions from an email", "Contrasting ik woon with zij/hij woont"],
+    introduces: ["The -t ending in woont for someone else", "Short profile-style sentences"],
+    connection: "It builds from personal identity language into talking about another person.",
+    preparesFor: "This prepares you for family, housing, and profile tasks where you describe other people clearly."
+  },
+  "lesson-a1-routines": {
+    overview: "This unit strengthens present-tense routines through the high-frequency verb heeft.",
+    revises: ["Basic present-tense statements", "Reading a short chat for specific details"],
+    practices: ["Using heeft with a third-person subject", "Describing a busy day with objects after the verb"],
+    introduces: ["Heeft as the third-person form of hebben", "Possession and scheduled activities in everyday Dutch"],
+    connection: "It connects earlier identity sentences to daily routine language.",
+    preparesFor: "You will need heeft for family descriptions, schedules, appointments, and later perfect-tense patterns."
+  },
+  "lesson-a2-perfect": {
+    overview: "This unit revisits past actions and focuses on movement verbs that take zijn in the perfect tense.",
+    revises: ["Gegaan as the past participle of gaan", "Using a time phrase such as gisteren"],
+    practices: ["Choosing ben/is with movement", "Writing short past-tense movement sentences"],
+    introduces: ["The pattern zijn + gegaan", "Switching from first person to third person in the perfect tense"],
+    connection: "It links simple present travel/location language to talking about where someone went.",
+    preparesFor: "This prepares you for A2 mediation and B1 life-story tasks where past movement matters."
+  },
+  "lesson-b1-identity": {
+    overview: "This bridge unit moves from basic identity facts to a fuller life-story snapshot.",
+    revises: ["Wonen and movement language", "Contrasting past and present"],
+    practices: ["Reading a short profile", "Writing 3-4 connected sentences about background and routine"],
+    introduces: ["Eerst ... maar nu ... for life changes", "A more complete class-forum self-introduction"],
+    connection: "It reuses A1/A2 identity language but asks for stronger coherence and tone.",
+    preparesFor: "This prepares you for B1 chapters about work, housing, education, and personal history."
+  },
+  "lesson-a1-family": {
+    overview: "This unit makes family descriptions more precise by combining family nouns with possessives.",
+    revises: ["Moeder, vader, broer, zus", "Reading a short personal email"],
+    practices: ["Using mijn, zijn, and haar before family nouns", "Writing where family members live"],
+    introduces: ["Possessive pronouns as required target forms", "Describing another person's family, not only your own"],
+    connection: "It builds directly on identity and wonen, but adds ownership/relationship language.",
+    preparesFor: "This prepares you for longer A1 profile writing and later B1 mediation about other people.",
+    languageNote: "From here, more task instructions appear in Dutch. You can still answer simply; the Dutch instructions are part of the practice, not a separate test.",
+    supportTerms: [
+      { term: "familielid", meaning: "family member" },
+      { term: "bezittelijk voornaamwoord", meaning: "possessive word such as mijn, zijn, haar" },
+      { term: "zin", meaning: "sentence" }
+    ]
+  },
+  "lesson-a1-home-description": {
+    overview: "This unit turns room and house vocabulary into simple descriptions of what exists.",
+    revises: ["Housing vocabulary such as kamer and tuin", "Positive and negative factual statements"],
+    practices: ["Choosing er is or er zijn", "Describing what a home has and does not have"],
+    introduces: ["Er is geen for absence", "Using singular/plural meaning to choose is or zijn"],
+    connection: "It extends where-you-live language into describing the space itself.",
+    preparesFor: "This prepares you for housing-service texts and practical descriptions at A2/B1.",
+    languageNote: "Some instructions now use classroom Dutch, such as vul in and beschrijf. Treat these as repeated task words you will learn by seeing them.",
+    supportTerms: [
+      { term: "vul in", meaning: "fill in" },
+      { term: "beschrijf", meaning: "describe" },
+      { term: "enkelvoud / meervoud", meaning: "singular / plural" }
+    ]
+  },
+  "lesson-a1-modals": {
+    overview: "This unit checks whether you can use common modal verbs to describe obligations, wishes, and ability.",
+    revises: ["Present-tense subject + verb patterns", "Reading a short work email"],
+    practices: ["Using kan, moet, and wil", "Putting the infinitive at the end"],
+    introduces: ["Modal + infinitive word order", "Writing about a weekly schedule with constraints"],
+    connection: "It adds a second verb to the simple sentences you already know.",
+    preparesFor: "This prepares you for plans, appointments, requests, and B1 intention language.",
+    languageNote: "The prompts increasingly use Dutch grammar labels. The support terms below translate the labels used in this unit.",
+    supportTerms: [
+      { term: "modaal werkwoord", meaning: "modal verb: can, must, want" },
+      { term: "infinitief", meaning: "infinitive, the dictionary form of a verb" },
+      { term: "aan het eind", meaning: "at the end" }
+    ]
+  },
+  "lesson-a1-word-order": {
+    overview: "This unit focuses on Dutch word order when a sentence starts with a time expression.",
+    revises: ["Routine language", "Time words such as elke ochtend, daarna, morgen, and soms"],
+    practices: ["Putting the finite verb in second position", "Writing routine sentences that begin with time words"],
+    introduces: ["Inversion after a fronted time phrase", "Noticing verb position instead of translating word-for-word"],
+    connection: "It takes familiar present-tense material and tightens sentence structure.",
+    preparesFor: "This prepares you for connectors, past-tense narration, and more natural B1 paragraph writing.",
+    languageNote: "This unit asks about word order in Dutch. The task wording is partly Dutch because recognising these classroom terms will help future lessons.",
+    supportTerms: [
+      { term: "woordvolgorde", meaning: "word order" },
+      { term: "tijdswoord", meaning: "time word, e.g. morgen or elke dag" },
+      { term: "werkwoord", meaning: "verb" },
+      { term: "onderwerp", meaning: "subject" }
+    ]
+  },
+  "lesson-a2-hebben": {
+    overview: "This unit consolidates the perfect tense with hebben for ordinary completed actions.",
+    revises: ["Weekend activity vocabulary", "Past participles such as gekocht and gezien"],
+    practices: ["Using heb/heeft/hebben with a past participle", "Writing short accounts of what happened"],
+    introduces: ["The participle pattern ge- + stem + -t/-d", "Third-person perfect-tense reporting"],
+    connection: "It complements the earlier zijn + gegaan movement pattern.",
+    preparesFor: "This prepares you for mediation and B1 storytelling where you report completed events.",
+    languageNote: "This unit uses Dutch grammar terms for the perfect tense. Use the glossary if the instruction wording is harder than the answer itself.",
+    supportTerms: [
+      { term: "perfectum", meaning: "perfect tense, e.g. I have bought" },
+      { term: "voltooid deelwoord", meaning: "past participle, e.g. gekocht" },
+      { term: "hulpwerkwoord", meaning: "auxiliary verb, e.g. heb or ben" }
+    ]
+  },
+  "lesson-a2-conditional": {
+    overview: "This unit introduces a safe way to express wishes and hypothetical situations.",
+    revises: ["Modal-style sentence frames", "Infinitives at the end of the clause"],
+    practices: ["Using zou and zou graag", "Writing about what you would do with more time"],
+    introduces: ["Als ... zou ... for hypothetical meaning", "Social-post style responses"],
+    connection: "It builds on modal verbs but shifts from real plans to imagined possibilities.",
+    preparesFor: "This prepares you for polite requests, opinions, and B1 argument tasks.",
+    languageNote: "The Dutch prompts use words for wishes and hypothetical situations. The support terms translate the main task language.",
+    supportTerms: [
+      { term: "wens", meaning: "wish" },
+      { term: "hypothetisch", meaning: "hypothetical, imagined rather than real" },
+      { term: "als", meaning: "if" }
+    ]
+  },
+  "lesson-a2-mediation": {
+    overview: "This unit asks you to pass on information about someone else rather than only answer for yourself.",
+    revises: ["Perfect tense with hebben and zijn", "Third-person description"],
+    practices: ["Extracting profile details from a text", "Rewriting information for a different reader or form"],
+    introduces: ["Mediation as relaying meaning in your own words", "A more formal profile style"],
+    connection: "It combines earlier life-story and perfect-tense work into one practical task.",
+    preparesFor: "This prepares you for B1 tasks where you summarise, report, or adapt information.",
+    languageNote: "This unit deliberately asks more questions in Dutch. That is part of the bridge to B1, but the supports translate the key instruction words.",
+    supportTerms: [
+      { term: "geleerd", meaning: "learned" },
+      { term: "verandering", meaning: "change" },
+      { term: "tijduitdrukking", meaning: "time expression" },
+      { term: "indirecte rede", meaning: "indirect speech, e.g. she says that..." }
+    ]
+  },
+  "lesson-bridge-connectors": {
+    overview: "This bridge unit makes short ideas into connected arguments using Dutch linking words.",
+    revises: ["Basic word order", "Giving reasons with want"],
+    practices: ["Using omdat, maar, want, hoewel, and dus", "Noticing when the verb moves to the end"],
+    introduces: ["Subordinating connector word order", "Although/reason/result relationships"],
+    connection: "It turns single A2 sentences into the connected writing expected at B1.",
+    preparesFor: "This prepares you for opinion, debate, and public-service texts.",
+    languageNote: "At bridge level, Dutch instruction language becomes normal. The support terms keep the grammar labels visible.",
+    supportTerms: [
+      { term: "verbindingswoord", meaning: "connector/linking word" },
+      { term: "reden", meaning: "reason" },
+      { term: "werkwoord achteraan", meaning: "verb at the end" }
+    ]
+  },
+  "lesson-bridge-register": {
+    overview: "This unit contrasts informal and formal Dutch so you choose the right tone for the situation.",
+    revises: ["Questions and requests", "Everyday service vocabulary"],
+    practices: ["Using u and polite request forms", "Reading formal service language"],
+    introduces: ["Register as a language choice, not only politeness", "Formal email and appointment phrasing"],
+    connection: "It builds on simple questions but changes the relationship between speaker and listener.",
+    preparesFor: "This prepares you for B1 health, municipality, work-rights, and administration tasks.",
+    languageNote: "This unit uses Dutch words for tone and politeness because those words matter in service situations.",
+    supportTerms: [
+      { term: "formeel", meaning: "formal" },
+      { term: "informeel", meaning: "informal" },
+      { term: "beleefd", meaning: "polite" },
+      { term: "aanhef", meaning: "greeting/opening of an email" }
+    ]
+  },
+  "lesson-bridge-opinion": {
+    overview: "This unit strengthens opinion language so your views sound clear and appropriately softened.",
+    revises: ["Connector use for reasons and contrast", "Basic opinion phrases"],
+    practices: ["Using ik vind dat and volgens mij", "Adding a reason after an opinion"],
+    introduces: ["More controlled opinion framing", "Balancing clarity with tone"],
+    connection: "It links connector work to expressing a personal position.",
+    preparesFor: "This prepares you for B1 social, media, transport, and debate units.",
+    languageNote: "The task wording now expects you to recognise common Dutch labels for opinions and reasons.",
+    supportTerms: [
+      { term: "mening", meaning: "opinion" },
+      { term: "standpunt", meaning: "position/viewpoint" },
+      { term: "onderbouw", meaning: "support with a reason" }
+    ]
+  },
+  "lesson-b1-professional": {
+    overview: "This B1 unit moves into professional identity and more formal self-description.",
+    revises: ["Present-tense self-introduction", "Work and routine language"],
+    practices: ["Reading a professional profile", "Writing about role, skills, and routine"],
+    introduces: ["Werkzaam als and CV-style phrasing", "A more complete professional tone"],
+    connection: "It upgrades A1 identity language into workplace-ready Dutch.",
+    preparesFor: "This prepares you for B1 work, study, HR, and application-related tasks.",
+    languageNote: "B1 units normally use Dutch task instructions. Use the support terms to keep the instruction language from blocking the actual answer.",
+    supportTerms: [
+      { term: "werkzaam als", meaning: "working as" },
+      { term: "functie", meaning: "role/job title" },
+      { term: "vaardigheden", meaning: "skills" }
+    ]
+  },
+  "lesson-b1-origins": {
+    overview: "This unit focuses on origin, upbringing, and changes over time.",
+    revises: ["Perfect tense and life-story facts", "Past/present contrast"],
+    practices: ["Using opgegroeid and verhuisd", "Writing a short biography-style account"],
+    introduces: ["Nu, eerst, later, and maar for organising life events", "More natural sequencing in personal history"],
+    connection: "It deepens the earlier identity unit by adding chronology.",
+    preparesFor: "This prepares you for mediation, interviews, and longer B1 personal narratives.",
+    languageNote: "This unit uses Dutch words for sequencing life events. These terms help you follow biography-style prompts.",
+    supportTerms: [
+      { term: "herkomst", meaning: "origin" },
+      { term: "opgegroeid", meaning: "grown up" },
+      { term: "verleden / heden", meaning: "past / present" }
+    ]
+  },
+  "lesson-b1-future": {
+    overview: "This unit teaches you to express plans and hopes with more nuance than simple future meaning.",
+    revises: ["Modal verbs and infinitives", "Basic future statements with gaan"],
+    practices: ["Using van plan zijn om te and hopen te", "Explaining realistic next steps"],
+    introduces: ["Intention versus hope", "Linking future plans to reasons"],
+    connection: "It extends A1 modal work into B1 planning language.",
+    preparesFor: "This prepares you for study, work, housing, and integration-project writing.",
+    languageNote: "The prompts distinguish plans, hopes, and intentions. The support terms translate those distinctions.",
+    supportTerms: [
+      { term: "van plan zijn", meaning: "to be planning to" },
+      { term: "hopen", meaning: "to hope" },
+      { term: "toekomst", meaning: "future" }
+    ]
+  },
+  "lesson-b1-mediation": {
+    overview: "This unit practises relaying someone else's information with B1-level structure and accuracy.",
+    revises: ["Third-person reporting", "Connectors and perfect tense"],
+    practices: ["Summarising a speaker's situation", "Using zegt dat to relay information"],
+    introduces: ["Indirect speech with dat", "Keeping meaning accurate while changing perspective"],
+    connection: "It raises the earlier A2 mediation task into more complete B1 reporting.",
+    preparesFor: "This prepares you for practical mediation tasks: messages, summaries, and form-style explanations.",
+    languageNote: "B1 mediation instructions are in Dutch because the skill includes understanding what a Dutch task asks you to do.",
+    supportTerms: [
+      { term: "samenvatten", meaning: "summarise" },
+      { term: "doorgeven", meaning: "pass on/relay" },
+      { term: "eigen woorden", meaning: "your own words" }
+    ]
+  },
+  "lesson-b1-ipa": {
+    overview: "This pronunciation unit links spelling, sound, and intelligibility for key Dutch contrasts.",
+    revises: ["Listening carefully to short words and chunks", "Self-monitoring spoken output"],
+    practices: ["Noticing sounds that affect meaning", "Producing short spoken or written responses with sound awareness"],
+    introduces: ["A light IPA-style way to discuss pronunciation", "Using pronunciation notes as feedback, not as theory for its own sake"],
+    connection: "It supports all previous speaking and listening tasks by making sound contrasts explicit.",
+    preparesFor: "This prepares you for clearer spoken answers and future conversation-heavy units.",
+    languageNote: "Pronunciation tasks may use Dutch labels for sounds and listening. The support terms explain the task words rather than the full phonetics.",
+    supportTerms: [
+      { term: "uitspraak", meaning: "pronunciation" },
+      { term: "klank", meaning: "sound" },
+      { term: "luister", meaning: "listen" }
+    ]
+  }
+};
+
 const speakerVoices: Record<string, "female" | "male" | "child" | "neutral"> = {
   Amara: "female",
   Assistente: "female",
@@ -1092,6 +1348,7 @@ export const lessons: Lesson[] = lessonSeed.map((lesson) => ({
   sectionId: lesson.sectionId,
   title: lesson.title,
   cefrBand: lesson.cefrBand,
+  unitIntro: authoredLessonIntros[lesson.id],
   targetSkills: [...lesson.targetSkills],
   prerequisiteTags: [...lesson.prerequisiteTags],
   published: true,

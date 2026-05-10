@@ -192,6 +192,12 @@ const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives: string
     { label: "ik zou graag", alternatives: ["ik zou graag"] },
     { label: "ik zou willen", alternatives: ["ik zou willen"] }
   ],
+  "lesson-a2-mediation-controlled_practice": [
+    { label: "Amara", alternatives: ["Amara"] },
+    { label: "Senegal", alternatives: ["Senegal"] },
+    { label: "Utrecht", alternatives: ["Utrecht"] },
+    { label: "een appartement met een tuin", alternatives: ["een appartement met een tuin", "appartement met een tuin"] }
+  ],
   "lesson-bridge-connectors-retrieval": [
     { label: "omdat", alternatives: ["omdat"] },
     { label: "want", alternatives: ["want"] }
@@ -568,7 +574,7 @@ function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluation, lear
       : "advance";
 
   const fallbackHint = result.targetError === "meaning"
-    ? "Try again â€” aim to complete the full communicative task."
+    ? "Try again - aim to complete the full communicative task."
     : result.hint ?? exercise.hint ?? "Try again and focus on the target form from the prompt.";
   const explanationMap: Record<ErrorType, string> = {
     verb_form: "Check the verb form or auxiliary. This lesson is targeting accurate tense building.",
@@ -608,7 +614,7 @@ function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluation, lear
       ? result.targetError === "spelling" && exercise.interactionMode === "listen_type"
         ? "Almost right. Listen again and correct the spelling."
         : fallbackHint
-      : "Good. Keep the same pattern in the next task.",
+      : "Correct.",
     retryRequested,
     modelAnswer: exercise.expectedOutputs[0] ?? "Model answer unavailable.",
     explanation,
@@ -635,7 +641,7 @@ function buildFeedbackLegacyUnused(exercise: Exercise, result: ExerciseEvaluatio
       : "advance";
 
   const fallbackHint = result.targetError === "meaning"
-    ? "Try again — aim to complete the full communicative task."
+    ? "Try again - aim to complete the full communicative task."
     : result.hint ?? exercise.hint ?? "Try again and focus on the target form from the prompt.";
   const explanationMap: Record<ErrorType, string> = {
     verb_form: "Check the verb form or auxiliary. This lesson is targeting accurate tense building.",

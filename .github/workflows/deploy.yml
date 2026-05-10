@@ -45,7 +45,7 @@ jobs:
             --exclude='.env.*.local' \
             --exclude='data/app-state.json' \
             --exclude='ecosystem.config.js' \
-            -czf language-tool.tar.gz .
+            -czf /tmp/language-tool.tar.gz .
 
       - name: Configure SSH
         env:
@@ -58,7 +58,7 @@ jobs:
 
       - name: Upload artifact
         run: |
-          scp -i ~/.ssh/deploy_key language-tool.tar.gz ubuntu@141.147.118.120:/tmp/language-tool.tar.gz
+          scp -i ~/.ssh/deploy_key /tmp/language-tool.tar.gz ubuntu@141.147.118.120:/tmp/language-tool.tar.gz
 
       - name: Deploy on server
         run: |

@@ -9,7 +9,11 @@
     "start": "next start",
     "start:local": "next start --port 3001",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate": "tsx scripts/validate-lessons.ts",
+    "check": "npm run typecheck && npm run lint && npm run validate && npm run test"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
@@ -19,9 +23,15 @@
     "react-dom": "19.0.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.5",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.14.0",
     "@types/react": "^19.0.12",
     "@types/react-dom": "^19.0.4",
-    "typescript": "^5.8.3"
+    "@vitest/ui": "^4.1.7",
+    "eslint": "^10.4.0",
+    "tsx": "^4.22.3",
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.7"
   }
 }

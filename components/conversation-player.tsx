@@ -1,0 +1,544 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { ConversationMessage } from "@/lib/openai/conversation";
+import { getConversationTargetPhrases } from "@/lib/conversation-targets";
+import { Exercise, FeedbackEvent, Lesson, LessonSession } from "@/lib/types";
+
+interface Props {
+  exercise: Exercise;
+  lesson: Lesson;
+  session: LessonSession;
+  onFeedback: (feedback: FeedbackEvent) => void;
+}
+
+type Status = "idle" | "connecting" | "active" | "done";
+
+export function ConversationPlayer({ exercise, lesson, session, onFeedback }: Props) {
+  const config = exercise.conversationConfig!;
+  const [status, setStatus] = useState<Status>("idle");
+  const [transcript, setTranscript] = useState<ConversationMessage[]>([]);
+  const [currentTutorText, setCurrentTutorText] = useState("");
+  const [learnerTurns, setLearnerTurns] = useState(0);
+  const [grading, setGrading] = useState(false);
+  const [error, setError] = useState("");
+  const [tutorSpeaking, setTutorSpeaking] = useState(false);
+  const [learnerSpeaking, setLearnerSpeaking] = useState(false);
+  const [feedbackReady, setFeedbackReady] = useState(false);
+  const [hintVisible, setHintVisible] = useState(false);
+  const [gradeResult, setGradeResult] = useState<{ score: number; communicativeSuccess: boolean; hint: string; explanation: string; correctionNote?: string } | null>(null);
+  const pendingFeedbackRef = useRef<import("@/lib/types").FeedbackEvent | null>(null);
+
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const dcRef = useRef<RTCDataChannel | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const micTracksRef = useRef<MediaStreamTrack[]>([]);
+  const threadRef = useRef<HTMLDivElement | null>(null);
+  const learnerTurnsRef = useRef(0);
+  const transcriptRef = useRef<ConversationMessage[]>([]);
+  const finalResponseDoneRef = useRef(false);
+  const finalAudioDrainedRef = useRef(false);
+  const finalizingRef = useRef(false);
+  const gradeTriggeredRef = useRef(false);
+  const finalizeTimerRef = useRef<number | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
+  const HINT_DELAY_MS = 5000;
+
+  const isDone = status === "done";
+  const unitVocabulary = useMemo(() => getConversationTargetPhrases(lesson.itemIds), [lesson.itemIds]);
+  const allTargets = useMemo(() => {
+    const combined = [...(config.requiredWords ?? []), ...unitVocabulary];
+    return [...new Set(combined.map(t => t.trim()).filter(Boolean))];
+  }, [config.requiredWords, unitVocabulary]);
+  const [usedTargets, setUsedTargets] = useState<Set<string>>(new Set());
+  const suggestion = config.suggestedResponses?.[learnerTurnsRef.current] ?? null;
+
+  function checkTargetsInText(text: string) {
+    const norm = text.toLowerCase().replace(/[.,!?;:]/g, "");
+    setUsedTargets(prev => {
+      const next = new Set(prev);
+      for (const target of allTargets) {
+        const normTarget = target.toLowerCase().replace(/[.,!?;:]/g, "");
+        if (normTarget && norm.includes(normTarget)) next.add(target);
+      }
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: "smooth" });
+  }, [transcript, currentTutorText]);
+
+  useEffect(() => {
+    return () => disconnect();
+  }, []);
+
+  function clearHintTimer() {
+    if (hintTimerRef.current != null) {
+      window.clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = null;
+    }
+  }
+
+  function startHintTimer() {
+    clearHintTimer();
+    hintTimerRef.current = window.setTimeout(() => setHintVisible(true), HINT_DELAY_MS);
+  }
+
+  function disconnect() {
+    if (finalizeTimerRef.current != null) {
+      window.clearTimeout(finalizeTimerRef.current);
+      finalizeTimerRef.current = null;
+    }
+    clearHintTimer();
+    dcRef.current?.close();
+    pcRef.current?.close();
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    micTracksRef.current = [];
+    pcRef.current = null;
+    dcRef.current = null;
+    streamRef.current = null;
+  }
+
+  function setMicEnabled(enabled: boolean) {
+    for (const track of micTracksRef.current) {
+      track.enabled = enabled;
+    }
+  }
+
+  function resetConversationRuntime() {
+    finalResponseDoneRef.current = false;
+    finalAudioDrainedRef.current = false;
+    finalizingRef.current = false;
+    gradeTriggeredRef.current = false;
+    if (finalizeTimerRef.current != null) {
+      window.clearTimeout(finalizeTimerRef.current);
+      finalizeTimerRef.current = null;
+    }
+    clearHintTimer();
+    setHintVisible(false);
+    setFeedbackReady(false);
+  }
+
+  function maybeFinishConversation() {
+    if (finalizingRef.current || !finalResponseDoneRef.current || !finalAudioDrainedRef.current) {
+      return;
+    }
+    if (finalizeTimerRef.current != null) {
+      return;
+    }
+    finalizeTimerRef.current = window.setTimeout(() => {
+      if (finalizingRef.current) {
+        return;
+      }
+      finalizingRef.current = true;
+      setMicEnabled(true);
+      setStatus("done");
+      disconnect();
+      if (!gradeTriggeredRef.current) {
+        gradeTriggeredRef.current = true;
+        void gradeConversation();
+      }
+    }, 2500);
+  }
+
+  function sendEvent(obj: Record<string, unknown>) {
+    if (dcRef.current?.readyState === "open") {
+      dcRef.current.send(JSON.stringify(obj));
+    }
+  }
+
+  function handleDataChannelMessage(raw: string) {
+    let event: Record<string, unknown>;
+    try {
+      event = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+
+    const type = event.type as string;
+
+    if (type === "response.output_audio_transcript.delta") {
+      clearHintTimer();
+      setHintVisible(false);
+      setMicEnabled(false);
+      setCurrentTutorText((prev) => prev + (event.delta as string ?? ""));
+      setTutorSpeaking(true);
+    }
+
+    if (type === "response.output_audio_transcript.done") {
+      const text = event.transcript as string ?? "";
+      if (text.trim()) {
+        transcriptRef.current = [...transcriptRef.current, { role: "tutor", text: text.trim() }];
+        setTranscript([...transcriptRef.current]);
+      }
+      setCurrentTutorText("");
+      setTutorSpeaking(false);
+    }
+
+    if (type === "output_audio_buffer.started") {
+      setTutorSpeaking(true);
+      finalAudioDrainedRef.current = false;
+    }
+
+    if (type === "output_audio_buffer.stopped") {
+      setTutorSpeaking(false);
+      setMicEnabled(true);
+      finalAudioDrainedRef.current = true;
+      maybeFinishConversation();
+      // Learner's turn — start hint countdown
+      if (learnerTurnsRef.current < config.turns) {
+        startHintTimer();
+      }
+    }
+
+    if (type === "input_audio_buffer.speech_started") {
+      clearHintTimer();
+      setHintVisible(false);
+      setLearnerSpeaking(true);
+    }
+
+    if (type === "input_audio_buffer.speech_stopped") {
+      setLearnerSpeaking(false);
+    }
+
+    if (type === "conversation.item.input_audio_transcription.completed") {
+      const text = event.transcript as string ?? "";
+      if (text.trim()) {
+        checkTargetsInText(text);
+        learnerTurnsRef.current += 1;
+        setLearnerTurns(learnerTurnsRef.current);
+        transcriptRef.current = [...transcriptRef.current, { role: "learner", text: text.trim() }];
+        setTranscript([...transcriptRef.current]);
+
+        if (learnerTurnsRef.current >= config.turns) {
+          // The tutor will give a short closing response; we finish after that audio drains.
+        }
+      }
+    }
+
+    if (type === "response.done" && learnerTurnsRef.current >= config.turns) {
+      finalResponseDoneRef.current = true;
+      maybeFinishConversation();
+    }
+
+    if (type === "error") {
+      setError(String((event.error as Record<string, unknown>)?.message ?? "Realtime error"));
+    }
+  }
+
+  async function startConversation() {
+    setError("");
+    setStatus("connecting");
+    resetConversationRuntime();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      streamRef.current = stream;
+      micTracksRef.current = stream.getAudioTracks();
+
+      const pc = new RTCPeerConnection();
+      pcRef.current = pc;
+
+      const audio = new Audio();
+      audio.autoplay = true;
+      remoteAudioRef.current = audio;
+      pc.ontrack = (e) => {
+        audio.srcObject = e.streams[0];
+        void audio.play().catch(() => null);
+      };
+
+      micTracksRef.current.forEach((track) => pc.addTrack(track, stream));
+
+      const dc = pc.createDataChannel("oai-events");
+      dcRef.current = dc;
+      dc.onmessage = (e) => handleDataChannelMessage(e.data as string);
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      const res = await fetch("/api/conversation/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ exerciseId: exercise.id, sdpOffer: offer.sdp }),
+      });
+      if (!res.ok) {
+        const e = (await res.json()) as { error: string };
+        throw new Error(e.error);
+      }
+      const { sdpAnswer, sessionConfig } = (await res.json()) as {
+        sdpAnswer: string;
+        sessionConfig: Record<string, unknown>;
+      };
+
+      await pc.setRemoteDescription({ type: "answer", sdp: sdpAnswer });
+
+      dc.onopen = () => {
+        setStatus("active");
+        sendEvent({ type: "session.update", session: sessionConfig });
+        sendEvent({
+          type: "conversation.item.create",
+          item: {
+            type: "message",
+            role: "user",
+            content: [{ type: "input_text", text: "Start the conversation now." }],
+          },
+        });
+        sendEvent({ type: "response.create" });
+      };
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to start conversation");
+      setStatus("idle");
+      disconnect();
+    }
+  }
+
+  async function gradeConversation() {
+    setGrading(true);
+    setError("");
+    try {
+      const requiredWords = [...new Set([...(config.requiredWords ?? []), ...unitVocabulary])];
+      const res = await fetch("/api/conversation/grade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: session.id,
+          exerciseId: exercise.id,
+          transcript: transcriptRef.current,
+          scenario: config.scenario,
+          targetGrammarNote: config.targetGrammarNote,
+          requiredWords,
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json() as { error: string }).error);
+      const { feedback, attempt } = (await res.json()) as { feedback: FeedbackEvent; attempt: { correctnessScore: number; communicativeSuccess: boolean } };
+      pendingFeedbackRef.current = feedback;
+      setGradeResult({
+        score: attempt.correctnessScore,
+        communicativeSuccess: attempt.communicativeSuccess,
+        hint: feedback.hint,
+        explanation: feedback.explanation,
+        correctionNote: feedback.correctionNote,
+      });
+      setFeedbackReady(true);
+    } catch (e) {
+      setFeedbackReady(false);
+      setError(e instanceof Error ? e.message : "Grading failed");
+    } finally {
+      setGrading(false);
+    }
+  }
+
+  function handleRetry() {
+    disconnect();
+    setStatus("idle");
+    setTranscript([]);
+    setCurrentTutorText("");
+    setLearnerTurns(0);
+    setGrading(false);
+    setFeedbackReady(false);
+    setGradeResult(null);
+    setError("");
+    setUsedTargets(new Set());
+    pendingFeedbackRef.current = null;
+    learnerTurnsRef.current = 0;
+    transcriptRef.current = [];
+    resetConversationRuntime();
+  }
+
+  function handleContinue() {
+    if (pendingFeedbackRef.current) {
+      onFeedback(pendingFeedbackRef.current);
+    }
+  }
+
+  function scoreLabel(score: number) {
+    if (score >= 0.85) return "Excellent";
+    if (score >= 0.7) return "Good";
+    if (score >= 0.5) return "Partial";
+    return "Needs work";
+  }
+
+  function scoreColor(score: number) {
+    if (score >= 0.7) return "var(--success)";
+    if (score >= 0.5) return "#f59e0b";
+    return "var(--danger)";
+  }
+
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      <div className="row between">
+        <div className="row" style={{ gap: 8 }}>
+          {status === "active" ? (
+            <>
+              <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--success)", display: "inline-block", marginTop: 2 }} />
+              <span className="small muted">Live</span>
+            </>
+          ) : status === "connecting" ? (
+            <span className="small muted">Connecting...</span>
+          ) : status === "done" ? (
+            <span className="small muted">Conversation complete</span>
+          ) : null}
+        </div>
+        <span className="pill muted" style={{ fontSize: "0.8rem" }}>
+          Turn {Math.min(learnerTurns + 1, config.turns)} of {config.turns}
+        </span>
+      </div>
+
+      {allTargets.length > 0 && (
+        <div style={{ background: "var(--panel-strong)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px" }}>
+          <p className="small muted" style={{ margin: "0 0 8px 0" }}>
+            {status === "idle" ? "Try to use these words or phrases in the conversation:" : "Words to use — light up when you say them:"}
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {allTargets.map(target => {
+              const used = usedTargets.has(target);
+              return (
+                <span
+                  key={target}
+                  style={{
+                    fontSize: "0.85rem",
+                    padding: "4px 11px",
+                    borderRadius: 12,
+                    border: `1px solid ${used ? "var(--success)" : "var(--border)"}`,
+                    background: used ? "var(--success-soft, #d1fae5)" : "var(--surface, #fff)",
+                    color: used ? "var(--success)" : "var(--ink-2)",
+                    fontWeight: used ? 600 : 400,
+                    transition: "all 0.3s ease",
+                  }}
+                >
+                  {used ? "✓ " : ""}{target}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div
+        ref={threadRef}
+        style={{ minHeight: 120, maxHeight: 320, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10, padding: 4 }}
+      >
+        {transcript.map((msg, i) => {
+          const isLearner = msg.role === "learner";
+          return (
+            <div key={i} style={{ display: "flex", justifyContent: isLearner ? "flex-end" : "flex-start" }}>
+              <div
+                style={{
+                  maxWidth: "80%",
+                  background: isLearner ? "var(--accent-soft)" : "var(--panel-strong)",
+                  border: "1px solid var(--border)",
+                  borderRadius: isLearner ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
+                  padding: "8px 14px",
+                }}
+              >
+                {!isLearner ? <div className="muted small" style={{ marginBottom: 2 }}>Tutor</div> : null}
+                <p style={{ margin: 0, fontSize: "0.95rem" }}>{msg.text}</p>
+              </div>
+            </div>
+          );
+        })}
+        {currentTutorText ? (
+          <div style={{ display: "flex", justifyContent: "flex-start" }}>
+            <div
+              style={{
+                maxWidth: "80%",
+                background: "var(--panel-strong)",
+                border: "1px solid var(--border)",
+                borderRadius: "18px 18px 18px 4px",
+                padding: "8px 14px",
+              }}
+            >
+              <div className="muted small" style={{ marginBottom: 2 }}>Tutor</div>
+              <p style={{ margin: 0, fontSize: "0.95rem" }}>{currentTutorText}</p>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {status === "active" && !isDone && hintVisible ? (
+        <div style={{ background: "var(--accent-soft)", borderRadius: 8, padding: "8px 12px" }}>
+          <p className="small" style={{ margin: 0 }}>
+            <strong>Hint:</strong> {suggestion ?? "Probeer te antwoorden in het Nederlands — neem de tijd!"}
+          </p>
+        </div>
+      ) : null}
+
+
+      {status === "active" && (
+        <div className="row" style={{ gap: 12 }}>
+          <span className="small" style={{ color: tutorSpeaking ? "var(--success)" : "var(--ink-3)" }}>
+            {tutorSpeaking ? "Tutor speaking..." : "Tutor"}
+          </span>
+          <span className="small" style={{ color: learnerSpeaking ? "var(--danger)" : "var(--ink-3)" }}>
+            {learnerSpeaking ? "Listening..." : "Your turn - speak when ready"}
+          </span>
+        </div>
+      )}
+
+      {status === "idle" && (
+        <button className="button" type="button" onClick={startConversation}>
+          Start conversation
+        </button>
+      )}
+
+      {isDone && !grading && !feedbackReady && (
+        <button className="button" type="button" onClick={gradeConversation}>
+          Get feedback
+        </button>
+      )}
+
+      {grading && <p className="small muted">Grading conversation…</p>}
+
+      {feedbackReady && gradeResult && (
+        <div className="stack" style={{ gap: 12 }}>
+          <div className="card" style={{ padding: "14px 16px", boxShadow: "none", border: `2px solid ${scoreColor(gradeResult.score)}` }}>
+            <div className="row between" style={{ marginBottom: 10 }}>
+              <strong style={{ fontSize: "1.05rem" }}>{scoreLabel(gradeResult.score)}</strong>
+              <span style={{ fontSize: "1.3rem", fontWeight: 700, color: scoreColor(gradeResult.score) }}>
+                {Math.round(gradeResult.score * 100)}%
+              </span>
+            </div>
+            <div style={{ height: 6, background: "var(--border)", borderRadius: 3, marginBottom: 10 }}>
+              <div style={{ height: 6, borderRadius: 3, background: scoreColor(gradeResult.score), width: `${Math.round(gradeResult.score * 100)}%` }} />
+            </div>
+            <p className="small" style={{ margin: "0 0 6px" }}>
+              {gradeResult.communicativeSuccess ? "✓ Message got through" : "✗ Message unclear"}
+            </p>
+            {gradeResult.hint && (
+              <p className="small" style={{ margin: "6px 0 0", color: "var(--ink-2)" }}>
+                <strong>To improve:</strong> {gradeResult.hint}
+              </p>
+            )}
+            {gradeResult.explanation && (
+              <p className="small" style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}>
+                {gradeResult.explanation.replace(/\\n/g, "\n")}
+              </p>
+            )}
+            {gradeResult.correctionNote && (
+              <p className="small" style={{ margin: "8px 0 0", fontStyle: "italic" }}>
+                {gradeResult.correctionNote}
+              </p>
+            )}
+          </div>
+          <div className="row wrap" style={{ gap: 10 }}>
+            <button className="button secondary" type="button" onClick={handleRetry}>
+              Try again
+            </button>
+            <button className="button" type="button" onClick={handleContinue}>
+              Continue
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="small" style={{ color: "var(--danger)" }}>{error}</p>}
+    </div>
+  );
+}

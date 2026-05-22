@@ -1,7 +1,8 @@
 import { DEMO_USER_ID } from "@/lib/data";
 import { evaluateRubricWithAnthropic, RubricEvaluation } from "@/lib/anthropic";
 import { readState, writeState } from "@/lib/store";
-import { AppState, Attempt, CEFRBand, ErrorType, Exercise, FeedbackEvent, Lesson, LessonSession, NextAction, ReviewBand, ReviewSchedule, ReviewStatus } from "@/lib/types";
+import { assessPronunciation, PronunciationOutcome } from "@/lib/azure/pronunciation";
+import { AppState, Attempt, CEFRBand, ErrorType, Exercise, FeedbackEvent, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus } from "@/lib/types";
 
 const requiredLessonOrder = [
   "retrieval", "input", "comprehension_task", "noticing",
@@ -9,7 +10,7 @@ const requiredLessonOrder = [
   "feedback", "transfer", "reflection"
 ] as const;
 
-function normalize(text: string) {
+export function normalize(text: string) {
   return text
     .toLowerCase()
     .trim()
@@ -37,7 +38,7 @@ function levenshtein(a: string, b: string) {
   return matrix[a.length][b.length];
 }
 
-function transcriptSimilarity(input: string, targets: string[]) {
+export function transcriptSimilarity(input: string, targets: string[]) {
   const normalizedInput = normalize(input);
   const comparisons = targets.map((target) => {
     const normalizedTarget = normalize(target);
@@ -146,7 +147,7 @@ function buildTokenSet(text: string) {
   );
 }
 
-const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives: string[] }[]> = {
+export const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives: string[] }[]> = {
   "lesson-a1-home-focus_on_form": [
     { label: "ik woon", alternatives: ["ik woon"] },
     { label: "zij woont or hij woont", alternatives: ["zij woont", "hij woont"] }
@@ -179,6 +180,10 @@ const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives: string
     { label: "ben", alternatives: ["ben"] },
     { label: "gegaan", alternatives: ["gegaan"] }
   ],
+  "lesson-a2-hebben-retrieval": [
+    { label: "heb", alternatives: ["heb"] },
+    { label: "gekocht", alternatives: ["gekocht"] }
+  ],
   "lesson-a2-hebben-focus_on_form": [
     { label: "gewerkt", alternatives: ["gewerkt"] },
     { label: "gekocht", alternatives: ["gekocht"] },
@@ -197,6 +202,13 @@ const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives: string
     { label: "Senegal", alternatives: ["Senegal"] },
     { label: "Utrecht", alternatives: ["Utrecht"] },
     { label: "een appartement met een tuin", alternatives: ["een appartement met een tuin", "appartement met een tuin"] }
+  ],
+  "lesson-a1-family-controlled_practice": [
+    { label: "possessive (mijn/zijn/haar)", alternatives: ["mijn", "zijn", "haar"] },
+    { label: "family noun (broer/zus/moeder/vader)", alternatives: ["broer", "zus", "moeder", "vader"] }
+  ],
+  "lesson-bridge-connectors-controlled_practice": [
+    { label: "omdat", alternatives: ["omdat"] }
   ],
   "lesson-bridge-connectors-retrieval": [
     { label: "omdat", alternatives: ["omdat"] },
@@ -261,6 +273,61 @@ const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives: string
     { label: "probleem", alternatives: ["probleem"] },
     { label: "mening", alternatives: ["mening"] },
     { label: "actie", alternatives: ["actie"] }
+  ],
+  "lesson-a1-home-retrieval": [
+    { label: "ik woon", alternatives: ["ik woon"] },
+    { label: "Utrecht", alternatives: ["Utrecht", "utrecht"] }
+  ],
+  "lesson-b1-identity-retrieval": [
+    { label: "opgegroeid", alternatives: ["opgegroeid"] },
+    { label: "woon or ben opgegroeid", alternatives: ["woon", "ben opgegroeid"] }
+  ],
+  "lesson-a1-word-order-retrieval": [
+    { label: "Gisteren", alternatives: ["gisteren"] },
+    { label: "werkte ik or heb ik gewerkt", alternatives: ["werkte ik", "heb ik gewerkt"] }
+  ],
+  "lesson-a2-mediation-retrieval": [
+    { label: "hij heeft or zij is", alternatives: ["hij heeft", "zij is"] }
+  ],
+  "lesson-b1-origins-retrieval": [
+    { label: "ben opgegroeid", alternatives: ["ben opgegroeid"] },
+    { label: "opgegroeid", alternatives: ["opgegroeid"] }
+  ],
+  "lesson-b1-future-retrieval": [
+    { label: "van plan", alternatives: ["van plan"] },
+    { label: "om te", alternatives: ["om te"] }
+  ],
+  "lesson-b1-mediation-retrieval": [
+    { label: "werkzaam als", alternatives: ["werkzaam als"] },
+    { label: "is leraar or is werkzaam", alternatives: ["is leraar", "is werkzaam"] }
+  ],
+  "lesson-b1-ipa-retrieval": [
+    { label: "werk als or woon in", alternatives: ["werk als", "woon in", "ben van plan", "hou van"] }
+  ],
+  "lesson-b1-services-retrieval": [
+    { label: "bij de balie or balie", alternatives: ["bij de balie", "balie"] }
+  ],
+  "lesson-b1-health-retrieval": [
+    { label: "ik moet mijn afspraak", alternatives: ["ik moet mijn afspraak"] },
+    { label: "verzetten", alternatives: ["verzetten"] }
+  ],
+  "lesson-b1-transport-retrieval": [
+    { label: "overstappen or ander vervoer", alternatives: ["overstappen", "ander vervoer", "wisselen"] }
+  ],
+  "lesson-b1-conflict-retrieval": [
+    { label: "ik denk dat or ik had begrepen", alternatives: ["ik denk dat", "ik had begrepen"] }
+  ],
+  "lesson-b1-opinion-retrieval": [
+    { label: "volgens mij", alternatives: ["volgens mij"] },
+    { label: "ik vind dat", alternatives: ["ik vind dat"] },
+    { label: "naar mijn mening", alternatives: ["naar mijn mening"] }
+  ],
+  "lesson-b1-integration-retrieval": [
+    { label: "er is een probleem or er is sprake van", alternatives: ["er is een probleem", "er is sprake van"] }
+  ],
+  "lesson-pronunciation-sounds-retrieval": [
+    { label: "hoe gaat het", alternatives: ["hoe gaat het"] },
+    { label: "goedemorgen or goedemiddag", alternatives: ["goedemorgen", "goedemiddag"] }
   ]
 };
 
@@ -383,43 +450,100 @@ function evaluateRubricDeterministically(input: string, exercise: Exercise): Exe
   };
 }
 
+export function scoreVariantAttempt(
+  exerciseId: string,
+  input: string,
+  expectedOutputs: string[],
+  allowedVariants: string[]
+): { correct: boolean; reason?: string } {
+  const value = normalize(input);
+  const exact = expectedOutputs.some((output) => normalize(output) === value);
+  const variant = allowedVariants.some((output) => value.includes(normalize(output)));
+  // Check REQUIRED_TERM_GROUPS if entry exists for this exercise
+  const groups = REQUIRED_TERM_GROUPS[exerciseId];
+  if (groups) {
+    const missing = groups.filter(
+      (group) => !group.alternatives.some((alt) => value.includes(normalize(alt)))
+    );
+    return {
+      correct: missing.length === 0,
+      reason: missing.length ? `Missing: ${missing.map((g) => g.label).join(", ")}` : undefined,
+    };
+  }
+  return { correct: exact || variant };
+}
+
 function evaluateExerciseDeterministically(input: string, exercise: Exercise): ExerciseEvaluation {
+  if (exercise.interactionMode === "matching" && exercise.matchingPairs) {
+    const submittedMap = new Map<string, string>();
+    input
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .forEach((entry) => {
+        const [left, right] = entry.split(">").map((part) => normalize(part));
+        if (left && right) submittedMap.set(left, right);
+      });
+    const correctMap = new Map(
+      exercise.matchingPairs.map((p) => [normalize(p.leftText), normalize(p.rightText)])
+    );
+    const mismatched: string[] = [];
+    const missing: string[] = [];
+    correctMap.forEach((right, left) => {
+      const submittedRight = submittedMap.get(left);
+      if (!submittedRight) missing.push(`${left} → ${right}`);
+      else if (submittedRight !== right) mismatched.push(`${left} → ${submittedRight} (should be ${right})`);
+    });
+    const allMatch = mismatched.length === 0 && missing.length === 0 && submittedMap.size === correctMap.size;
+    return {
+      correctnessScore: allMatch ? 1 : 0.3,
+      communicativeSuccess: allMatch,
+      targetError: allMatch ? "none" : "vocabulary",
+      gradingSource: "deterministic",
+      hint: allMatch
+        ? undefined
+        : mismatched.length
+          ? `Mis-paired: ${mismatched.join("; ")}.`
+          : `Missing: ${missing.join("; ")}.`,
+      explanation: allMatch
+        ? "All pairs correct."
+        : `Correct pairs: ${exercise.matchingPairs.map((p) => `${p.leftText} → ${p.rightText}`).join("; ")}.`,
+    };
+  }
+  if (exercise.interactionMode === "tap_sound_match" && exercise.correctTokens) {
+    const selected = new Set(
+      input
+        .split(",")
+        .map((token) => normalize(token))
+        .filter(Boolean)
+    );
+    const correct = new Set(exercise.correctTokens.map(normalize));
+    const sameSize = selected.size === correct.size;
+    const allMatch = sameSize && [...correct].every((token) => selected.has(token));
+    const missing = [...correct].filter((token) => !selected.has(token));
+    const extras = [...selected].filter((token) => !correct.has(token));
+    return {
+      correctnessScore: allMatch ? 1 : 0.3,
+      communicativeSuccess: allMatch,
+      targetError: allMatch ? "none" : "vocabulary",
+      gradingSource: "deterministic",
+      hint: allMatch
+        ? undefined
+        : missing.length
+          ? `Missed: ${missing.join(", ")}.`
+          : `Extra: ${extras.join(", ")}.`,
+      explanation: allMatch
+        ? "All words containing the target sound were selected."
+        : `Target words: ${exercise.correctTokens.join(", ")}.`,
+    };
+  }
   const value = normalize(input);
   const exact = exercise.expectedOutputs.some((output) => normalize(output) === value);
   const variant = exercise.allowedVariants.some((output) => value.includes(normalize(output)));
 
-  if (exercise.id === "lesson-a1-family-controlled_practice") {
-    const usesPossessive = ["mijn", "zijn", "haar"].some((word) => value.includes(word));
-    if (!usesPossessive && (value.includes("broer") || value.includes("zus") || value.includes("moeder") || value.includes("vader"))) {
-      return {
-        correctnessScore: 0.55,
-        communicativeSuccess: true,
-        targetError: "vocabulary",
-        gradingSource: "deterministic",
-        hint: "Use haar broer, not de broer van Jana.",
-        explanation: "Your sentence is understandable, but this exercise is practising possessive words. For Jana, write 'Haar broer woont in Praag' rather than 'De broer van Jana woont in Prague'.",
-        correctionNote: "Dutch city name: Prague is Praag."
-      };
-    }
-  }
-
   const requiredTermsResult = evaluateRequiredTerms(input, exercise);
   if (requiredTermsResult) {
     return requiredTermsResult;
-  }
-
-  if (exercise.id === "lesson-bridge-connectors-controlled_practice") {
-    const correct = value.includes("ik neem de bus omdat het regent") || value.includes("omdat het regent");
-    return {
-      correctnessScore: correct ? 1 : value.includes("omdat") ? 0.55 : 0.2,
-      communicativeSuccess: correct,
-      targetError: correct ? "none" : "word_order",
-      gradingSource: "deterministic",
-      hint: correct ? undefined : "Use: Ik neem de bus omdat het regent.",
-      explanation: correct
-        ? "Correct: after omdat, the clause is 'het regent'."
-        : "The target is the because-clause word order: 'Ik neem de bus omdat het regent.'"
-    };
   }
 
   if (exercise.interactionMode === "listen_type" && exercise.transcript) {
@@ -469,6 +593,9 @@ function evaluateExerciseDeterministically(input: string, exercise: Exercise): E
 }
 
 async function evaluateExercise(input: string, exercise: Exercise): Promise<ExerciseEvaluation> {
+  if (exercise.interactionMode === "tap_sound_match" || exercise.interactionMode === "matching") {
+    return evaluateExerciseDeterministically(input, exercise);
+  }
   if (exercise.scoringMode === "rubric" && exercise.stepType !== "feedback") {
     try {
       const rubricResult = await evaluateRubricWithAnthropic(exercise, input);
@@ -835,47 +962,84 @@ function sortReviews(state: AppState) {
   });
 }
 
-export async function startLesson() {
+export async function startLesson(lessonId: string | null = null) {
   const state = await readState();
   const user = getUser(state);
   const active = state.lessonSessions.find((session) => session.userId === DEMO_USER_ID && session.state === "active");
   if (active) {
     const done = completedLessonIds(state, user.id);
-    if (!done.has(active.lessonId)) {
+    if (!lessonId && !done.has(active.lessonId)) {
       return { resumed: true, sessionId: active.id, lessonId: active.lessonId };
     }
     active.state = "completed";
     active.updatedAt = new Date().toISOString();
   }
 
-  const reviews = sortReviews(state);
-  const dueReviews = reviews.filter((review) => review.status === "failed" || new Date(review.dueAt).getTime() <= Date.now());
-  const eligibleLessons = state.lessons.filter((lesson) => lesson.published && lessonReadiness(user.currentBand, lesson, user.overrideB1));
-  const currentBandLessons = eligibleLessons.filter((lesson) => lesson.cefrBand === user.currentBand);
-  const stretchLessons = eligibleLessons.filter((lesson) => lesson.stretchPreview && lesson.cefrBand !== user.currentBand);
-  const dueItemIds = new Set(dueReviews.map((review) => review.itemId));
-  const reviewLessons = eligibleLessons.filter((lesson) => lesson.itemIds.some((itemId) => dueItemIds.has(itemId)));
-  const done = completedLessonIds(state, user.id);
-  const uncompletedCurrentBandLessons = currentBandLessons.filter((lesson) => !done.has(lesson.id));
-  const uncompletedReviewLessons = reviewLessons.filter((lesson) => !done.has(lesson.id));
-  const uncompletedStretchLessons = stretchLessons.filter((lesson) => !done.has(lesson.id));
-  const completedSessions = state.lessonSessions.filter((entry) => entry.userId === DEMO_USER_ID && entry.state === "completed").length;
-  const lessonSlot = completedSessions % 10;
+  if (lessonId) {
+    const pinned = state.lessons.find((l) => l.id === lessonId);
+    if (!pinned) throw new Error(`Lesson not found: ${lessonId}`);
+    const session: LessonSession = {
+      id: `session-${Date.now()}`,
+      userId: DEMO_USER_ID,
+      lessonId: pinned.id,
+      currentStepIndex: 0,
+      state: "active",
+      completedStepIds: [],
+      retryCounts: {},
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    state.lessonSessions.push(session);
+    await writeState(state);
+    return { resumed: false, sessionId: session.id, lessonId: pinned.id };
+  }
 
+  const dueReviews = sortReviews(state).filter(
+    (r) => r.status === "failed" || new Date(r.dueAt).getTime() <= Date.now()
+  );
+  const dueItemIds = new Set(dueReviews.map((r) => r.itemId));
+
+  const eligibleLessons = state.lessons.filter((l) => l.published && lessonReadiness(user.currentBand, l, user.overrideB1));
+  const done = completedLessonIds(state, user.id);
+
+  const uncompletedBandLessons = eligibleLessons.filter((l) => l.cefrBand === user.currentBand && !done.has(l.id));
+  const uncompletedStretchLessons = eligibleLessons.filter((l) => l.stretchPreview && l.cefrBand !== user.currentBand && !done.has(l.id));
+
+  // Review candidates: any eligible lesson covering due items, sorted by how many due items it covers.
+  // Deliberately includes completed lessons — re-running one is what a review session is.
+  const reviewCandidates = dueItemIds.size > 0
+    ? eligibleLessons
+        .filter((l) => l.itemIds.some((id) => dueItemIds.has(id)))
+        .sort((a, b) =>
+          b.itemIds.filter((id) => dueItemIds.has(id)).length -
+          a.itemIds.filter((id) => dueItemIds.has(id)).length
+        )
+    : [];
+
+  const completedSessions = state.lessonSessions.filter(
+    (s) => s.userId === DEMO_USER_ID && s.state === "completed"
+  ).length;
+
+  // Surface a review every 3rd session if items are due; otherwise always new content first.
   let selectedLesson: Lesson | undefined;
-  if (lessonSlot < 5 && uncompletedReviewLessons.length) {
-    selectedLesson = uncompletedReviewLessons[0];
-  } else if (lessonSlot < 8 && uncompletedCurrentBandLessons.length) {
-    selectedLesson = uncompletedCurrentBandLessons[0];
-  } else if (uncompletedStretchLessons.length && ["A2 Consolidation", "B1 Bridge"].includes(user.currentBand)) {
+  let isReview = false;
+
+  const reviewDue = reviewCandidates.length > 0 && completedSessions > 0 && completedSessions % 3 === 2;
+
+  if (reviewDue) {
+    selectedLesson = reviewCandidates[0];
+    isReview = true;
+  } else if (uncompletedBandLessons.length > 0) {
+    selectedLesson = uncompletedBandLessons[0];
+  } else if (uncompletedStretchLessons.length > 0 && ["A2 Consolidation", "B1 Bridge"].includes(user.currentBand)) {
     selectedLesson = uncompletedStretchLessons[0];
+  } else if (reviewCandidates.length > 0) {
+    // No new lessons left — fall back to due reviews
+    selectedLesson = reviewCandidates[0];
+    isReview = true;
   } else {
     selectedLesson =
-      uncompletedCurrentBandLessons[0] ??
-      uncompletedReviewLessons[0] ??
-      uncompletedStretchLessons[0] ??
-      currentBandLessons[0] ??
-      reviewLessons[0] ??
+      eligibleLessons.filter((l) => l.cefrBand === user.currentBand)[0] ??
       eligibleLessons[0];
   }
 
@@ -887,12 +1051,13 @@ export async function startLesson() {
     state: "active",
     completedStepIds: [],
     retryCounts: {},
+    isReview,
     createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
   };
   state.lessonSessions.push(session);
   await writeState(state);
-  return { resumed: false, sessionId: session.id, lessonId: selectedLesson.id };
+  return { resumed: false, sessionId: session.id, lessonId: selectedLesson.id, isReview };
 }
 
 export async function getSessionView(sessionId: string) {
@@ -908,14 +1073,53 @@ export async function getSessionView(sessionId: string) {
   return { session, lesson, exercises, currentExercise, requiredOrder: requiredLessonOrder };
 }
 
-export async function submitLessonAttempt(sessionId: string, payload: { exerciseId: string; inputText: string; inputAudioUrl?: string | null; latencyMs?: number }) {
+export async function submitLessonAttempt(sessionId: string, payload: { exerciseId: string; inputText: string; inputAudioUrl?: string | null; audioBase64?: string | null; latencyMs?: number }) {
   const state = await readState();
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Session not found.");
   const exercise = state.exercises.find((entry) => entry.id === payload.exerciseId);
   if (!exercise) throw new Error("Exercise not found.");
 
-  const result = await evaluateExercise(payload.inputText, exercise);
+  let pronunciationResult: PronunciationResult | null = null;
+  let pronunciationError: string | null = null;
+  let inputTextForGrading = payload.inputText;
+
+  if (exercise.pronunciationRef && payload.audioBase64) {
+    const outcome = await assessPronunciation(payload.audioBase64, exercise.pronunciationRef);
+    if (outcome.ok) {
+      pronunciationResult = outcome.result;
+      if (outcome.result.transcript) {
+        inputTextForGrading = outcome.result.transcript;
+      }
+    } else {
+      pronunciationError = outcome.error;
+    }
+  }
+
+  const result = await evaluateExercise(inputTextForGrading, exercise);
+
+  const PRONUNCIATION_PASS_THRESHOLD = 80;
+  if (
+    pronunciationResult &&
+    exercise.pronunciationRef &&
+    pronunciationResult.scores.accuracy < PRONUNCIATION_PASS_THRESHOLD
+  ) {
+    const accuracy = pronunciationResult.scores.accuracy;
+    const weakWords = pronunciationResult.words
+      .filter((w) => w.accuracy < PRONUNCIATION_PASS_THRESHOLD)
+      .sort((a, b) => a.accuracy - b.accuracy)
+      .slice(0, 3)
+      .map((w) => w.word);
+    result.correctnessScore = Math.min(result.correctnessScore, 0.5);
+    result.communicativeSuccess = false;
+    result.hint = weakWords.length
+      ? `Pronunciation accuracy was ${accuracy}/100 — aim for ${PRONUNCIATION_PASS_THRESHOLD}+. Focus on: ${weakWords.join(", ")}.`
+      : `Pronunciation accuracy was ${accuracy}/100. Aim for at least ${PRONUNCIATION_PASS_THRESHOLD}/100 — listen to the model again and re-record.`;
+    result.explanation = result.explanation
+      ? `${result.explanation} Pronunciation accuracy did not meet the ${PRONUNCIATION_PASS_THRESHOLD}/100 threshold for this exercise.`
+      : `Pronunciation accuracy did not meet the ${PRONUNCIATION_PASS_THRESHOLD}/100 threshold for this exercise.`;
+  }
+
   const attempt: Attempt = {
     id: `attempt-${Date.now()}`,
     sessionId,
@@ -953,7 +1157,7 @@ export async function submitLessonAttempt(sessionId: string, payload: { exercise
   }
 
   await writeState(state);
-  return { attempt, feedback };
+  return { attempt, feedback, pronunciationResult, pronunciationError };
 }
 
 export async function advanceLesson(sessionId: string) {
@@ -1000,6 +1204,28 @@ export async function advanceLesson(sessionId: string) {
   session.updatedAt = new Date().toISOString();
   await writeState(state);
   return { completed: false, nextExerciseId: lesson.exerciseIds[nextIndex] };
+}
+
+export async function jumpToStep(sessionId: string, targetIndex: number) {
+  const state = await readState();
+  const session = state.lessonSessions.find((entry) => entry.id === sessionId);
+  if (!session) throw new Error("Session not found.");
+  const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
+  if (!lesson) throw new Error("Lesson not found.");
+  if (targetIndex >= lesson.exerciseIds.length) {
+    throw new Error("Target step out of range.");
+  }
+  const completedIndex = lesson.exerciseIds.reduce((max, id, idx) => {
+    return session.completedStepIds.includes(id) && idx > max ? idx : max;
+  }, -1);
+  const maxReached = Math.max(session.currentStepIndex, completedIndex);
+  if (targetIndex > maxReached) {
+    throw new Error("Jumping to a step that has not been reached yet is not allowed.");
+  }
+  session.currentStepIndex = targetIndex;
+  session.updatedAt = new Date().toISOString();
+  await writeState(state);
+  return { currentStepIndex: targetIndex };
 }
 
 export async function getReviewsQueue() {

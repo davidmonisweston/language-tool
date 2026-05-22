@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { StartLessonButton } from "@/components/start-lesson-button";
+import { QuickStartButton } from "@/components/quick-start-button";
 import { getDashboard } from "@/lib/logic";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,10 @@ export default async function DashboardPage({
           </div>
           <StartLessonButton />
         </div>
+        <div className="row wrap" style={{ marginTop: 16, gap: 10 }}>
+          <QuickStartButton lessonId="lesson-pronunciation-sounds" label="🎤 Pronunciation practice" />
+          <QuickStartButton lessonId="lesson-conversation-greetings" label="💬 Live conversation" />
+        </div>
       </section>
 
       {dashboard.activeSession && (
@@ -53,8 +58,20 @@ export default async function DashboardPage({
             <h3>Resume where you left off</h3>
             <p>You have an active lesson in progress.</p>
           </div>
-          <Link href={`/lessons/${dashboard.activeSession.id}`} className="button sm">
+          <Link href="/lessons/current" className="button sm">
             Continue →
+          </Link>
+        </div>
+      )}
+
+      {!dashboard.activeSession && dashboard.dueReviews > 0 && (
+        <div className="continue-banner" style={{ background: "var(--warn-light)", borderColor: "var(--warn)" }}>
+          <div className="continue-text">
+            <h3>🔄 {dashboard.dueReviews} item{dashboard.dueReviews !== 1 ? "s" : ""} due for review</h3>
+            <p>Your next session will include a spaced review of recently learned vocabulary.</p>
+          </div>
+          <Link href="/lessons/current" className="button sm">
+            Start review →
           </Link>
         </div>
       )}

@@ -1,0 +1,65 @@
+import { NextRequest, NextResponse } from "next/server";
+import { gradeConversation, ConversationMessage } from "@/lib/openai/conversation";
+import { readState, writeState } from "@/lib/store";
+import { DEMO_USER_ID } from "@/lib/data";
+import { Attempt, FeedbackEvent } from "@/lib/types";
+
+export async function POST(request: NextRequest) {
+  try {
+    const { sessionId, exerciseId, transcript, scenario, targetGrammarNote, requiredWords } = await request.json() as {
+      sessionId: string;
+      exerciseId: string;
+      transcript: ConversationMessage[];
+      scenario: string;
+      targetGrammarNote?: string;
+      requiredWords?: string[];
+    };
+
+    const grade = await gradeConversation(transcript, scenario, targetGrammarNote, requiredWords);
+
+    const state = await readState();
+    const learnerText = transcript.filter(m => m.role === "learner").map(m => m.text).join(" | ");
+
+    const attempt: Attempt = {
+      id: `attempt-${Date.now()}`,
+      sessionId,
+      exerciseId,
+      userId: DEMO_USER_ID,
+      inputText: learnerText,
+      inputAudioUrl: null,
+      correctnessScore: grade.score,
+      communicativeSuccess: grade.communicativeSuccess,
+      targetError: "none",
+      retryCount: 0,
+      latencyMs: 0,
+      createdAt: new Date().toISOString(),
+    };
+
+    const feedback: FeedbackEvent = {
+      id: `feedback-${Date.now()}`,
+      attemptId: attempt.id,
+      gradingSource: "anthropic",
+      hint: grade.hint,
+      retryRequested: false,
+      modelAnswer: transcript.filter(m => m.role === "tutor").at(-1)?.text ?? "",
+      explanation: grade.explanation,
+      correctionNote: grade.correctionNote ?? undefined,
+      nextAction: grade.score >= 0.7 ? "advance" : "compare_model",
+    };
+
+    const session = state.lessonSessions.find(s => s.id === sessionId);
+    if (session) {
+      session.completedStepIds = Array.from(new Set([...session.completedStepIds, exerciseId]));
+      session.updatedAt = new Date().toISOString();
+    }
+
+    state.attempts.push(attempt);
+    state.feedbackEvents.push(feedback);
+    await writeState(state);
+
+    return NextResponse.json({ attempt, feedback });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Grading failed";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

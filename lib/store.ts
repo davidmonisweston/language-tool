@@ -46,33 +46,22 @@ function migrateState(state: AppState): AppState {
           unitIntro: fallback.unitIntro ?? lesson.unitIntro,
           itemIds: lesson.itemIds ?? fallback.itemIds,
           grammarPatternIds: lesson.grammarPatternIds ?? fallback.grammarPatternIds,
-          exerciseIds: lesson.exerciseIds ?? fallback.exerciseIds
+          exerciseIds: fallback.exerciseIds
         }
       : lesson;
   });
 
   const patchedExercises = state.exercises.map((exercise) => {
     const fallback = exerciseDefaults.get(exercise.id);
-    return fallback
-      ? {
-          ...fallback,
-          ...exercise,
-          prompt: fallback.prompt,
-          expectedOutputs: fallback.expectedOutputs,
-          allowedVariants: fallback.allowedVariants,
-          scoringMode: fallback.scoringMode,
-          interactionMode: fallback.interactionMode,
-          ttsText: exercise.ttsText ?? fallback.ttsText,
-          transcript: exercise.transcript ?? fallback.transcript,
-          dialogueLines: exercise.dialogueLines ?? fallback.dialogueLines,
-          targetItemIds: exercise.targetItemIds ?? fallback.targetItemIds,
-          hint: exercise.hint ?? fallback.hint,
-          explanation: exercise.explanation ?? fallback.explanation,
-          passageType: fallback.passageType,
-          passageText: fallback.passageText,
-          passageMeta: fallback.passageMeta
-        }
-      : exercise;
+    if (!fallback) return exercise;
+    // initialState is the source of truth for all content fields.
+    // Only runtime state that the app writes (ttsText, transcript, dialogueLines) is kept from the persisted JSON.
+    return {
+      ...fallback,
+      ttsText: exercise.ttsText ?? fallback.ttsText,
+      transcript: exercise.transcript ?? fallback.transcript,
+      dialogueLines: exercise.dialogueLines ?? fallback.dialogueLines,
+    };
   });
 
   // Merge new entities from initialState that aren't in persisted state

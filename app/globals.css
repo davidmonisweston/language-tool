@@ -293,6 +293,65 @@ img { max-width: 100%; }
   line-height: 1.4;
 }
 
+.unit-language-support {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(90, 103, 216, 0.16);
+  background: rgba(255, 255, 255, 0.82);
+  display: grid;
+  gap: 10px;
+}
+
+.unit-language-support > div {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(235, 244, 255, 0.8);
+}
+
+.unit-language-support > div > span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.unit-language-support > div > p {
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.unit-language-support dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
+.unit-language-support dt,
+.unit-language-support dd {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.unit-language-support dt {
+  background: rgba(90, 103, 216, 0.12);
+  color: var(--primary-dark);
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.unit-language-support dd {
+  background: rgba(247, 250, 252, 0.95);
+  color: var(--ink-2);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
 /* ── Cards ──────────────────────────────────────── */
 
 .card {
@@ -477,29 +536,61 @@ img { max-width: 100%; }
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
-  padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-raised);
-  font-weight: 500;
+  gap: 0 4px;
+  font-size: 1.05rem;
+  line-height: 1.8;
+}
+
+.cloze-card span {
+  white-space: pre-wrap;
 }
 
 .cloze-input {
-  width: min(180px, 42vw);
-  min-width: 96px;
-  padding: 7px 10px;
+  display: inline-block;
+  padding: 1px 6px 2px;
   border: 0;
-  border-bottom: 3px solid var(--primary);
-  background: #fff;
-  border-radius: 8px 8px 2px 2px;
+  border-bottom: 2.5px solid var(--primary);
+  border-radius: 4px 4px 0 0;
+  background: var(--surface-raised);
   color: var(--ink);
+  font-size: inherit;
+  font-family: inherit;
   font-weight: 800;
+  min-width: 3ch;
+  max-width: 22ch;
+  vertical-align: baseline;
 }
 
 .cloze-input:focus {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(90, 103, 216, 0.14);
+  background: rgba(90, 103, 216, 0.06);
+  box-shadow: 0 0 0 2px rgba(90, 103, 216, 0.18);
+}
+
+.cloze-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cloze-form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cloze-form-label {
+  min-width: 130px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.cloze-form-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
 }
 
 .inline-feedback {

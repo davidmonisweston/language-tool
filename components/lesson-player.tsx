@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { getWhisperTranscriber } from "@/lib/client/whisper";
-import { Exercise, FeedbackEvent, Lesson, LessonSession } from "@/lib/types";
+import { convertToWav16kMono } from "@/lib/client/audio";
+import { ConversationPlayer } from "@/components/conversation-player";
+import { Exercise, FeedbackEvent, Lesson, LessonSession, PronunciationResult } from "@/lib/types";
 
 type SpeakableLine = {
   speaker: string;
@@ -184,6 +185,45 @@ function PassageBlock({ exercise }: { exercise: Exercise }) {
   );
 }
 
+function seededShuffle<T>(items: T[], seed: string): T[] {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    hash = (hash * 1103515245 + 12345) | 0;
+    const j = Math.abs(hash) % (i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function ComprehensionPassageToggle({ exercise, onSpeak, isSpeaking, busy, canSpeak }: {
+  exercise: Exercise;
+  onSpeak: () => void;
+  isSpeaking: boolean;
+  busy: boolean;
+  canSpeak: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
+      <div className="row wrap" style={{ gap: 8 }}>
+        <button type="button" className="button secondary" onClick={() => setOpen((v) => !v)}>
+          {open ? "Hide passage" : "Review passage"}
+        </button>
+        {canSpeak ? (
+          <button type="button" className="button secondary" onClick={onSpeak} disabled={isSpeaking || busy}>
+            {isSpeaking ? "Playing..." : "Play audio"}
+          </button>
+        ) : null}
+      </div>
+      {open ? <div style={{ marginTop: 12 }}><PassageBlock exercise={exercise} /></div> : null}
+    </div>
+  );
+}
+
 export function LessonPlayer({ lesson, session, exercises }: Props) {
   const router = useRouter();
   const currentExercise = exercises[session.currentStepIndex];
@@ -199,6 +239,9 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
       ? [...exercises.slice(0, session.currentStepIndex)].reverse().find((exercise) => exercise.stepType === "production")
       : null;
   const [feedback, setFeedback] = useState<FeedbackEvent | null>(null);
+  const [pronunciationResult, setPronunciationResult] = useState<PronunciationResult | null>(null);
+  const [pronunciationError, setPronunciationError] = useState<string | null>(null);
+  const [audioTranscript, setAudioTranscript] = useState<string | null>(null);
   const [lastSubmittedInput, setLastSubmittedInput] = useState("");
   const [feedbackQuestion, setFeedbackQuestion] = useState("");
   const [feedbackAnswer, setFeedbackAnswer] = useState("");
@@ -211,33 +254,74 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   const [answerMode, setAnswerMode] = useState<"text" | "audio">("text");
   const [inputText, setInputText] = useState("");
   const [clozeValues, setClozeValues] = useState<string[]>([]);
+  const [selectedTokens, setSelectedTokens] = useState<string[]>([]);
+  const [soundCuePlaying, setSoundCuePlaying] = useState(false);
+  const soundCueAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [matchingPairs, setMatchingPairs] = useState<Array<{ left: string; right: string }>>([]);
+  const [pendingLeft, setPendingLeft] = useState<string | null>(null);
+  const [pendingRight, setPendingRight] = useState<string | null>(null);
+  const [matchingPlayingLeft, setMatchingPlayingLeft] = useState<string | null>(null);
+  const matchingAudioRef = useRef<HTMLAudioElement | null>(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
-  const [audioPayload, setAudioPayload] = useState<string | null>(null);
   const [audioSourceLabel, setAudioSourceLabel] = useState("");
   const [isRecording, setIsRecording] = useState(false);
-  const [isTranscribing, setIsTranscribing] = useState(false);
-  const [recognizedText, setRecognizedText] = useState("");
   const [clientError, setClientError] = useState<string>("");
   const [transcriptVisible, setTranscriptVisible] = useState(false);
   const [isPromptSpeaking, setIsPromptSpeaking] = useState(false);
   const promptSequenceRef = useRef<SpeechSynthesisUtterance[]>([]);
+  const azurePlaybackAbortRef = useRef<(() => void) | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const audioBlobRef = useRef<Blob | null>(null);
+  const sliceAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const stepLabel = useMemo(() => `${session.currentStepIndex + 1} / ${exercises.length}`, [session.currentStepIndex, exercises.length]);
+  const maxReachedIndex = useMemo(() => {
+    let max = session.currentStepIndex;
+    exercises.forEach((ex, i) => {
+      if (session.completedStepIds.includes(ex.id) && i > max) max = i;
+    });
+    return max;
+  }, [session.currentStepIndex, session.completedStepIds, exercises]);
+
+  async function handleJumpToStep(targetIndex: number) {
+    if (targetIndex === session.currentStepIndex || targetIndex > maxReachedIndex || busy) return;
+    setBusy(true);
+    setClientError("");
+    try {
+      const response = await fetch(`/api/lessons/${session.id}/jump`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetIndex }),
+      });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.error ?? "Could not jump to that step.");
+      }
+      setFeedback(null);
+      setFeedbackAnswer("");
+      setFeedbackQuestion("");
+      setReviewingPrevious(false);
+      router.refresh();
+    } catch (error) {
+      setClientError(error instanceof Error ? error.message : "Could not jump to that step.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const clozeTemplate = useMemo(() => {
     const quoted = currentExercise.prompt.match(/['"]([^'"]*_{2,}[^'"]*)['"]/);
     const template = quoted?.[1] ?? (currentExercise.prompt.includes("___") ? currentExercise.prompt : "");
     return template ? template.split(/_{2,}/g) : [];
   }, [currentExercise.prompt]);
   const isClozeExercise = clozeTemplate.length > 1 && (currentExercise.interactionMode ?? "read_write") === "read_write";
-  const localWhisperSupported = useMemo(() => {
-    if (typeof navigator === "undefined") return false;
-    const ua = navigator.userAgent;
-    const isiOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    return !isiOS;
-  }, []);
+  const isTapSoundMatch = currentExercise.interactionMode === "tap_sound_match" && !!currentExercise.displayTokens?.length;
+  const isMatching = currentExercise.interactionMode === "matching" && !!currentExercise.matchingPairs?.length;
+  const shuffledRights = useMemo(() => {
+    const rights = currentExercise.matchingPairs?.map((p) => p.rightText) ?? [];
+    return seededShuffle(rights, currentExercise.id);
+  }, [currentExercise.id, currentExercise.matchingPairs]);
 
   useEffect(() => {
     if (feedback) {
@@ -249,13 +333,35 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     setBusy(false);
     setInputText("");
     setClozeValues([]);
+    setAnswerMode("text");
+    setAudioTranscript(null);
+    setSelectedTokens([]);
+    setMatchingPairs([]);
+    setPendingLeft(null);
+    setPendingRight(null);
+    setMatchingPlayingLeft(null);
+    if (soundCueAudioRef.current) {
+      soundCueAudioRef.current.pause();
+      soundCueAudioRef.current = null;
+    }
+    if (matchingAudioRef.current) {
+      matchingAudioRef.current.pause();
+      matchingAudioRef.current = null;
+    }
+    setSoundCuePlaying(false);
     clearAudioState();
-    setRecognizedText("");
     setClientError("");
     setFeedbackAnswer("");
     setFeedbackQuestion("");
     setTranscriptVisible(false);
     cancelPromptPlayback();
+    setPronunciationResult(null);
+    setPronunciationError(null);
+    setAudioTranscript(null);
+    if (sliceAudioRef.current) {
+      sliceAudioRef.current.pause();
+      sliceAudioRef.current = null;
+    }
   }, [currentExercise.id]);
 
   useEffect(() => {
@@ -276,25 +382,13 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   }
 
   function clearAudioState() {
-    stopMediaTracks();
+    audioBlobRef.current = null;
     audioChunksRef.current = [];
-    setAudioPayload(null);
     setAudioSourceLabel("");
-    setRecognizedText("");
-    setAudioPreviewUrl((current) => {
-      if (current) {
-        URL.revokeObjectURL(current);
-      }
+    stopMediaTracks();
+    setAudioPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
       return null;
-    });
-  }
-
-  async function blobToDataUrl(blob: Blob) {
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(String(reader.result ?? ""));
-      reader.onerror = () => reject(new Error("Could not read recorded audio."));
-      reader.readAsDataURL(blob);
     });
   }
 
@@ -303,27 +397,6 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     return voices.find((voice) => voice.lang.toLowerCase().startsWith("nl")) ?? null;
   }
 
-  function getDutchVoices() {
-    return (window.speechSynthesis?.getVoices() ?? []).filter((voice) => voice.lang.toLowerCase().startsWith("nl"));
-  }
-
-  function getVoiceByRole(
-    voices: SpeechSynthesisVoice[],
-    role: "female" | "male" | "child" | "neutral" | undefined,
-    fallback: SpeechSynthesisVoice | null
-  ) {
-    const lower = (voice: SpeechSynthesisVoice) => `${voice.name} ${voice.voiceURI}`.toLowerCase();
-    if (role === "child") {
-      return voices.find((voice) => /child|kid|junior|jong|meisje|jongen/.test(lower(voice))) ?? voices[2] ?? fallback;
-    }
-    if (role === "female") {
-      return voices.find((voice) => /female|woman|vrouw|meisje|anna|eva|sara|lotte|femke/.test(lower(voice))) ?? voices[1] ?? fallback;
-    }
-    if (role === "male") {
-      return voices.find((voice) => /male|man|jongen|bram|david|ruben|thomas/.test(lower(voice))) ?? voices[0] ?? fallback;
-    }
-    return fallback;
-  }
 
   function getSpeakableLines(exerciseToSpeak: Exercise): SpeakableLine[] {
     const explicitLines = exerciseToSpeak.dialogueLines?.filter((line) => line.text.trim().length > 0) ?? [];
@@ -356,98 +429,86 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   function cancelPromptPlayback() {
     promptSequenceRef.current = [];
     window.speechSynthesis?.cancel();
+    azurePlaybackAbortRef.current?.();
+    azurePlaybackAbortRef.current = null;
     setIsPromptSpeaking(false);
   }
 
   function handleSpeakPrompt(exerciseOverride?: Exercise) {
     const exerciseToSpeak = exerciseOverride ?? currentExercise;
     const linesToSpeak = getSpeakableLines(exerciseToSpeak);
-    if (!linesToSpeak.length || !("speechSynthesis" in window)) {
-      setClientError("Prompt audio is unavailable in this browser.");
+    if (!linesToSpeak.length) {
+      setClientError("Prompt audio is unavailable.");
       return;
     }
     cancelPromptPlayback();
 
-    const dutchVoices = getDutchVoices();
-    const firstVoice = dutchVoices[0] ?? getDutchVoice();
-    const secondVoice = dutchVoices.find((voice) => voice.voiceURI !== firstVoice?.voiceURI) ?? firstVoice ?? null;
-    // For single-speaker TTS prefer the second Dutch voice (reported as better quality)
-    const soloVoice = dutchVoices.length > 1 ? dutchVoices[1] : firstVoice;
-    const isDialogue = linesToSpeak.length > 1;
-    const utterances = linesToSpeak.map((line, index) => {
-      const utterance = new SpeechSynthesisUtterance(line.text);
-      const fallbackVoice = isDialogue ? (index % 2 === 0 ? firstVoice : secondVoice) : soloVoice;
-      const selectedVoice = getVoiceByRole(dutchVoices, line.voice, fallbackVoice);
-      if (selectedVoice) {
-        utterance.voice = selectedVoice;
-        utterance.lang = selectedVoice.lang;
-      } else {
-        utterance.lang = "nl-NL";
-        utterance.pitch = index % 2 === 0 ? 0.95 : 1.15;
-        utterance.rate = index % 2 === 0 ? 0.98 : 1.03;
+    // Assign Azure neural voices per speaker (first = male, second = female)
+    const AZURE_VOICES: Record<string, string> = {
+      female: "nl-NL-FennaNeural",
+      male: "nl-NL-MaartenNeural",
+      child: "nl-NL-FennaNeural",
+      neutral: "nl-NL-FennaNeural",
+    };
+    const speakerOrder: string[] = [];
+    const speakerVoiceMap = new Map<string, string>();
+    for (const line of linesToSpeak) {
+      const key = line.speaker || "__solo__";
+      if (!speakerVoiceMap.has(key)) {
+        if (line.voice && AZURE_VOICES[line.voice]) {
+          speakerVoiceMap.set(key, AZURE_VOICES[line.voice]);
+        } else {
+          // Alternate: first speaker = male, second = female
+          speakerVoiceMap.set(key, speakerOrder.length % 2 === 0 ? "nl-NL-MaartenNeural" : "nl-NL-FennaNeural");
+        }
+        speakerOrder.push(key);
       }
-      return utterance;
-    });
+    }
 
-    promptSequenceRef.current = utterances;
-    utterances.forEach((utterance, index) => {
-      utterance.onstart = () => {
-        if (index === 0) {
-          setIsPromptSpeaking(true);
-        }
-      };
-      utterance.onend = () => {
-        if (index === utterances.length - 1) {
-          setIsPromptSpeaking(false);
-          promptSequenceRef.current = [];
-        }
-      };
-      utterance.onerror = () => {
-        setIsPromptSpeaking(false);
-        promptSequenceRef.current = [];
-        setClientError("Prompt audio could not be played in this browser.");
-      };
-      window.speechSynthesis.speak(utterance);
-    });
-  }
+    let aborted = false;
+    azurePlaybackAbortRef.current = () => { aborted = true; };
 
-  async function transcribeAudio() {
-    if (!audioPreviewUrl) {
-      throw new Error("No recorded audio is available for transcription.");
-    }
-    if (!localWhisperSupported) {
-      throw new Error("Speech transcription is not reliable on iPhone yet. Type your answer instead.");
-    }
-    setIsTranscribing(true);
-    try {
-      const transcriber = await getWhisperTranscriber();
-      const result = await transcriber(audioPreviewUrl, {
-        chunk_length_s: 20,
-        language: "dutch",
-        task: "transcribe"
-      });
-      const text = result.text.trim();
-      setRecognizedText(text);
-      setInputText(text);
-      return text;
-    } finally {
-      setIsTranscribing(false);
-    }
+    setIsPromptSpeaking(true);
+    (async () => {
+      // Fetch all audio blobs in parallel
+      const blobs = await Promise.all(linesToSpeak.map(async (line) => {
+        const voice = speakerVoiceMap.get(line.speaker || "__solo__") ?? "nl-NL-FennaNeural";
+        const params = new URLSearchParams({ text: line.text, voice });
+        try {
+          const res = await fetch(`/api/tts?${params}`);
+          if (!res.ok) return null;
+          return await res.blob();
+        } catch {
+          return null;
+        }
+      }));
+
+      for (const blob of blobs) {
+        if (aborted) break;
+        if (!blob) continue;
+        const url = URL.createObjectURL(blob);
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(url);
+          const cleanup = () => { URL.revokeObjectURL(url); resolve(); };
+          audio.onended = cleanup;
+          audio.onerror = cleanup;
+          azurePlaybackAbortRef.current = () => { aborted = true; audio.pause(); cleanup(); };
+          audio.play().catch(cleanup);
+        });
+      }
+      if (!aborted) setIsPromptSpeaking(false);
+      azurePlaybackAbortRef.current = null;
+    })();
   }
 
   function handleAudioChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (!file) {
-      clearAudioState();
-      return;
-    }
+    if (!file) { clearAudioState(); return; }
     clearAudioState();
+    audioBlobRef.current = file;
     setAudioSourceLabel(file.name);
     setAudioPreviewUrl(URL.createObjectURL(file));
     setClientError("");
-    void blobToDataUrl(file).then(setAudioPayload).catch((error: Error) => {
-      setClientError(error.message);
-    });
   }
 
   async function handleStartRecording() {
@@ -466,12 +527,9 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
       };
       mediaRecorder.onstop = () => {
         const blob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType || "audio/webm" });
-        const previewUrl = URL.createObjectURL(blob);
-        setAudioPreviewUrl(previewUrl);
-        setAudioSourceLabel(`recording-${new Date().toISOString()}.webm`);
-        void blobToDataUrl(blob).then(setAudioPayload).catch((error: Error) => {
-          setClientError(error.message);
-        });
+        audioBlobRef.current = blob;
+        setAudioPreviewUrl(URL.createObjectURL(blob));
+        setAudioSourceLabel("Recording ready");
         stopMediaTracks();
       };
       mediaRecorder.start();
@@ -492,45 +550,78 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     }
   }
 
+  const isPronunciationExercise = !!currentExercise.pronunciationRef;
+
   async function handleAttempt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const supportsSpokenAnswer = currentExercise.interactionMode === "speak_response";
-    let finalInputText = isClozeExercise
+    let finalInputText = isMatching
+      ? [...matchingPairs]
+          .sort((a, b) => a.left.localeCompare(b.left))
+          .map((p) => `${p.left}>${p.right}`)
+          .join(",")
+      : isTapSoundMatch
+      ? selectedTokens.join(",")
+      : isClozeExercise
       ? clozeTemplate.map((part, index) => `${part}${clozeValues[index] ?? ""}`).join("").trim()
       : inputText;
 
-    if (answerMode === "text" && !finalInputText.trim()) {
+    if (isMatching) {
+      const totalPairs = currentExercise.matchingPairs?.length ?? 0;
+      if (matchingPairs.length < totalPairs) {
+        setClientError("Match every item before submitting.");
+        return;
+      }
+    } else if (isTapSoundMatch) {
+      if (!selectedTokens.length) {
+        setClientError("Tap at least one word before submitting.");
+        return;
+      }
+    } else if (answerMode === "audio" && currentExercise.interactionMode === "speak_response") {
+      if (!audioBlobRef.current) {
+        setClientError("Record or attach audio before submitting.");
+        return;
+      }
+    } else if (!finalInputText.trim()) {
       setClientError("Enter a written answer before submitting.");
       return;
-    }
-    if (answerMode === "audio" && (!supportsSpokenAnswer || !audioPayload)) {
-      setClientError("Record or attach audio before submitting.");
-      return;
-    }
-
-    if (answerMode === "audio" && supportsSpokenAnswer) {
-      try {
-        finalInputText = (await transcribeAudio()) || inputText;
-      } catch (error) {
-        setClientError(error instanceof Error ? error.message : "Audio transcription failed.");
-        return;
-      }
-      if (!finalInputText.trim()) {
-        setClientError("The speech recognizer did not return usable text. Try again or type the answer.");
-        return;
-      }
     }
 
     setBusy(true);
     setClientError("");
     try {
+      let wavBase64: string | null = null;
+      if (answerMode === "audio" && audioBlobRef.current) {
+        if (isPronunciationExercise) {
+          try {
+            wavBase64 = await convertToWav16kMono(audioBlobRef.current);
+          } catch (convErr) {
+            setClientError("Could not process audio. Try recording again.");
+            setBusy(false);
+            return;
+          }
+        } else {
+          try {
+            const fd = new FormData();
+            fd.append("audio", audioBlobRef.current, "audio.webm");
+            const res = await fetch("/api/transcribe", { method: "POST", body: fd });
+            const data = await res.json() as { transcript?: string; error?: string };
+            if (!res.ok) throw new Error(data.error ?? "Transcription failed");
+            finalInputText = data.transcript?.trim() ?? "";
+          } catch (transcribeErr) {
+            setClientError(transcribeErr instanceof Error ? transcribeErr.message : "Could not transcribe audio. Try the written answer instead.");
+            setBusy(false);
+            return;
+          }
+        }
+      }
       const response = await fetch(`/api/lessons/${session.id}/attempt`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           exerciseId: currentExercise.id,
           inputText: finalInputText,
-          inputAudioUrl: null
+          inputAudioUrl: null,
+          audioBase64: wavBase64,
         })
       });
       if (!response.ok) {
@@ -539,9 +630,15 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
       }
       const data = await response.json();
       setFeedback(data.feedback);
+      setPronunciationResult(data.pronunciationResult ?? null);
+      setPronunciationError(data.pronunciationError ?? null);
       setLastSubmittedInput(finalInputText);
+      setAudioTranscript(answerMode === "audio" ? finalInputText : null);
     } catch (error) {
-      setClientError(error instanceof Error ? error.message : "The lesson server could not grade that answer.");
+      const message = error instanceof Error ? error.message : "";
+      setClientError(message === "Failed to fetch"
+        ? "Could not reach the lesson server. Check that the dev server is still running."
+        : message || "The lesson server could not grade that answer.");
     } finally {
       setBusy(false);
     }
@@ -561,7 +658,6 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
           ? (`/dashboard?band=${encodeURIComponent(data.bandAdvanced)}` as Parameters<typeof router.push>[0])
           : ("/dashboard" as Parameters<typeof router.push>[0]);
         router.push(dest);
-        router.refresh();
         return;
       }
       setPreviousFeedback(feedback);
@@ -576,6 +672,18 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleRetry() {
+    setFeedback(null);
+    setFeedbackAnswer("");
+    setFeedbackQuestion("");
+    setInputText("");
+    setClozeValues([]);
+    setSelectedTokens([]);
+    setAudioTranscript(null);
+    clearAudioState();
+    setClientError("");
   }
 
   async function handleExplainFeedback(question?: string) {
@@ -605,8 +713,267 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     }
   }
 
+  function handlePlaySoundCue() {
+    const phoneme = currentExercise.soundCuePhonemeIpa;
+    const word = currentExercise.soundCueWord;
+    if (!phoneme && !word) return;
+    if (soundCueAudioRef.current) {
+      soundCueAudioRef.current.pause();
+    }
+    const query = phoneme
+      ? `ph=${encodeURIComponent(phoneme)}`
+      : `text=${encodeURIComponent(word!)}`;
+    const audio = new Audio(`/api/tts?${query}`);
+    soundCueAudioRef.current = audio;
+    setSoundCuePlaying(true);
+    audio.onended = () => setSoundCuePlaying(false);
+    audio.onerror = () => {
+      setSoundCuePlaying(false);
+      setClientError("Could not play the sound cue. Check your network.");
+    };
+    void audio.play().catch(() => {
+      setSoundCuePlaying(false);
+    });
+  }
+
+  function toggleToken(token: string) {
+    setSelectedTokens((current) =>
+      current.includes(token) ? current.filter((t) => t !== token) : [...current, token]
+    );
+  }
+
+  function renderTapSoundMatch() {
+    const tokens = currentExercise.displayTokens ?? [];
+    const hasSoundCue = !!(currentExercise.soundCuePhonemeIpa || currentExercise.soundCueWord);
+    const instruction = hasSoundCue
+      ? "Tap every word that contains the sound. Tap again to deselect."
+      : `Tap every ${currentExercise.soundCueLabel ?? "target item"}. Tap again to deselect.`;
+    return (
+      <div className="stack">
+        <div className="row wrap">
+          {hasSoundCue && (
+            <button
+              type="button"
+              className="button"
+              onClick={handlePlaySoundCue}
+              disabled={soundCuePlaying || busy}
+            >
+              {soundCuePlaying ? "Playing…" : "Play sound"}
+            </button>
+          )}
+          <span className="muted small">{instruction}</span>
+        </div>
+        <div className="row wrap" role="group" aria-label="Words to choose from">
+          {tokens.map((token) => {
+            const selected = selectedTokens.includes(token);
+            return (
+              <button
+                key={token}
+                type="button"
+                onClick={() => toggleToken(token)}
+                aria-pressed={selected}
+                className={`pill${selected ? "" : " muted"}`}
+                style={{
+                  cursor: "pointer",
+                  border: selected ? "2px solid var(--accent)" : "1px solid var(--border)",
+                  background: selected ? "var(--accent-soft)" : "transparent",
+                  fontWeight: selected ? 600 : 400,
+                  fontSize: "1rem",
+                  padding: "8px 14px",
+                }}
+              >
+                {token}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  function playMatchingLeft(leftText: string, phonemeIpa?: string) {
+    if (matchingAudioRef.current) {
+      matchingAudioRef.current.pause();
+    }
+    const query = phonemeIpa
+      ? `ph=${encodeURIComponent(phonemeIpa)}`
+      : `text=${encodeURIComponent(leftText)}`;
+    const audio = new Audio(`/api/tts?${query}`);
+    matchingAudioRef.current = audio;
+    setMatchingPlayingLeft(leftText);
+    const clear = () => {
+      setMatchingPlayingLeft((current) => (current === leftText ? null : current));
+    };
+    audio.onended = clear;
+    audio.onerror = () => {
+      clear();
+      setClientError("Could not play that audio. Check your network.");
+    };
+    void audio.play().catch(clear);
+  }
+
+  function handleMatchingLeftClick(leftText: string, phonemeIpa: string | undefined, isAudio: boolean) {
+    const existingPair = matchingPairs.find((p) => p.left === leftText);
+    if (existingPair) {
+      setMatchingPairs((current) => current.filter((p) => p.left !== leftText));
+      return;
+    }
+    if (isAudio) {
+      playMatchingLeft(leftText, phonemeIpa);
+    }
+    if (pendingRight) {
+      setMatchingPairs((current) => [...current, { left: leftText, right: pendingRight }]);
+      setPendingLeft(null);
+      setPendingRight(null);
+      return;
+    }
+    setPendingLeft((current) => (current === leftText ? null : leftText));
+  }
+
+  function handleMatchingRightClick(rightText: string) {
+    const existingPair = matchingPairs.find((p) => p.right === rightText);
+    if (existingPair) {
+      setMatchingPairs((current) => current.filter((p) => p.right !== rightText));
+      return;
+    }
+    if (pendingLeft) {
+      setMatchingPairs((current) => [...current, { left: pendingLeft, right: rightText }]);
+      setPendingLeft(null);
+      setPendingRight(null);
+      return;
+    }
+    setPendingRight((current) => (current === rightText ? null : rightText));
+  }
+
+  function pairColorForLeft(leftText: string): string | null {
+    const index = matchingPairs.findIndex((p) => p.left === leftText);
+    if (index < 0) return null;
+    const palette = ["#7dd3fc", "#fda4af", "#fcd34d", "#a7f3d0", "#c4b5fd"];
+    return palette[index % palette.length];
+  }
+
+  function pairColorForRight(rightText: string): string | null {
+    const index = matchingPairs.findIndex((p) => p.right === rightText);
+    if (index < 0) return null;
+    const palette = ["#7dd3fc", "#fda4af", "#fcd34d", "#a7f3d0", "#c4b5fd"];
+    return palette[index % palette.length];
+  }
+
+  function renderMatching() {
+    const pairs = currentExercise.matchingPairs ?? [];
+    const subtype = currentExercise.matchingSubtype ?? "written_to_written";
+    const isAudio = subtype === "written_to_audio";
+    return (
+      <div className="stack">
+        <p className="muted small">
+          Tap one on the left, then one on the right to pair them. Tap a paired item to break the pair.
+        </p>
+        <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
+          <div className="stack" style={{ flex: 1, gap: 8 }}>
+            {pairs.map((pair) => {
+              const color = pairColorForLeft(pair.leftText);
+              const isPending = pendingLeft === pair.leftText;
+              const isPlaying = matchingPlayingLeft === pair.leftText;
+              return (
+                <button
+                  key={pair.leftText}
+                  type="button"
+                  onClick={() => handleMatchingLeftClick(pair.leftText, pair.leftPhonemeIpa, isAudio)}
+                  className="pill"
+                  style={{
+                    cursor: "pointer",
+                    border: isPending ? "2px solid var(--accent)" : color ? `2px solid ${color}` : "1px solid var(--border)",
+                    background: color ?? (isPending ? "var(--accent-soft)" : "transparent"),
+                    padding: "10px 14px",
+                    fontSize: "1rem",
+                    textAlign: "left",
+                  }}
+                >
+                  {isAudio ? (isPlaying ? "♪ Playing…" : "▶ Play sound") : pair.leftText}
+                </button>
+              );
+            })}
+          </div>
+          <div className="stack" style={{ flex: 1, gap: 8 }}>
+            {shuffledRights.map((rightText) => {
+              const color = pairColorForRight(rightText);
+              const isPending = pendingRight === rightText;
+              return (
+                <button
+                  key={rightText}
+                  type="button"
+                  onClick={() => handleMatchingRightClick(rightText)}
+                  className="pill"
+                  style={{
+                    cursor: "pointer",
+                    border: isPending ? "2px solid var(--accent)" : color ? `2px solid ${color}` : "1px solid var(--border)",
+                    background: color ?? (isPending ? "var(--accent-soft)" : "transparent"),
+                    padding: "10px 14px",
+                    fontSize: "1rem",
+                    textAlign: "left",
+                  }}
+                >
+                  {rightText}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <p className="muted small">{matchingPairs.length} / {pairs.length} paired</p>
+      </div>
+    );
+  }
+
   function renderClozeInput() {
     if (!isClozeExercise) return null;
+
+    // Detect form layout: each segment after the first (excluding the trailing empty one)
+    // starts with a newline, indicating "Label: ___" rows rather than an inline sentence.
+    const isFormLayout = clozeTemplate.length > 2 &&
+      clozeTemplate.slice(1, -1).every((part) => part.startsWith("\n"));
+
+    if (isFormLayout) {
+      const firstPart = clozeTemplate[0];
+      const lastNewline = firstPart.lastIndexOf("\n");
+      const intro = lastNewline > -1 ? firstPart.slice(0, lastNewline).trim() : null;
+      const firstLabel = (lastNewline > -1 ? firstPart.slice(lastNewline + 1) : firstPart).trim();
+      const rows = [
+        { label: firstLabel, index: 0 },
+        ...clozeTemplate.slice(1, -1).map((part, i) => ({
+          label: part.replace(/^\n/, "").trim(),
+          index: i + 1,
+        })),
+      ];
+      const makeInput = (index: number, label: string) => (
+        <input
+          key={`${currentExercise.id}-form-${index}`}
+          className="cloze-input cloze-form-input"
+          value={clozeValues[index] ?? ""}
+          size={Math.max(8, (clozeValues[index] ?? "").length + 2)}
+          onChange={(event) => {
+            const next = [...clozeValues];
+            next[index] = event.target.value;
+            setClozeValues(next);
+          }}
+          aria-label={label}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+      );
+      return (
+        <div className="cloze-form" aria-label="Fill in the form">
+          {intro ? <p className="small muted" style={{ marginBottom: 8 }}>{intro}</p> : null}
+          {rows.map(({ label, index }) => (
+            <div key={`${currentExercise.id}-row-${index}`} className="cloze-form-row">
+              <span className="cloze-form-label">{label}</span>
+              {makeInput(index, label)}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     return (
       <div className="cloze-card" aria-label="Fill in the blanks">
         {clozeTemplate.map((part, index) => (
@@ -616,6 +983,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
               <input
                 className="cloze-input"
                 value={clozeValues[index] ?? ""}
+                size={Math.max(4, (clozeValues[index] ?? "").length + 2)}
                 onChange={(event) => {
                   const next = [...clozeValues];
                   next[index] = event.target.value;
@@ -655,6 +1023,121 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     );
   }
 
+  function playRecordingSlice(offsetSecs: number, durationSecs: number) {
+    if (!audioPreviewUrl) return;
+    if (sliceAudioRef.current) {
+      sliceAudioRef.current.pause();
+    }
+    const audio = new Audio(audioPreviewUrl);
+    sliceAudioRef.current = audio;
+    audio.currentTime = offsetSecs;
+    void audio.play();
+    setTimeout(() => {
+      if (sliceAudioRef.current === audio) {
+        audio.pause();
+        sliceAudioRef.current = null;
+      }
+    }, durationSecs * 1000 + 80);
+  }
+
+  function speakWordTts(word: string) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(word);
+    utterance.lang = "nl-NL";
+    const voice = getDutchVoice();
+    if (voice) utterance.voice = voice;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function renderPronunciationFeedback(result: PronunciationResult) {
+    const { scores, words } = result;
+    const bg = (n: number) => n >= 80 ? "#d1fae5" : n >= 60 ? "#fef3c7" : "#fee2e2";
+    const fg = (n: number) => n >= 80 ? "#065f46" : n >= 60 ? "#92400e" : "#991b1b";
+    const scoreColor = (n: number) => n >= 80 ? "var(--success)" : n >= 60 ? "var(--warn)" : "var(--danger)";
+    return (
+      <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)" }}>
+        <div className="stack" style={{ gap: 10 }}>
+          <div className="row between">
+            <strong style={{ fontSize: "0.9rem" }}>Pronunciation feedback</strong>
+            <span className="pill muted" style={{ fontSize: "0.75rem" }}>Azure Speech</span>
+          </div>
+          {result.transcript ? (
+            <p className="small muted" style={{ margin: 0 }}>Azure heard: <em>{result.transcript}</em></p>
+          ) : null}
+          <div className="row wrap" style={{ gap: 12 }}>
+            <span className="small">Accuracy: <strong style={{ color: scoreColor(scores.accuracy) }}>{scores.accuracy}</strong>/100</span>
+            {scores.fluency ? <span className="small">Fluency: <strong style={{ color: scoreColor(scores.fluency) }}>{scores.fluency}</strong>/100</span> : null}
+            {scores.completeness ? <span className="small">Completeness: <strong style={{ color: scoreColor(scores.completeness) }}>{scores.completeness}</strong>/100</span> : null}
+            {scores.pronunciation ? <span className="small">Overall: <strong style={{ color: scoreColor(scores.pronunciation) }}>{scores.pronunciation}</strong>/100</span> : null}
+          </div>
+          {words.length > 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {words.map((w, i) => (
+                <div key={`${w.word}-${i}`} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{
+                    padding: "3px 10px",
+                    borderRadius: 6,
+                    fontSize: "0.95rem",
+                    fontWeight: 700,
+                    background: bg(w.accuracy),
+                    color: fg(w.accuracy),
+                    minWidth: 32,
+                    textAlign: "center",
+                  }}>
+                    {w.word}
+                  </span>
+                  <span className="small muted" style={{ minWidth: 36 }}>{w.accuracy}/100</span>
+                  {w.syllables && w.syllables.length > 0 ? (
+                    <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                      {w.syllables.map((s, j) => (
+                        <span key={j} style={{
+                          padding: "1px 6px",
+                          borderRadius: 4,
+                          fontSize: "0.78rem",
+                          fontWeight: 600,
+                          background: bg(s.accuracy),
+                          color: fg(s.accuracy),
+                        }}>
+                          {s.text} {s.accuracy}
+                        </span>
+                      ))}
+                    </span>
+                  ) : null}
+                  {w.accuracy < 100 ? (
+                    <span style={{ display: "flex", gap: 4 }}>
+                      {w.offset != null && w.duration != null && audioPreviewUrl ? (
+                        <button
+                          type="button"
+                          title="Play your attempt"
+                          onClick={() => playRecordingSlice(w.offset!, w.duration!)}
+                          style={{ background: "none", border: "1px solid var(--border)", borderRadius: 4, padding: "1px 6px", fontSize: "0.8rem", cursor: "pointer", lineHeight: 1.4 }}
+                        >
+                          ▶ me
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        title="Hear the correct pronunciation"
+                        onClick={() => speakWordTts(w.word)}
+                        style={{ background: "none", border: "1px solid var(--border)", borderRadius: 4, padding: "1px 6px", fontSize: "0.8rem", cursor: "pointer", lineHeight: 1.4 }}
+                      >
+                        🔊 model
+                      </button>
+                    </span>
+                  ) : null}
+                  {w.errorType && w.errorType !== "None" ? (
+                    <span className="small" style={{ color: "var(--danger)" }}>{w.errorType.toLowerCase()}</span>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
   function isCleanSuccess(feedbackEvent: FeedbackEvent) {
     return !feedbackEvent.retryRequested
       && !feedbackEvent.correctionNote
@@ -668,16 +1151,31 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
         <div className="row wrap">
           <div>
             <span className="pill">{lesson.cefrBand}</span>
+            {session.isReview ? <span className="pill" style={{ background: "var(--warn)", color: "#7c4a00", marginLeft: 6 }}>Review</span> : null}
             <h1 style={{ marginTop: 12 }}>{lesson.title}</h1>
-            <p>{lesson.chapterLabel}</p>
+            <p>{lesson.chapterLabel}{session.isReview ? " · Spaced review" : ""}</p>
           </div>
           <div className="step-dots" aria-label={`Step ${stepLabel}`}>
-            {exercises.map((ex, i) => (
-              <span
-                key={ex.id}
-                className={`step-dot${i < session.currentStepIndex ? " done" : i === session.currentStepIndex ? " active" : ""}`}
-              />
-            ))}
+            {exercises.map((ex, i) => {
+              const isActive = i === session.currentStepIndex;
+              const isReachable = i <= maxReachedIndex && !isActive;
+              const cls = `step-dot${i < session.currentStepIndex ? " done" : isActive ? " active" : ""}`;
+              if (!isReachable) {
+                return <span key={ex.id} className={cls} />;
+              }
+              return (
+                <button
+                  key={ex.id}
+                  type="button"
+                  className={cls}
+                  onClick={() => handleJumpToStep(i)}
+                  disabled={busy}
+                  aria-label={`Go to step ${i + 1}: ${ex.stepType.replace(/_/g, " ")}`}
+                  title={`Step ${i + 1}: ${ex.stepType.replace(/_/g, " ")}`}
+                  style={{ cursor: "pointer", padding: 0, border: "none" }}
+                />
+              );
+            })}
           </div>
         </div>
         {previousFeedback && session.currentStepIndex > 0 ? (
@@ -692,9 +1190,9 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
             <div className="stack">
               <strong>Previous step</strong>
               {previousInput ? <p className="small">Your answer: <em>{previousInput}</em></p> : null}
-              <p className="small">{previousFeedback.hint}</p>
-              {previousFeedback.correctionNote ? <p className="small">{previousFeedback.correctionNote}</p> : null}
-              <p className="muted small">{previousFeedback.explanation}</p>
+              <p className="small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.hint}</p>
+              {previousFeedback.correctionNote ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.correctionNote}</p> : null}
+              <p className="muted small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.explanation}</p>
             </div>
           </div>
         ) : null}
@@ -704,7 +1202,12 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
       <section className="card stack" data-step={currentExercise.stepType}>
         <div className="row wrap">
           <h2 style={{ textTransform: "capitalize" }}>
-            {currentExercise.stepType.replace(/_/g, " ")}
+            {({
+              comprehension_task: "Reading check",
+              focus_on_form: "Form focus",
+              controlled_practice: "Practice",
+              retrieval: "Recall",
+            } as Record<string, string>)[currentExercise.stepType] ?? currentExercise.stepType.replace(/_/g, " ")}
           </h2>
           {currentExercise.interactionMode === "listen_type" ? <span className="pill">Listen and type</span> : null}
           {currentExercise.interactionMode === "speak_response" ? <span className="pill">Speak or write</span> : null}
@@ -755,9 +1258,9 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
           <PassageBlock exercise={currentExercise} />
         ) : null}
         {currentExercise.stepType === "comprehension_task" && previousInputExercise ? (
-          <PassageBlock exercise={previousInputExercise} />
+          <ComprehensionPassageToggle exercise={previousInputExercise} onSpeak={() => handleSpeakPrompt(previousInputExercise)} isSpeaking={isPromptSpeaking} busy={busy} canSpeak={canSpeakExercise(previousInputExercise)} />
         ) : null}
-        {currentExercise.stepType === "noticing" && previousInputExercise ? (
+        {currentExercise.stepType === "noticing" && previousInputExercise && !isTapSoundMatch ? (
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
             <div className="stack">
               <div className="row wrap">
@@ -790,12 +1293,12 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
             </div>
           </div>
         ) : null}
-        {currentExercise.stepType === "focus_on_form" ? (
+        {currentExercise.stepType === "focus_on_form" && !isMatching ? (
           <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--accent-soft)" }}>
             <p className="small"><strong>Focus on form:</strong> Look back at the target construction from this lesson before answering.</p>
           </div>
         ) : null}
-        {(currentExercise.stepType === "focus_on_form" || currentExercise.stepType === "controlled_practice") && previousInputExercise?.passageText ? (
+        {(currentExercise.stepType === "focus_on_form" || currentExercise.stepType === "controlled_practice") && previousInputExercise?.passageText && currentExercise.interactionMode !== "listen_type" && !isMatching ? (
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
             <div className="stack">
               <strong>Source text</strong>
@@ -804,7 +1307,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
             </div>
           </div>
         ) : null}
-        {currentExercise.stepType === "controlled_practice" ? (
+        {currentExercise.stepType === "controlled_practice" && currentExercise.interactionMode !== "listen_type" ? (
           <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--panel-strong)" }}>
             <p className="small"><strong>Controlled practice:</strong> Use the target form accurately. Aim for a complete, correct sentence.</p>
           </div>
@@ -815,34 +1318,34 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
           </div>
         ) : null}
         {currentExercise.interactionMode === "listen_type" && currentExercise.transcript && transcriptVisible ? <p className="muted small">Transcript: {currentExercise.transcript}</p> : null}
-        <form className="stack" onSubmit={handleAttempt}>
+        {currentExercise.stepType === "conversation" ? (
+          <ConversationPlayer
+            exercise={currentExercise}
+            lesson={lesson}
+            session={session}
+            onFeedback={(f) => { setFeedback(f); }}
+          />
+        ) : null}
+        <form className="stack" onSubmit={handleAttempt} style={currentExercise.stepType === "conversation" ? { display: "none" } : undefined}>
           {currentExercise.interactionMode === "speak_response" ? (
-            <>
-              <div className="row wrap" role="tablist" aria-label="Answer mode">
-                <button type="button" className={`button${answerMode === "text" ? "" : " secondary"}`} onClick={() => setAnswerMode("text")} aria-pressed={answerMode === "text"}>
-                  Written answer
-                </button>
-                <button
-                  type="button"
-                  className={`button${answerMode === "audio" ? "" : " secondary"}`}
-                  onClick={() => setAnswerMode("audio")}
-                  aria-pressed={answerMode === "audio"}
-                  disabled={!localWhisperSupported}
-                  title={localWhisperSupported ? undefined : "Use Written answer on iPhone."}
-                >
-                  Spoken answer
-                </button>
-              </div>
-              {!localWhisperSupported ? (
-                <p className="muted small">This is a speaking-practice step, but iPhone speech transcription is not reliable yet. Use Written answer on this device.</p>
-              ) : null}
-            </>
+            <div className="row wrap" role="tablist" aria-label="Answer mode">
+              <button type="button" className={`button${answerMode === "text" ? "" : " secondary"}`} onClick={() => setAnswerMode("text")} aria-pressed={answerMode === "text"}>
+                Written answer
+              </button>
+              <button type="button" className={`button${answerMode === "audio" ? "" : " secondary"}`} onClick={() => setAnswerMode("audio")} aria-pressed={answerMode === "audio"}>
+                Spoken answer
+              </button>
+            </div>
           ) : null}
-          {isClozeExercise ? (
-            <label className="field">
-              Fill the blank{clozeTemplate.length > 2 ? "s" : ""}
+          {isMatching ? (
+            renderMatching()
+          ) : isTapSoundMatch ? (
+            renderTapSoundMatch()
+          ) : isClozeExercise ? (
+            <div className="field">
+              <span className="field-label">Fill the blank{clozeTemplate.length > 2 ? "s" : ""}</span>
               {renderClozeInput()}
-            </label>
+            </div>
           ) : currentExercise.interactionMode !== "speak_response" || answerMode === "text" ? (
             <label className="field">
               Your answer
@@ -875,13 +1378,11 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
                 Or upload audio
                 <input type="file" accept="audio/*" onChange={handleAudioChange} />
               </label>
-              <p className="muted small">
-                {localWhisperSupported
-                  ? "Your recording will be transcribed locally with Whisper before grading. This is basic speech-to-text, not pronunciation scoring."
-                  : "iPhone speech transcription is not reliable yet. Use Written answer for this step."}
-              </p>
+              {isPronunciationExercise
+                ? <p className="muted small">Your recording will be sent to Azure for pronunciation scoring. Word-level accuracy will appear with your feedback.</p>
+                : <p className="muted small">Your recording will be transcribed by OpenAI and submitted as text.</p>
+              }
               {audioSourceLabel ? <p className="small">Audio ready: {audioSourceLabel}</p> : null}
-              {recognizedText ? <p className="small muted">Transcript used for grading: {recognizedText}</p> : null}
               {audioPreviewUrl ? (
                 <audio controls preload="none">
                   <source src={audioPreviewUrl} />
@@ -892,20 +1393,44 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
           )}
           {clientError ? <p className="small" style={{ color: "var(--danger)" }}>{clientError}</p> : null}
           <button className="button" type="submit" disabled={busy}>
-            {busy || isTranscribing ? "Checking..." : "Submit answer"}
+            {busy ? (answerMode === "audio" ? (isPronunciationExercise ? "Sending to Azure…" : "Transcribing…") : "Checking…") : "Submit answer"}
           </button>
         </form>
       </section>
 
-      {feedback ? (
+      {feedback && currentExercise.stepType === "conversation" ? (
+        <section ref={feedbackRef} className="card feedback">
+          <div className="row wrap">
+            <button className="button" onClick={handleAdvance} disabled={busy}>
+              Continue
+            </button>
+          </div>
+        </section>
+      ) : feedback ? (
         <section ref={feedbackRef} className={`card feedback${feedback.retryRequested ? " error" : ""}`}>
           <h3>{isCleanSuccess(feedback) ? "✓ Correct" : "Feedback"}</h3>
           {feedback.gradingSource && currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">Graded by: {feedback.gradingSource === "anthropic" ? "Anthropic" : "Rule-based fallback"}</p> : null}
-          {!isCleanSuccess(feedback) ? <p>{feedback.hint}</p> : null}
+          {!isCleanSuccess(feedback) ? <p style={{ whiteSpace: "pre-wrap" }}>{feedback.hint}</p> : null}
+          {audioTranscript ? (
+            <div className="card" style={{ padding: "10px 14px", boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)", marginBottom: 4 }}>
+              <p className="small muted" style={{ marginBottom: 4 }}>Transcription</p>
+              <p style={{ margin: 0 }}>{audioTranscript}</p>
+            </div>
+          ) : null}
           {renderAnnotatedFeedback(feedback)}
+          {pronunciationResult ? renderPronunciationFeedback(pronunciationResult) : null}
+          {!pronunciationResult && pronunciationError ? (
+            <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)" }}>
+              <div className="row between">
+                <strong style={{ fontSize: "0.9rem" }}>Pronunciation feedback</strong>
+                <span className="pill muted" style={{ fontSize: "0.75rem" }}>Azure Speech</span>
+              </div>
+              <p className="small" style={{ color: "var(--danger)", margin: "8px 0 0" }}>Unavailable — {pronunciationError}</p>
+            </div>
+          ) : null}
           {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">Model: {feedback.modelAnswer}</p> : null}
-          {feedback.correctionNote ? <p className="small">{feedback.correctionNote}</p> : null}
-          {!isCleanSuccess(feedback) ? <p className="small">{feedback.explanation}</p> : null}
+          {feedback.correctionNote ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.correctionNote}</p> : null}
+          {feedback.explanation ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.explanation.replace(/\\n/g, "\n")}</p> : null}
           {feedback.retryRequested ? (
             <div className="feedback-help stack">
               <div className="row wrap">
@@ -934,8 +1459,16 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
             </div>
           ) : null}
           <div className="row wrap">
-            {!isCleanSuccess(feedback) ? <span className="pill">Next action: {feedback.nextAction}</span> : null}
-            {!feedback.retryRequested ? (
+            {feedback.retryRequested ? (
+              <>
+                <button className="button" onClick={handleRetry} disabled={busy}>
+                  Try again
+                </button>
+                <button className="button secondary" onClick={handleAdvance} disabled={busy}>
+                  Skip and continue
+                </button>
+              </>
+            ) : (
               <button
                 className={`button ${currentExercise.stepType === "reflection" ? "success" : currentExercise.stepType === "transfer" ? "" : "secondary"}`}
                 onClick={handleAdvance}
@@ -943,7 +1476,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
               >
                 {currentExercise.stepType === "reflection" ? "Complete lesson" : "Continue"}
               </button>
-            ) : null}
+            )}
           </div>
         </section>
       ) : null}

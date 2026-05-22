@@ -11,7 +11,8 @@ export type LessonStepType =
   | "production"
   | "feedback"
   | "transfer"
-  | "reflection";
+  | "reflection"
+  | "conversation";
 export type PassageType = "email" | "chat" | "dialogue" | "sign" | "article" | "social_post" | "menu";
 export type ErrorType =
   | "verb_form"
@@ -73,7 +74,7 @@ export interface Exercise {
   id: string;
   lessonId: string;
   stepType: LessonStepType;
-  interactionMode?: "read_write" | "listen_type" | "speak_response";
+  interactionMode?: "read_write" | "listen_type" | "speak_response" | "tap_sound_match" | "matching";
   prompt: string;
   expectedOutputs: string[];
   allowedVariants: string[];
@@ -92,6 +93,61 @@ export interface Exercise {
   passageType?: PassageType;
   passageText?: string;
   passageMeta?: Record<string, string>;
+  pronunciationRef?: string;
+  conversationConfig?: ConversationConfig;
+  soundCueWord?: string;
+  soundCuePhonemeIpa?: string;
+  soundCueLabel?: string;
+  displayTokens?: string[];
+  correctTokens?: string[];
+  matchingSubtype?: "written_to_audio" | "written_to_written";
+  matchingPairs?: Array<{
+    leftText: string;
+    leftPhonemeIpa?: string;
+    rightText: string;
+  }>;
+}
+
+export interface ConversationConfig {
+  turns: number;
+  scenario: string;
+  suggestedResponses?: string[];
+  targetGrammarNote?: string;
+  requiredWords?: string[];
+}
+
+export type PronunciationErrorType = "None" | "Omission" | "Insertion" | "Mispronunciation";
+
+export interface PronunciationPhoneme {
+  phoneme: string;
+  accuracy: number;
+}
+
+export interface PronunciationSyllable {
+  text: string;
+  accuracy: number;
+}
+
+export interface PronunciationWord {
+  word: string;
+  accuracy: number;
+  errorType?: PronunciationErrorType;
+  offset?: number;    // seconds from start of recording
+  duration?: number;  // seconds
+  syllables?: PronunciationSyllable[];
+  phonemes?: PronunciationPhoneme[];
+}
+
+export interface PronunciationResult {
+  transcript: string;
+  scores: {
+    accuracy: number;
+    fluency?: number;
+    completeness?: number;
+    pronunciation?: number;
+    prosody?: number;
+  };
+  words: PronunciationWord[];
 }
 
 export interface LessonIntro {
@@ -132,6 +188,7 @@ export interface LessonSession {
   state: SessionState;
   completedStepIds: string[];
   retryCounts: Record<string, number>;
+  isReview?: boolean;
   createdAt: string;
   updatedAt: string;
 }

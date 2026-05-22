@@ -14,7 +14,28 @@ type AnthropicResponse = {
   content?: Array<{
     type: string;
     text?: string;
+    name?: string;
+    input?: Record<string, unknown>;
   }>;
+};
+
+const RUBRIC_TOOL = {
+  name: "submit_rubric_grade",
+  description: "Return a rubric grade for a Dutch language learner answer.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      correctnessScore: { type: "number", minimum: 0, maximum: 1 },
+      communicativeSuccess: { type: "boolean" },
+      targetError: {
+        type: "string",
+        enum: ["verb_form", "word_order", "article", "spelling", "register", "vocabulary", "meaning", "none"]
+      },
+      hint: { type: "string", maxLength: 200 },
+      explanation: { type: "string", maxLength: 600 }
+    },
+    required: ["correctnessScore", "communicativeSuccess", "targetError", "hint", "explanation"]
+  }
 };
 
 function getAnthropicConfig() {
@@ -47,11 +68,12 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
 
   const system = [
     "You grade short Dutch learner answers for a language-tutoring app.",
-    "Return JSON only.",
+    "Call the submit_rubric_grade tool with your grade — never reply with text.",
     "expectedOutputs shows the target form for this exercise — if the task prompt explicitly names a word or form, the learner must use it; if the prompt is open-ended, accept any correct Dutch that achieves the communicative goal.",
     "Do not penalise minor spelling errors if the communicative goal is met.",
-    "Write an explanation that references the learner's actual Dutch words — e.g. 'Correct — you used wonen in both required forms: Ik woon and mijn zus woont.' or 'Goedemorgen is right but the follow-up question is missing.'",
-    "Fields: correctnessScore (0 to 1), communicativeSuccess (boolean), targetError (one of verb_form, word_order, article, spelling, register, vocabulary, meaning, none), hint (max 10 words, actionable), explanation (1-2 sentences referencing the learner's actual Dutch words and the target grammar point)."
+    "IMPORTANT: flag any English words used in place of Dutch ones (e.g. 'friend' instead of 'vriend', 'house' instead of 'huis'). These count as vocabulary errors even if the sentence is otherwise correct. Name the English word and give the Dutch equivalent in the explanation.",
+    "Always write an explanation even when the answer is correct — confirm what the learner did well, naming their actual Dutch words. E.g. 'Goed — je gebruikte zou graag correct in beide zinnen.'",
+    "hint must be at most 10 words and actionable. explanation must be 1–2 sentences in English referencing the learner's actual Dutch words and the target grammar point."
   ].join(" ");
 
   const user = JSON.stringify({
@@ -72,9 +94,11 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     },
     body: JSON.stringify({
       model: config.model,
-      max_tokens: 220,
+      max_tokens: 400,
       temperature: 0,
       system,
+      tools: [RUBRIC_TOOL],
+      tool_choice: { type: "tool", name: RUBRIC_TOOL.name },
       messages: [
         {
           role: "user",
@@ -89,13 +113,11 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
   }
 
   const payload = (await response.json()) as AnthropicResponse;
-  const text = payload.content?.find((entry) => entry.type === "text")?.text;
-  if (!text) {
-    throw new Error("Anthropic rubric response did not include text content.");
+  const toolUse = payload.content?.find((entry) => entry.type === "tool_use" && entry.name === RUBRIC_TOOL.name);
+  if (!toolUse?.input) {
+    throw new Error("Anthropic rubric response did not include a tool_use block.");
   }
-
-  const cleanText = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-  const parsed = JSON.parse(cleanText) as {
+  const parsed = toolUse.input as {
     correctnessScore?: number;
     communicativeSuccess?: boolean;
     targetError?: string;

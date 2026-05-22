@@ -2,7 +2,17 @@ import { DEMO_USER_ID } from "@/lib/data";
 import { evaluateRubricWithAnthropic, RubricEvaluation } from "@/lib/anthropic";
 import { readState, writeState } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/azure/pronunciation";
-import { AppState, Attempt, CEFRBand, ErrorType, Exercise, FeedbackEvent, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus } from "@/lib/types";
+import { AppState, Attempt, CanDoStatement, CEFRBand, ErrorType, Exercise, FeedbackEvent, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, UserProfile } from "@/lib/types";
+
+export interface DashboardData {
+  user: UserProfile;
+  dueReviews: number;
+  recentAttempts: Attempt[];
+  completedLessons: number;
+  skillBalance: { reading: number; listening: number; speaking: number; writing: number };
+  canDoStatements: CanDoStatement[];
+  activeSession: LessonSession | null;
+}
 
 const requiredLessonOrder = [
   "retrieval", "input", "comprehension_task", "noticing",
@@ -52,7 +62,7 @@ export function transcriptSimilarity(input: string, targets: string[]) {
   return comparisons.sort((left, right) => left.ratio - right.ratio)[0];
 }
 
-function firstMismatchSegment(input: string, target: string) {
+export function firstMismatchSegment(input: string, target: string) {
   const originalInput = input.trim();
   const originalTarget = target.trim();
   const inputWords = originalInput.split(/\s+/);
@@ -835,19 +845,19 @@ function upsertErrorProfile(state: AppState, userId: string, errorType: ErrorTyp
   });
 }
 
-function reviewBand(r: ReviewSchedule): ReviewBand {
+export function reviewBand(r: Pick<ReviewSchedule, "consecutiveSuccesses">): ReviewBand {
   if (r.consecutiveSuccesses >= 6) return "maintenance";
   if (r.consecutiveSuccesses >= 3) return "consolidation";
   return "acquisition";
 }
 
-const BAND_INTERVALS: Record<ReviewBand, number[]> = {
+export const BAND_INTERVALS: Record<ReviewBand, number[]> = {
   acquisition: [1, 2, 4],
   consolidation: [7, 14, 30],
   maintenance: [60, 120, 240],
 };
 
-function nextInterval(r: ReviewSchedule, success: boolean): { intervalDays: number; band: ReviewBand; consecutiveSuccesses: number; lapsesCount: number } {
+export function nextInterval(r: Pick<ReviewSchedule, "consecutiveSuccesses" | "lapsesCount">, success: boolean): { intervalDays: number; band: ReviewBand; consecutiveSuccesses: number; lapsesCount: number } {
   if (!success) {
     // Lapse: demote one band, reset to band start
     const lapsesCount = r.lapsesCount + 1;
@@ -863,7 +873,7 @@ function nextInterval(r: ReviewSchedule, success: boolean): { intervalDays: numb
   return { intervalDays: intervals[posInBand], band, consecutiveSuccesses, lapsesCount: r.lapsesCount };
 }
 
-function updateReviewForItem(state: AppState, itemId: string, success: boolean) {
+export function updateReviewForItem(state: AppState, itemId: string, success: boolean) {
   const review = state.reviewSchedules.find((e) => e.itemId === itemId && e.userId === DEMO_USER_ID);
   if (!review) {
     state.reviewSchedules.push({
@@ -927,10 +937,10 @@ function lessonReadiness(userBand: CEFRBand, lesson: Lesson, userOverride: boole
   return userBand === "B1 Bridge" || userBand === "A2 Consolidation" || userOverride;
 }
 
-export async function getDashboard() {
-  const state = await readState();
-  const user = getUser(state);
-  const done = completedLessonIds(state, user.id);
+export function computeDashboard(state: AppState, userId: string): DashboardData {
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error("User not found.");
+  const done = completedLessonIds(state, userId);
   const dueReviews = state.reviewSchedules.filter((item) => new Date(item.dueAt).getTime() <= Date.now()).length;
   const recentAttempts = state.attempts.slice(-5);
   const completedLessons = state.lessonSessions.filter((session) => session.state === "completed").length;
@@ -947,8 +957,13 @@ export async function getDashboard() {
     completedLessons,
     skillBalance,
     canDoStatements: state.canDoStatements,
-    activeSession: state.lessonSessions.find((session) => session.userId === DEMO_USER_ID && session.state === "active" && !done.has(session.lessonId)) ?? null
+    activeSession: state.lessonSessions.find((session) => session.userId === userId && session.state === "active" && !done.has(session.lessonId)) ?? null
   };
+}
+
+export async function getDashboard() {
+  const state = await readState();
+  return computeDashboard(state, DEMO_USER_ID);
 }
 
 function sortReviews(state: AppState) {
@@ -960,6 +975,74 @@ function sortReviews(state: AppState) {
     if (b.status === "failed" && a.status !== "failed") return 1;
     return a.timesSeen - b.timesSeen;
   });
+}
+
+/**
+ * Pure sequencer: given the current app state, a user ID, and an optional
+ * requested lesson ID, returns the lesson to start next and whether it is a
+ * review session.  Has no I/O and no side effects.
+ */
+export function pickNextLesson(
+  state: AppState,
+  userId: string,
+  requestedLessonId: string | null,
+): { lessonId: string; isReview: boolean } | null {
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) return null;
+
+  if (requestedLessonId) {
+    const pinned = state.lessons.find((l) => l.id === requestedLessonId);
+    if (!pinned) return null;
+    return { lessonId: pinned.id, isReview: false };
+  }
+
+  const dueReviews = sortReviews(state).filter(
+    (r) => r.userId === userId && (r.status === "failed" || new Date(r.dueAt).getTime() <= Date.now())
+  );
+  const dueItemIds = new Set(dueReviews.map((r) => r.itemId));
+
+  const eligibleLessons = state.lessons.filter((l) => l.published && lessonReadiness(user.currentBand, l, user.overrideB1));
+  const done = completedLessonIds(state, userId);
+
+  const uncompletedBandLessons = eligibleLessons.filter((l) => l.cefrBand === user.currentBand && !done.has(l.id));
+  const uncompletedStretchLessons = eligibleLessons.filter((l) => l.stretchPreview && l.cefrBand !== user.currentBand && !done.has(l.id));
+
+  const reviewCandidates = dueItemIds.size > 0
+    ? eligibleLessons
+        .filter((l) => l.itemIds.some((id) => dueItemIds.has(id)))
+        .sort((a, b) =>
+          b.itemIds.filter((id) => dueItemIds.has(id)).length -
+          a.itemIds.filter((id) => dueItemIds.has(id)).length
+        )
+    : [];
+
+  const completedSessions = state.lessonSessions.filter(
+    (s) => s.userId === userId && s.state === "completed"
+  ).length;
+
+  const reviewDue = reviewCandidates.length > 0 && completedSessions > 0 && completedSessions % 3 === 2;
+
+  let selectedLesson: Lesson | undefined;
+  let isReview = false;
+
+  if (reviewDue) {
+    selectedLesson = reviewCandidates[0];
+    isReview = true;
+  } else if (uncompletedBandLessons.length > 0) {
+    selectedLesson = uncompletedBandLessons[0];
+  } else if (uncompletedStretchLessons.length > 0 && ["A2 Consolidation", "B1 Bridge"].includes(user.currentBand)) {
+    selectedLesson = uncompletedStretchLessons[0];
+  } else if (reviewCandidates.length > 0) {
+    selectedLesson = reviewCandidates[0];
+    isReview = true;
+  } else {
+    selectedLesson =
+      eligibleLessons.filter((l) => l.cefrBand === user.currentBand)[0] ??
+      eligibleLessons[0];
+  }
+
+  if (!selectedLesson) return null;
+  return { lessonId: selectedLesson.id, isReview };
 }
 
 export async function startLesson(lessonId: string | null = null) {
@@ -975,8 +1058,11 @@ export async function startLesson(lessonId: string | null = null) {
     active.updatedAt = new Date().toISOString();
   }
 
+  const picked = pickNextLesson(state, DEMO_USER_ID, lessonId);
+  if (!picked) throw new Error("No lesson available to start.");
+
   if (lessonId) {
-    const pinned = state.lessons.find((l) => l.id === lessonId);
+    const pinned = state.lessons.find((l) => l.id === picked.lessonId);
     if (!pinned) throw new Error(`Lesson not found: ${lessonId}`);
     const session: LessonSession = {
       id: `session-${Date.now()}`,
@@ -994,59 +1080,12 @@ export async function startLesson(lessonId: string | null = null) {
     return { resumed: false, sessionId: session.id, lessonId: pinned.id };
   }
 
-  const dueReviews = sortReviews(state).filter(
-    (r) => r.status === "failed" || new Date(r.dueAt).getTime() <= Date.now()
-  );
-  const dueItemIds = new Set(dueReviews.map((r) => r.itemId));
-
-  const eligibleLessons = state.lessons.filter((l) => l.published && lessonReadiness(user.currentBand, l, user.overrideB1));
-  const done = completedLessonIds(state, user.id);
-
-  const uncompletedBandLessons = eligibleLessons.filter((l) => l.cefrBand === user.currentBand && !done.has(l.id));
-  const uncompletedStretchLessons = eligibleLessons.filter((l) => l.stretchPreview && l.cefrBand !== user.currentBand && !done.has(l.id));
-
-  // Review candidates: any eligible lesson covering due items, sorted by how many due items it covers.
-  // Deliberately includes completed lessons — re-running one is what a review session is.
-  const reviewCandidates = dueItemIds.size > 0
-    ? eligibleLessons
-        .filter((l) => l.itemIds.some((id) => dueItemIds.has(id)))
-        .sort((a, b) =>
-          b.itemIds.filter((id) => dueItemIds.has(id)).length -
-          a.itemIds.filter((id) => dueItemIds.has(id)).length
-        )
-    : [];
-
-  const completedSessions = state.lessonSessions.filter(
-    (s) => s.userId === DEMO_USER_ID && s.state === "completed"
-  ).length;
-
-  // Surface a review every 3rd session if items are due; otherwise always new content first.
-  let selectedLesson: Lesson | undefined;
-  let isReview = false;
-
-  const reviewDue = reviewCandidates.length > 0 && completedSessions > 0 && completedSessions % 3 === 2;
-
-  if (reviewDue) {
-    selectedLesson = reviewCandidates[0];
-    isReview = true;
-  } else if (uncompletedBandLessons.length > 0) {
-    selectedLesson = uncompletedBandLessons[0];
-  } else if (uncompletedStretchLessons.length > 0 && ["A2 Consolidation", "B1 Bridge"].includes(user.currentBand)) {
-    selectedLesson = uncompletedStretchLessons[0];
-  } else if (reviewCandidates.length > 0) {
-    // No new lessons left — fall back to due reviews
-    selectedLesson = reviewCandidates[0];
-    isReview = true;
-  } else {
-    selectedLesson =
-      eligibleLessons.filter((l) => l.cefrBand === user.currentBand)[0] ??
-      eligibleLessons[0];
-  }
+  const { lessonId: selectedLessonId, isReview } = picked;
 
   const session: LessonSession = {
     id: `session-${Date.now()}`,
     userId: DEMO_USER_ID,
-    lessonId: selectedLesson.id,
+    lessonId: selectedLessonId,
     currentStepIndex: 0,
     state: "active",
     completedStepIds: [],
@@ -1057,7 +1096,7 @@ export async function startLesson(lessonId: string | null = null) {
   };
   state.lessonSessions.push(session);
   await writeState(state);
-  return { resumed: false, sessionId: session.id, lessonId: selectedLesson.id, isReview };
+  return { resumed: false, sessionId: session.id, lessonId: selectedLessonId, isReview };
 }
 
 export async function getSessionView(sessionId: string) {
@@ -1160,8 +1199,10 @@ export async function submitLessonAttempt(sessionId: string, payload: { exercise
   return { attempt, feedback, pronunciationResult, pronunciationError };
 }
 
-export async function advanceLesson(sessionId: string) {
-  const state = await readState();
+export function computeAdvance(
+  state: AppState,
+  sessionId: string
+): { state: AppState } & ({ completed: true; bandAdvanced: CEFRBand | null } | { completed: false; nextExerciseId: string }) {
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Session not found.");
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
@@ -1196,14 +1237,22 @@ export async function advanceLesson(sessionId: string) {
     if (nextBand) {
       user.currentBand = nextBand;
     }
-    await writeState(state);
-    return { completed: true, bandAdvanced: nextBand ?? null };
+    return { state, completed: true, bandAdvanced: nextBand ?? null };
   }
 
   session.currentStepIndex = nextIndex;
   session.updatedAt = new Date().toISOString();
-  await writeState(state);
-  return { completed: false, nextExerciseId: lesson.exerciseIds[nextIndex] };
+  return { state, completed: false, nextExerciseId: lesson.exerciseIds[nextIndex] };
+}
+
+export async function advanceLesson(sessionId: string) {
+  const state = await readState();
+  const result = computeAdvance(state, sessionId);
+  await writeState(result.state);
+  if (result.completed) {
+    return { completed: true as const, bandAdvanced: result.bandAdvanced };
+  }
+  return { completed: false as const, nextExerciseId: result.nextExerciseId };
 }
 
 export async function jumpToStep(sessionId: string, targetIndex: number) {

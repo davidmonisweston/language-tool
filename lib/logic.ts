@@ -84,6 +84,66 @@ export function firstMismatchSegment(input: string, target: string) {
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// Four-strands derivation (Phase 3.1)
+// ---------------------------------------------------------------------------
+
+export type Strand = "meaning_input" | "meaning_output" | "language_focused" | "fluency";
+
+export function exerciseStrands(ex: Exercise): Strand[] {
+  const strands = new Set<Strand>();
+  switch (ex.stepType) {
+    case "input":
+    case "comprehension_task":
+      strands.add("meaning_input");
+      break;
+    case "production":
+    case "transfer":
+      strands.add("meaning_output");
+      break;
+    case "conversation":
+      strands.add("meaning_output");
+      strands.add("fluency");
+      break;
+    case "noticing":
+    case "focus_on_form":
+      strands.add("language_focused");
+      break;
+    case "controlled_practice":
+      strands.add("language_focused");
+      if (ex.pronunciationRef) strands.add("fluency");
+      break;
+    case "retrieval":
+      strands.add("fluency");
+      break;
+    case "feedback":
+    case "reflection":
+      // uncounted
+      break;
+  }
+  // Any exercise with pronunciationRef also gets language_focused (phonological form)
+  if (ex.pronunciationRef) strands.add("language_focused");
+  return Array.from(strands);
+}
+
+// ---------------------------------------------------------------------------
+// Pronunciation scoring helper (Phase 2.7 / 4.3)
+// ---------------------------------------------------------------------------
+
+export const PRONUNCIATION_PASS_THRESHOLD = 80;
+
+export function scorePronunciationAttempt(
+  result: PronunciationResult
+): { passes: boolean; weakWords: string[] } {
+  const passes = result.scores.accuracy >= PRONUNCIATION_PASS_THRESHOLD;
+  const weakWords = result.words
+    .filter((w) => w.accuracy < PRONUNCIATION_PASS_THRESHOLD)
+    .sort((a, b) => a.accuracy - b.accuracy)
+    .slice(0, 3)
+    .map((w) => w.word);
+  return { passes, weakWords };
+}
+
 function todayIso(offsetDays = 0) {
   return new Date(Date.now() + offsetDays * 86400000).toISOString();
 }
@@ -1137,26 +1197,19 @@ export async function submitLessonAttempt(sessionId: string, payload: { exercise
 
   const result = await evaluateExercise(inputTextForGrading, exercise);
 
-  const PRONUNCIATION_PASS_THRESHOLD = 80;
-  if (
-    pronunciationResult &&
-    exercise.pronunciationRef &&
-    pronunciationResult.scores.accuracy < PRONUNCIATION_PASS_THRESHOLD
-  ) {
-    const accuracy = pronunciationResult.scores.accuracy;
-    const weakWords = pronunciationResult.words
-      .filter((w) => w.accuracy < PRONUNCIATION_PASS_THRESHOLD)
-      .sort((a, b) => a.accuracy - b.accuracy)
-      .slice(0, 3)
-      .map((w) => w.word);
-    result.correctnessScore = Math.min(result.correctnessScore, 0.5);
-    result.communicativeSuccess = false;
-    result.hint = weakWords.length
-      ? `Pronunciation accuracy was ${accuracy}/100 — aim for ${PRONUNCIATION_PASS_THRESHOLD}+. Focus on: ${weakWords.join(", ")}.`
-      : `Pronunciation accuracy was ${accuracy}/100. Aim for at least ${PRONUNCIATION_PASS_THRESHOLD}/100 — listen to the model again and re-record.`;
-    result.explanation = result.explanation
-      ? `${result.explanation} Pronunciation accuracy did not meet the ${PRONUNCIATION_PASS_THRESHOLD}/100 threshold for this exercise.`
-      : `Pronunciation accuracy did not meet the ${PRONUNCIATION_PASS_THRESHOLD}/100 threshold for this exercise.`;
+  if (pronunciationResult && exercise.pronunciationRef) {
+    const { passes, weakWords } = scorePronunciationAttempt(pronunciationResult);
+    if (!passes) {
+      const accuracy = pronunciationResult.scores.accuracy;
+      result.correctnessScore = Math.min(result.correctnessScore, 0.5);
+      result.communicativeSuccess = false;
+      result.hint = weakWords.length
+        ? `Pronunciation accuracy was ${accuracy}/100 — aim for ${PRONUNCIATION_PASS_THRESHOLD}+. Focus on: ${weakWords.join(", ")}.`
+        : `Pronunciation accuracy was ${accuracy}/100. Aim for at least ${PRONUNCIATION_PASS_THRESHOLD}/100 — listen to the model again and re-record.`;
+      result.explanation = result.explanation
+        ? `${result.explanation} Pronunciation accuracy did not meet the ${PRONUNCIATION_PASS_THRESHOLD}/100 threshold for this exercise.`
+        : `Pronunciation accuracy did not meet the ${PRONUNCIATION_PASS_THRESHOLD}/100 threshold for this exercise.`;
+    }
   }
 
   const attempt: Attempt = {

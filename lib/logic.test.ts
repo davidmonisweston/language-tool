@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance } from "@/lib/logic";
-import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, Lesson, LessonSession, ReviewSchedule, UserProfile } from "@/lib/types";
+import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt } from "@/lib/logic";
+import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, Lesson, LessonSession, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID } from "@/lib/data";
 
 describe("normalize", () => {
@@ -947,6 +947,255 @@ describe("pickNextLesson — basic sequencing", () => {
     expect(result!.isReview).toBe(true);
     // sortReviews sorts by dueAt ascending (oldest first), so the most-overdue lesson comes first
     expect(result!.lessonId).toBe("l-overdue");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 2.1 — SRS lapse cascading
+// ---------------------------------------------------------------------------
+
+describe("SRS lapse cascading — from consolidation", () => {
+  it("two consecutive lapses from consolidation (3 successes) land at acquisition floor", () => {
+    // Consolidation = consecutiveSuccesses 3–5
+    const r1 = nextInterval({ consecutiveSuccesses: 3, lapsesCount: 0 }, false);
+    // 3 - 3 = 0 → acquisition
+    expect(r1.band).toBe("acquisition");
+    expect(r1.consecutiveSuccesses).toBe(0);
+
+    const r2 = nextInterval({ consecutiveSuccesses: r1.consecutiveSuccesses, lapsesCount: r1.lapsesCount }, false);
+    // already at acquisition floor → stays at 0
+    expect(r2.band).toBe("acquisition");
+    expect(r2.consecutiveSuccesses).toBe(0);
+  });
+});
+
+describe("SRS lapse cascading — acquisition floor", () => {
+  it("5 consecutive wrong answers from acquisition floor stays at 0 consecutiveSuccesses", () => {
+    let cs = 0;
+    let lc = 0;
+    for (let i = 0; i < 5; i++) {
+      const r = nextInterval({ consecutiveSuccesses: cs, lapsesCount: lc }, false);
+      cs = r.consecutiveSuccesses;
+      lc = r.lapsesCount;
+    }
+    expect(cs).toBe(0);
+    expect(reviewBand({ consecutiveSuccesses: cs })).toBe("acquisition");
+    expect(lc).toBe(5);
+  });
+});
+
+describe("SRS lapse cascading — acquisition → consolidation threshold", () => {
+  it("exactly 3 consecutive correct answers from 0 reaches consolidation", () => {
+    let cs = 0;
+    for (let i = 0; i < 3; i++) {
+      const r = nextInterval({ consecutiveSuccesses: cs, lapsesCount: 0 }, true);
+      cs = r.consecutiveSuccesses;
+    }
+    expect(cs).toBe(3);
+    expect(reviewBand({ consecutiveSuccesses: cs })).toBe("consolidation");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 2.2 — Overdue priority
+// ---------------------------------------------------------------------------
+
+describe("overdue priority — sortReviews via pickNextLesson", () => {
+  it("orders by dueAt ascending so the most-overdue item lesson is selected first", () => {
+    // NOTE: §9.5 of the curriculum plan mentions re-prioritisation for items overdue >14 days.
+    // lib/logic.ts sortReviews() does NOT implement a special 14-day threshold — it sorts
+    // by dueAt ascending with failed status as a tiebreaker. A 14-day cutoff would need
+    // a dedicated comparator branch if ever required.
+    // TODO: Consider adding 14-day re-prioritisation if pedagogical requirements change.
+    const lessons = [
+      makeLesson("l-oldest", { itemIds: ["item-oldest"] }),
+      makeLesson("l-recent", { itemIds: ["item-recent"] }),
+    ];
+    const oldest: ReviewSchedule = {
+      id: "r-old", itemId: "item-oldest", userId: DEMO_USER_ID,
+      status: "exposed", intervalDays: 1,
+      dueAt: new Date(Date.now() - 20 * 86400000).toISOString(),
+      lastResult: "failure", timesSeen: 3, consecutiveSuccesses: 0, lapsesCount: 2,
+    };
+    const recent: ReviewSchedule = {
+      id: "r-new", itemId: "item-recent", userId: DEMO_USER_ID,
+      status: "exposed", intervalDays: 1,
+      dueAt: new Date(Date.now() - 1000).toISOString(),
+      lastResult: "failure", timesSeen: 1, consecutiveSuccesses: 0, lapsesCount: 1,
+    };
+    // 2 completed sessions → completedSessions % 3 === 2 → reviewDue = true
+    const state = makeSequencerState(lessons, ["l-oldest", "l-recent"], [oldest, recent]);
+    const result = pickNextLesson(state, DEMO_USER_ID, null);
+    expect(result?.isReview).toBe(true);
+    expect(result?.lessonId).toBe("l-oldest");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 2.3 — Mastery downgrade (design documentation)
+// ---------------------------------------------------------------------------
+
+describe("computeDashboard mastery — design documentation", () => {
+  it("computeDashboard returns canDoStatements unchanged — mastery updates only happen in computeAdvance", () => {
+    // NOTE: computeDashboard does NOT recalculate masteryState from recent attempts.
+    // Mastery is only updated by updateCanDoMastery() which is called from computeAdvance()
+    // when a session completes. A failed attempt does NOT downgrade masteryState to in_progress.
+    // This is by design: mastery tracks lesson completion milestones, not individual attempts.
+    // TODO: If recency-sensitive mastery downgrade is needed, implement it in computeAdvance
+    // or a separate updateMasteryFromAttempt() helper and add tests at that point.
+    const canDo = makeCanDo("cd1", ["sec-1"], "secure");
+    const state = makeDashboardState({ canDos: [canDo] });
+    const result = computeDashboard(state, DEMO_USER_ID);
+    // secure stays secure regardless of recent attempts
+    expect(result.canDoStatements[0].masteryState).toBe("secure");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 2.5 — Error-tag assignment (design documentation)
+// ---------------------------------------------------------------------------
+
+describe("scoreVariantAttempt — error tagging design note", () => {
+  it("returns correct:false with no targetError field — error tagging is not in scoreVariantAttempt", () => {
+    // NOTE: scoreVariantAttempt returns { correct: boolean, reason?: string }.
+    // errorType (verb_form, word_order, etc.) is assigned by the private errorTypeForAttempt()
+    // and surfaced through evaluateExerciseDeterministically(). scoreVariantAttempt is a
+    // lower-level check that does not assign error types.
+    // TODO: Export errorTypeForAttempt as a pure helper if per-error-type unit tests are needed.
+    const result = scoreVariantAttempt("exercise-not-in-table", "ik koop schoen", ["ik koop schoenen"], []);
+    expect(result.correct).toBe(false);
+    expect("targetError" in result).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 2.7 — scorePronunciationAttempt
+// ---------------------------------------------------------------------------
+
+function makePronunciationResult(accuracy: number, wordAccuracies: number[] = []): PronunciationResult {
+  return {
+    transcript: "test",
+    scores: { accuracy },
+    words: wordAccuracies.map((a, i) => ({ word: `word${i}`, accuracy: a })),
+  };
+}
+
+describe("scorePronunciationAttempt — threshold boundary", () => {
+  it("passes when accuracy equals PRONUNCIATION_PASS_THRESHOLD", () => {
+    const result = scorePronunciationAttempt(makePronunciationResult(PRONUNCIATION_PASS_THRESHOLD));
+    expect(result.passes).toBe(true);
+  });
+
+  it("fails when accuracy is one point below PRONUNCIATION_PASS_THRESHOLD", () => {
+    const result = scorePronunciationAttempt(makePronunciationResult(PRONUNCIATION_PASS_THRESHOLD - 1));
+    expect(result.passes).toBe(false);
+  });
+
+  it("passes when accuracy is above threshold", () => {
+    const result = scorePronunciationAttempt(makePronunciationResult(95));
+    expect(result.passes).toBe(true);
+  });
+
+  it("returns at most 3 weak words sorted by accuracy ascending", () => {
+    const result = scorePronunciationAttempt(
+      makePronunciationResult(60, [20, 90, 10, 30, 5])
+    );
+    expect(result.passes).toBe(false);
+    expect(result.weakWords).toHaveLength(3);
+    // sorted ascending: 5, 10, 20 → word4, word2, word0
+    expect(result.weakWords[0]).toBe("word4"); // accuracy 5 — lowest
+  });
+
+  it("returns empty weakWords array when all words pass threshold", () => {
+    const result = scorePronunciationAttempt(
+      makePronunciationResult(PRONUNCIATION_PASS_THRESHOLD - 1, [85, 90, 95])
+    );
+    expect(result.weakWords).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 3.1 — exerciseStrands
+// ---------------------------------------------------------------------------
+
+describe("exerciseStrands — meaning_input group", () => {
+  it("input → [meaning_input]", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "input" }))).toEqual(["meaning_input"]);
+  });
+
+  it("comprehension_task → [meaning_input]", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "comprehension_task" }))).toEqual(["meaning_input"]);
+  });
+});
+
+describe("exerciseStrands — meaning_output group", () => {
+  it("production → [meaning_output]", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "production" }))).toEqual(["meaning_output"]);
+  });
+
+  it("transfer → [meaning_output]", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "transfer" }))).toEqual(["meaning_output"]);
+  });
+});
+
+describe("exerciseStrands — conversation (double-counts)", () => {
+  it("conversation → [meaning_output, fluency]", () => {
+    const strands = exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "conversation" }));
+    expect(strands).toContain("meaning_output");
+    expect(strands).toContain("fluency");
+    expect(strands).toHaveLength(2);
+  });
+});
+
+describe("exerciseStrands — language_focused group", () => {
+  it("noticing → [language_focused]", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "noticing" }))).toEqual(["language_focused"]);
+  });
+
+  it("focus_on_form → [language_focused]", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "focus_on_form" }))).toEqual(["language_focused"]);
+  });
+
+  it("controlled_practice without pronunciationRef → [language_focused]", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "controlled_practice" }))).toEqual(["language_focused"]);
+  });
+
+  it("controlled_practice with pronunciationRef → [language_focused, fluency]", () => {
+    const strands = exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "controlled_practice", pronunciationRef: "goedemorgen" }));
+    expect(strands).toContain("language_focused");
+    expect(strands).toContain("fluency");
+    expect(strands).toHaveLength(2);
+  });
+});
+
+describe("exerciseStrands — fluency group", () => {
+  it("retrieval → [fluency]", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "retrieval" }))).toEqual(["fluency"]);
+  });
+});
+
+describe("exerciseStrands — uncounted steps", () => {
+  it("feedback → []", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "feedback" }))).toEqual([]);
+  });
+
+  it("reflection → []", () => {
+    expect(exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "reflection" }))).toEqual([]);
+  });
+});
+
+describe("exerciseStrands — pronunciationRef adds language_focused", () => {
+  it("retrieval + pronunciationRef → [fluency, language_focused]", () => {
+    const strands = exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "retrieval", pronunciationRef: "dag" }));
+    expect(strands).toContain("fluency");
+    expect(strands).toContain("language_focused");
+  });
+
+  it("production + pronunciationRef → [meaning_output, language_focused]", () => {
+    const strands = exerciseStrands(makeStubExercise("ex1", "l1", { stepType: "production", pronunciationRef: "dag" }));
+    expect(strands).toContain("meaning_output");
+    expect(strands).toContain("language_focused");
+    expect(strands).not.toContain("fluency");
   });
 });
 

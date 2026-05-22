@@ -33,6 +33,15 @@ function normalizeLooseText(text: string): string {
     .trim();
 }
 
+/** Returns the required words NOT found in the turn text (missing words). Pure, no I/O. */
+export function hitRequiredWords(turnText: string, requiredWords: string[]): string[] {
+  const normalized = normalizeLooseText(turnText);
+  return requiredWords.filter((word) => {
+    const normalizedWord = normalizeLooseText(word);
+    return normalizedWord ? !normalized.includes(normalizedWord) : false;
+  });
+}
+
 const GRADE_TOOL = {
   name: "submit_conversation_grade",
   description: "Return a structured grade for the learner's turns in the conversation.",
@@ -60,7 +69,7 @@ function buildSystemPrompt(scenario: string, targetGrammarNote?: string): string
   ].filter(Boolean).join("\n");
 }
 
-function parseTranscript(tutorFullText: string): { learnerTranscript: string | null; tutorText: string } {
+export function parseTranscript(tutorFullText: string): { learnerTranscript: string | null; tutorText: string } {
   const start = tutorFullText.indexOf("[LEARNER:");
   const end = start !== -1 ? tutorFullText.indexOf("]", start) : -1;
   const learnerTranscript = start !== -1 && end !== -1 ? tutorFullText.slice(start + 9, end).trim() : null;
@@ -172,10 +181,7 @@ export async function gradeConversation(
 
   // Quick required-word check
   const normalizedLearnerLines = normalizeLooseText(learnerLines);
-  const missingWords = (requiredWords ?? []).filter((word) => {
-    const normalizedWord = normalizeLooseText(word);
-    return normalizedWord ? !normalizedLearnerLines.includes(normalizedWord) : false;
-  });
+  const missingWords = hitRequiredWords(learnerLines, requiredWords ?? []);
 
   if (!OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
     return {

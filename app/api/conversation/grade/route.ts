@@ -4,7 +4,7 @@ import { readState, writeState, recordStepAttempt } from "@/lib/store";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { DEMO_USER_ID } from "@/lib/data";
 import { Attempt, FeedbackEvent } from "@/lib/types";
-import { CapExceededError } from "@/lib/limits";
+import { handleApiError } from "@/app/_lib/api";
 import { emit } from "@/lib/analytics/events";
 import { getRequestContext } from "@/app/_lib/withRequestContext";
 
@@ -83,15 +83,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ attempt, feedback });
+    return NextResponse.json({ ok: true, attempt, feedback });
   } catch (error) {
-    if (error instanceof CapExceededError) {
-      return NextResponse.json(
-        { error: error.learnerMessage, errorCode: error.errorCode, resetsAt: error.resetsAt?.toISOString() },
-        { status: 429 }
-      );
-    }
-    const message = error instanceof Error ? error.message : "Grading failed";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return handleApiError(error);
   }
 }

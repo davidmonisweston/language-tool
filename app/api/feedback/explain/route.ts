@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { explainFeedback as answerFeedbackQuestionWithAnthropic } from "@/lib/providers/grading";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { handleApiError } from "@/app/_lib/api";
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,9 +16,8 @@ export async function POST(request: NextRequest) {
       },
       userId ? { userId } : undefined
     );
-    return NextResponse.json({ answer });
+    return NextResponse.json({ ok: true, answer });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not explain that feedback.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return handleApiError(error);
   }
 }

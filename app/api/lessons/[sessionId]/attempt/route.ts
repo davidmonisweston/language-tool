@@ -10,27 +10,22 @@ import {
 import { getCurrentUserId } from "@/lib/auth/session";
 import { getDefaultLocale } from "@/lib/languages";
 import { initialState } from "@/lib/data";
-import { CapExceededError, WRITING_MAX_CHARS, AUDIO_MAX_BASE64_BYTES } from "@/lib/limits";
+import { WRITING_MAX_CHARS, AUDIO_MAX_BASE64_BYTES } from "@/lib/limits";
 import { emit } from "@/lib/analytics/events";
 import { getRequestContext } from "@/app/_lib/withRequestContext";
+import { handleApiError, badRequest } from "@/app/_lib/api";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   try {
     const { exerciseId, inputText, inputAudioUrl, audioBase64, latencyMs } = await request.json();
     const { sessionId } = await params;
 
-    // A10.4 — Server-side input size caps
+    // Server-side input size caps
     if (inputText && inputText.length > WRITING_MAX_CHARS) {
-      return NextResponse.json(
-        { error: `Writing submission exceeds the ${WRITING_MAX_CHARS}-character limit.` },
-        { status: 400 }
-      );
+      return badRequest("input_too_long", `Writing submission exceeds the ${WRITING_MAX_CHARS}-character limit.`);
     }
     if (audioBase64 && audioBase64.length > AUDIO_MAX_BASE64_BYTES) {
-      return NextResponse.json(
-        { error: "Audio submission is too long. Please record a shorter clip." },
-        { status: 400 }
-      );
+      return badRequest("audio_too_large", "Audio submission is too long. Please record a shorter clip.");
     }
 
     const userId = await getCurrentUserId();
@@ -128,22 +123,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       });
     }
 
-    return NextResponse.json(result);
+    return NextResponse.json({ ok: true, ...result });
   } catch (error) {
-    if (error instanceof CapExceededError) {
-      // Emit cap_hit event (best-effort — userId may be available even in error path)
+    // Emit cap_hit analytics event before returning the error response
+    if (error instanceof Error && "errorCode" in error && String((error as { errorCode: unknown }).errorCode).startsWith("cap_")) {
       const userId = await getCurrentUserId().catch(() => null);
       if (userId) {
         const ctx = await getRequestContext(request).catch(() => ({ userId, requestId: undefined, organisationId: null, cohortId: null }));
-        await emit("cap_hit", ctx, { errorCode: error.errorCode });
+        await emit("cap_hit", ctx, { errorCode: (error as { errorCode: string }).errorCode });
       }
-      return NextResponse.json(
-        { error: error.learnerMessage, errorCode: error.errorCode, resetsAt: error.resetsAt?.toISOString() },
-        { status: 429 }
-      );
     }
-    const message = error instanceof Error ? error.message : "The lesson server could not grade that answer.";
-    const status = message.includes("Session not found") || message.includes("Exercise not found") ? 404 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return handleApiError(error);
   }
 }

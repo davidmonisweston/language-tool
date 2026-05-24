@@ -1,4 +1,5 @@
 import type { PronunciationErrorType, PronunciationResult, PronunciationWord } from "@/lib/types";
+import { getAzurePronunciationLocale } from "@/lib/languages";
 
 const AZURE_SPEECH_KEY = process.env.AZURE_SPEECH_KEY;
 const AZURE_SPEECH_REGION = process.env.AZURE_SPEECH_REGION ?? "westeurope";
@@ -35,12 +36,13 @@ export type PronunciationOutcome =
 export async function assessPronunciation(
   audioBase64: string,
   referenceText: string,
-  locale = "nl-NL"
+  languageId = "nl"
 ): Promise<PronunciationOutcome> {
   if (!AZURE_SPEECH_KEY) {
     return { ok: true, result: mockResult(referenceText) };
   }
 
+  const locale = await getAzurePronunciationLocale(languageId);
   console.log(`[Azure] region=${AZURE_SPEECH_REGION} key=${AZURE_SPEECH_KEY.slice(0, 4)}… locale=${locale}`);
 
   try {
@@ -121,12 +123,12 @@ export async function assessPronunciation(
         errorType: errorType(w),
         offset: w.Offset != null ? Number(w.Offset) * TICKS_TO_S : undefined,
         duration: w.Duration != null ? Number(w.Duration) * TICKS_TO_S : undefined,
-        // Use Grapheme as syllable text (Syllable field is often empty for nl-NL)
+        // Use Grapheme as syllable text (Syllable field is often empty in REST short-audio format)
         syllables: rawSyllables?.map((s) => ({
           text: String(s.Grapheme ?? s.Syllable ?? ""),
           accuracy: score(s, "AccuracyScore"),
         })),
-        // Phoneme names are empty strings for nl-NL — keep the accuracy, omit empty names
+        // Phoneme names can be empty strings in the REST format — keep the accuracy, omit empty names
         phonemes: rawPhonemes
           ?.map((p) => ({
             phoneme: String(p.Phoneme ?? ""),

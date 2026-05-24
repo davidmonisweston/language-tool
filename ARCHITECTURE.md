@@ -16,7 +16,8 @@ Where to find things:
 | `lib/anthropic.ts` | Claude API integration for rubric-based grading and feedback generation. |
 | `lib/azure/` | Azure Pronunciation Assessment integration. |
 | `lib/supabase.ts` | Supabase client factory. **Only file** that imports `@supabase/supabase-js`. Exports `supabase` (anon client) and `serviceClient()` (service-role, server-only). |
-| `lib/auth/` | Server-only auth helpers. `profile.ts` — read/write `profiles` table. Never import in client components or `lib/logic.ts`. |
+| `lib/auth/` | Server-only auth helpers. `profile.ts` — read/write `profiles` table. `deletion.ts` — data deletion requests. Never import in client components or `lib/logic.ts`. |
+| `lib/languages.ts` | Server-only language/locale config accessor. **Single source of truth** for TTS voice IDs, Azure pronunciation locale, and default locale strings. Reads from `languages` + `language_locales` tables; cached at module load. Never hardcode `nl-NL` elsewhere. |
 | `lib/store.ts` | Application state read/write adapter. Imports from `lib/supabase.ts`. All learner-state DB access goes through here. |
 | `app/api/` | Thin API route handlers. Validate input, call `lib/logic.ts`, return responses. No business logic. |
 | `app/` (pages) | Next.js pages and layouts. No business logic or direct data access. |

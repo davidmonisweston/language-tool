@@ -26,10 +26,17 @@ interface Check {
 const CHECKS: Check[] = [
   {
     id: "no_service_client_outside_allowed",
-    description: "serviceClient() may only be imported in lib/store.ts, lib/auth/*, and scripts/ (ADR-009)",
+    description: "serviceClient() may only be imported in lib/store.ts, lib/auth/*, lib/languages.ts, and scripts/ (ADR-009)",
     pattern: "serviceClient",
     glob: "{lib,app,components}/**/*.{ts,tsx}",
-    allowList: ["lib/supabase.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts"],
+    allowList: ["lib/supabase.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts", "lib/languages.ts"],
+  },
+  {
+    id: "no_hardcoded_nl_nl_locale",
+    description: "nl-NL locale must be read from lib/languages.ts, not hardcoded (ADR-010)",
+    pattern: "nl-NL",
+    glob: "{lib,app,components}/**/*.{ts,tsx}",
+    allowList: ["lib/languages.ts"],
   },
   {
     id: "no_grade_colors_redefinition",

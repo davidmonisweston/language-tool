@@ -1,3 +1,5 @@
+import { getTtsVoice, getDefaultLocale } from "@/lib/languages";
+
 const AZURE_SPEECH_KEY = process.env.AZURE_SPEECH_KEY;
 const AZURE_SPEECH_REGION = process.env.AZURE_SPEECH_REGION ?? "westeurope";
 
@@ -5,16 +7,15 @@ export type TtsOutcome =
   | { ok: true; audio: Buffer; contentType: string }
   | { ok: false; error: string };
 
-// Default Dutch voice. Azure neural voices for nl-NL include FennaNeural, MaartenNeural, ColetteNeural.
-const DEFAULT_VOICE = "nl-NL-FennaNeural";
-
 export async function synthesizeDutch(
-  options: { text?: string; phonemeIpa?: string; voice?: string }
+  options: { text?: string; phonemeIpa?: string; voice?: string; languageId?: string }
 ): Promise<TtsOutcome> {
   if (!AZURE_SPEECH_KEY) {
     return { ok: false, error: "AZURE_SPEECH_KEY not configured" };
   }
-  const voice = options.voice ?? DEFAULT_VOICE;
+  const langId = options.languageId ?? "nl";
+  const voice = options.voice ?? (await getTtsVoice(langId, "female"));
+  const locale = await getDefaultLocale(langId);
   const inner = options.phonemeIpa
     ? `<phoneme alphabet="ipa" ph="${escapeXml(options.phonemeIpa)}"></phoneme>`
     : options.text
@@ -23,7 +24,7 @@ export async function synthesizeDutch(
   if (!inner) {
     return { ok: false, error: "Provide text or phonemeIpa" };
   }
-  const ssml = `<speak version="1.0" xml:lang="nl-NL"><voice name="${voice}">${inner}</voice></speak>`;
+  const ssml = `<speak version="1.0" xml:lang="${locale}"><voice name="${voice}">${inner}</voice></speak>`;
   const url = `https://${AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`;
   try {
     const response = await fetch(url, {

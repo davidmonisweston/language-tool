@@ -9,7 +9,7 @@ import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
 import type { Strand } from "@/lib/logic";
 import { CANONICAL_LESSON_STEP_ORDER } from "@/lib/types";
-import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre } from "@/lib/types";
+import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern } from "@/lib/types";
 
 export type Violation = {
   rule: string;
@@ -58,8 +58,87 @@ export function checkViolations(
   lessonsWithConversation: string[],
   convIdFn: (id: string) => string,
   languageItems: LanguageItem[] = [],
+  grammarPatterns: GrammarPattern[] = [],
 ): Violation[] {
   const violations: Violation[] = [];
+
+  // -----------------------------------------------------------------
+  // A5.3 rules — content identity and versioning
+  // -----------------------------------------------------------------
+
+  // Rule a5-1: every lesson must have contentVersion ≥ 1
+  for (const lesson of lessons) {
+    if (!lesson.contentVersion || lesson.contentVersion < 1) {
+      violations.push({
+        rule: "lesson_missing_content_version",
+        lessonId: lesson.id,
+        exerciseId: "",
+        detail: `Lesson is missing contentVersion (must be ≥ 1)`,
+      });
+    }
+    if (!lesson.languageId) {
+      violations.push({
+        rule: "lesson_missing_language_id",
+        lessonId: lesson.id,
+        exerciseId: "",
+        detail: `Lesson is missing languageId`,
+      });
+    }
+  }
+
+  // Rule a5-2: every exercise must have contentVersion ≥ 1 and languageId
+  for (const ex of exercises) {
+    if (!ex.contentVersion || ex.contentVersion < 1) {
+      violations.push({
+        rule: "exercise_missing_content_version",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `Exercise is missing contentVersion (must be ≥ 1)`,
+      });
+    }
+    if (!ex.languageId) {
+      violations.push({
+        rule: "exercise_missing_language_id",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `Exercise is missing languageId`,
+      });
+    }
+  }
+
+  // Rule a5-3: duplicate lesson IDs
+  const seenLessonIds = new Map<string, number>();
+  for (const lesson of lessons) {
+    seenLessonIds.set(lesson.id, (seenLessonIds.get(lesson.id) ?? 0) + 1);
+  }
+  for (const [id, count] of seenLessonIds) {
+    if (count > 1) {
+      violations.push({
+        rule: "duplicate_lesson_id",
+        lessonId: id,
+        exerciseId: "",
+        detail: `Lesson ID "${id}" appears ${count} times`,
+      });
+    }
+  }
+
+  // Rule a5-4: duplicate exercise IDs
+  const seenExerciseIds = new Map<string, number>();
+  for (const ex of exercises) {
+    seenExerciseIds.set(ex.id, (seenExerciseIds.get(ex.id) ?? 0) + 1);
+  }
+  for (const [id, count] of seenExerciseIds) {
+    if (count > 1) {
+      violations.push({
+        rule: "duplicate_exercise_id",
+        lessonId: "",
+        exerciseId: id,
+        detail: `Exercise ID "${id}" appears ${count} times`,
+      });
+    }
+  }
+
+  // -----------------------------------------------------------------
 
   // Build exercise map for fast lookup
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
@@ -597,7 +676,7 @@ export function checkViolations(
 // ---------------------------------------------------------------------------
 
 function main() {
-  const { exercises, lessons, languageItems } = initialState;
+  const { exercises, lessons, languageItems, grammarPatterns } = initialState;
   const violations = checkViolations(
     lessons,
     exercises,
@@ -605,6 +684,7 @@ function main() {
     LESSONS_WITH_CONVERSATION,
     lessonConvId,
     languageItems,
+    grammarPatterns,
   );
 
   if (violations.length === 0) {

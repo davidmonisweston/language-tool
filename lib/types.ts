@@ -33,6 +33,13 @@ export const CLASSROOM_LANGUAGE_STEP_ORDER: LessonStepType[] = [
   "instruct", "noticing", "controlled_practice", "feedback", "reflection",
 ];
 
+export type LanguageId = "nl";
+
+// Target ID format: <languageId>-<band>-<topic>-<slug>-<nnn>
+// e.g. nl-intro-greetings-lesson-001
+// Existing IDs that predate this format are tracked in docs/content-id-migration.md.
+export const CONTENT_ID_REGEX = /^[a-z]{2}-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-\d{3}$/;
+
 export type LessonGenre = "standard" | "classroom_language";
 export type PassageType = "email" | "chat" | "dialogue" | "sign" | "article" | "social_post" | "menu";
 
@@ -157,6 +164,8 @@ export interface CourseSection {
   cefrBand: CEFRBand;
   ordering: number;
   prerequisiteBand?: CEFRBand;
+  contentVersion?: number;
+  languageId?: LanguageId;
 }
 
 export interface LanguageItem {
@@ -172,6 +181,8 @@ export interface LanguageItem {
   audioUrl?: string;
   notes: string;
   pronunciationTags?: string[];
+  contentVersion?: number;
+  languageId?: LanguageId;
 }
 
 export interface GrammarPattern {
@@ -179,11 +190,15 @@ export interface GrammarPattern {
   pattern: string;
   explanation: string;
   prerequisiteIds: string[];
+  contentVersion?: number;
+  languageId?: LanguageId;
 }
 
 export interface Exercise {
   id: string;
   lessonId: string;
+  contentVersion?: number;
+  languageId?: LanguageId;
   stepType: LessonStepType;
   interactionMode?: "read_write" | "listen_type" | "speak_response" | "tap_sound_match" | "matching";
   prompt: string;
@@ -323,6 +338,8 @@ export interface Lesson {
   grammarPatternIds: string[];
   exerciseIds: string[];
   stretchPreview: boolean;
+  contentVersion?: number;
+  languageId?: LanguageId;
 }
 
 export interface LessonSession {

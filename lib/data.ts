@@ -58,7 +58,7 @@ export const defaultUser: UserProfile = {
   overrideB1: false
 };
 
-export const courseSections: CourseSection[] = [
+const _courseSectionsRaw: Omit<CourseSection, 'contentVersion' | 'languageId'>[] = [
   { id: "intro-1-9", phase: "phase_1", label: "Intro Units 1-9", cefrBand: "Intro", ordering: 1 },
   { id: "a1-10-39", phase: "phase_1", label: "A1 Units 10-39", cefrBand: "A1 Review", ordering: 2 },
   { id: "a1-40-69", phase: "phase_1", label: "A1 Units 40-69", cefrBand: "A1 Review", ordering: 3 },
@@ -79,8 +79,9 @@ export const courseSections: CourseSection[] = [
   { id: "b1-ch-13", phase: "phase_2", label: "B1 Chapter 13: Environment, sustainability, and public debate", cefrBand: "B1 Bridge", ordering: 18, prerequisiteBand: "A2 Consolidation" },
   { id: "b1-ch-14", phase: "phase_2", label: "B1 Chapter 14: B1 integration projects", cefrBand: "B1 Bridge", ordering: 19, prerequisiteBand: "A2 Consolidation" }
 ];
+export const courseSections: CourseSection[] = _courseSectionsRaw.map(s => ({ ...s, contentVersion: 1 as const, languageId: 'nl' as const }));
 
-export const languageItems: LanguageItem[] = [
+const _languageItemsRaw: Omit<LanguageItem, 'contentVersion' | 'languageId'>[] = [
   { id: "item-goedemorgen", text: "Goedemorgen", translation: "Good morning", lemma: "goedemorgen", pos: "chunk", cefr: "A1", source: "duolingo", tags: ["intro", "greeting"], introducedAt: "intro-1-9", notes: "Survival greeting.", audioUrl: "/audio/goedemorgen.mp3" },
   { id: "item-ik-woon", text: "Ik woon in Utrecht.", translation: "I live in Utrecht.", lemma: "wonen", pos: "verb", cefr: "A1", source: "duolingo", tags: ["housing", "identity"], introducedAt: "a1-10-39", notes: "Use for personal introductions." },
   { id: "item-heeft", text: "heeft", translation: "has", lemma: "hebben", pos: "verb", cefr: "A1", source: "duolingo", tags: ["present-tense"], introducedAt: "a1-40-69", notes: "Third-person present tense." },
@@ -123,8 +124,9 @@ export const languageItems: LanguageItem[] = [
   { id: "item-hopen", text: "hopen", translation: "to hope", lemma: "hopen", pos: "verb", cefr: "B1", source: "contact_b1", tags: ["future-plans", "emotion"], introducedAt: "b1-ch-1", notes: "Ik hoop dat... or ik hoop te... Regular verb." },
   { id: "item-afstuderen", text: "afstuderen", translation: "to graduate", lemma: "afstuderen", pos: "verb", cefr: "B1", source: "contact_b1", tags: ["work", "education", "past-events"], introducedAt: "b1-ch-1", notes: "Separable verb: af + studeren. Ik ben afgestudeerd (perfectum with zijn). Common in CVs and professional introductions." },
 ];
+export const languageItems: LanguageItem[] = _languageItemsRaw.map(i => ({ ...i, contentVersion: 1 as const, languageId: 'nl' as const }));
 
-export const grammarPatterns: GrammarPattern[] = [
+const _grammarPatternsRaw: Omit<GrammarPattern, 'contentVersion' | 'languageId'>[] = [
   { id: "gp-inversion", pattern: "Inversion after time phrase", explanation: "After a time adverbial like gisteren, put the verb before the subject.", prerequisiteIds: [] },
   { id: "gp-perfect-zijn", pattern: "Perfect tense with zijn for movement verbs", explanation: "Movement verbs like gaan often use zijn in the perfect tense.", prerequisiteIds: [] },
   { id: "gp-register-opinion", pattern: "Softening opinions", explanation: "Use ik vind, volgens mij, and misschien to manage register in discussions.", prerequisiteIds: ["gp-inversion"] },
@@ -139,6 +141,7 @@ export const grammarPatterns: GrammarPattern[] = [
   { id: "gp-future-plans", pattern: "Future and intention: van plan zijn om te, hopen te, gaan", explanation: "Ik ben van plan om te + inf (planned intention). Ik hoop te + inf (hope). Ik ga + inf (near future). All take infinitive at end.", prerequisiteIds: ["gp-modals-a1"] },
   { id: "gp-mediation-relay", pattern: "Indirect speech and relay: hij/zij zegt dat, volgens [naam]", explanation: "To relay someone's words: Thomas zegt dat hij leraar is. Indirect speech shifts verb to end of clause.", prerequisiteIds: ["gp-connectors"] },
 ];
+export const grammarPatterns: GrammarPattern[] = _grammarPatternsRaw.map(p => ({ ...p, contentVersion: 1 as const, languageId: 'nl' as const }));
 
 const chapterSeed: LessonSeed[] = [
   {
@@ -1649,10 +1652,12 @@ export const lessons: Lesson[] = lessonSeed.map((lesson) => ({
     `${lesson.id}-transfer`,
     `${lesson.id}-reflection`,
   ],
-  stretchPreview: lesson.stretchPreview
+  stretchPreview: lesson.stretchPreview,
+  contentVersion: 1 as const,
+  languageId: 'nl' as const,
 }));
 
-export const exercises: Exercise[] = lessonSeed.flatMap((lesson) => [
+const _exercisesRaw = lessonSeed.flatMap((lesson) => [
   {
     id: `${lesson.id}-retrieval`,
     lessonId: lesson.id,
@@ -1821,6 +1826,7 @@ export const exercises: Exercise[] = lessonSeed.flatMap((lesson) => [
     targetItemIds: [...lesson.itemIds],
   }
 ]);
+export const exercises: Exercise[] = (_exercisesRaw as Exercise[]).map(e => ({ ...e, contentVersion: 1 as const, languageId: 'nl' as const }));
 
 export const canDoStatements: CanDoStatement[] = [
   { id: "cando-intro", statement: "I can greet someone and ask a basic question in Dutch.", cefr: "A1", linkedSectionIds: ["intro-1-9"], masteryState: "in_progress", mode: "interaction", evidenceCriteria: "Learner produces a greeting and at least one follow-up question in a two-line exchange without prompting." },
@@ -2378,6 +2384,8 @@ const conversationLesson: Lesson = {
   grammarPatternIds: [],
   exerciseIds: ["conv-greetings-station", "conv-introduce-colleague"],
   stretchPreview: false,
+  contentVersion: 1,
+  languageId: 'nl',
 };
 
 // ---------------------------------------------------------------------------
@@ -2410,6 +2418,8 @@ const a1RevisionLesson: Lesson = {
     "cl-a1-rev-phrases-pron-sentence",
   ],
   stretchPreview: false,
+  contentVersion: 1,
+  languageId: 'nl',
 };
 
 const a1RevisionExercises: Exercise[] = [
@@ -2636,13 +2646,23 @@ const a1RevisionExercises: Exercise[] = [
   },
 ];
 
+const _withContentMeta = (e: Exercise): Exercise => ({ ...e, contentVersion: e.contentVersion ?? 1, languageId: e.languageId ?? 'nl' });
+
 export const initialState: AppState = {
   users: [defaultUser],
   courseSections,
   lessons: [a1RevisionLesson, ...lessons, conversationLesson],
   languageItems,
   grammarPatterns,
-  exercises: [...exercises, ...a1RevisionExercises, ...conversationExercises, ...bridgeConversationExercises, ...b1Ch1ConversationExercises, ...lessonConversationExercises, pronunciationConversationExercise],
+  exercises: [
+    ...exercises,
+    ...a1RevisionExercises.map(_withContentMeta),
+    ...conversationExercises.map(_withContentMeta),
+    ...bridgeConversationExercises.map(_withContentMeta),
+    ...b1Ch1ConversationExercises.map(_withContentMeta),
+    ...lessonConversationExercises.map(_withContentMeta),
+    _withContentMeta(pronunciationConversationExercise),
+  ],
   lessonSessions: [],
   attempts: [],
   feedbackEvents: [],

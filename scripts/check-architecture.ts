@@ -26,7 +26,7 @@ interface Check {
 const CHECKS: Check[] = [
   {
     id: "no_service_client_outside_allowed",
-    description: "serviceClient() may only be imported in lib/store.ts, lib/auth/*, lib/languages.ts, and scripts/ (ADR-009)",
+    description: "serviceClient() may only be imported in lib/supabase.ts (definition), lib/store.ts, lib/auth/*, lib/languages.ts, and scripts/ — not in app/ routes or components (A12.3)",
     pattern: "serviceClient",
     glob: "{lib,app,components}/**/*.{ts,tsx}",
     allowList: ["lib/supabase.ts", "lib/store.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts", "lib/auth/context.ts", "lib/languages.ts"],

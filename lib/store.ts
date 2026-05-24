@@ -511,6 +511,34 @@ export async function recordPronunciationAssessment(data: PronunciationAssessmen
   });
 }
 
+// ── A11: Consent writing ─────────────────────────────────────────────────────
+
+export type ConsentRow = {
+  type: "terms" | "privacy" | "ai_processing" | "speech_processing" | "marketing" | "research";
+  version: number;
+  granted: boolean;
+};
+
+/** Upsert consent rows for a user (one row per consent_type). Best-effort — never throws. */
+export async function writeUserConsents(userId: string, consents: ConsentRow[]): Promise<void> {
+  try {
+    const db = serviceClient();
+    const now = new Date().toISOString();
+    await db.from("user_consents").upsert(
+      consents.map((c) => ({
+        user_id: userId,
+        consent_type: c.type,
+        version: c.version,
+        granted: c.granted,
+        granted_at: now,
+      })),
+      { onConflict: "user_id,consent_type" }
+    );
+  } catch {
+    // Intentionally swallowed.
+  }
+}
+
 // ── A10: Billing + usage tracking ────────────────────────────────────────────
 
 export type BillableUsageData = {

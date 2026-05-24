@@ -20,7 +20,8 @@
     "db:reset": "supabase db reset",
     "db:dump": "supabase db dump --schema public -f supabase/schema.sql",
     "content:publish": "tsx scripts/publish-content-bundle.ts",
-    "content:publish:dry": "tsx scripts/publish-content-bundle.ts --dry-run"
+    "content:publish:dry": "tsx scripts/publish-content-bundle.ts --dry-run",
+    "audit-rls": "tsx scripts/audit-rls.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOpeningLine, submitLearnerTurn, ConversationMessage } from "@/lib/openai/conversation";
+import { getConversationOpening as getOpeningLine, submitConversationTurn as submitLearnerTurn, ConversationMessage } from "@/lib/providers/conversation";
 
 export async function POST(request: NextRequest) {
   try {

@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { parseRubricToolResponse } from "@/lib/anthropic";
+import { parseRubricToolResponse } from "@/lib/providers/adapters/anthropic";
 
 // ---------------------------------------------------------------------------
 // Baseline — well-formed response with errors

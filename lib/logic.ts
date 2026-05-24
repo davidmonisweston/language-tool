@@ -1,7 +1,7 @@
 import { DEMO_USER_ID } from "@/lib/data";
-import { evaluateRubricWithAnthropic, RubricEvaluation } from "@/lib/anthropic";
+import { gradeWithRubric as evaluateRubricWithAnthropic, RubricEvaluation } from "@/lib/providers/grading";
 import { readState, writeState } from "@/lib/store";
-import { assessPronunciation, PronunciationOutcome } from "@/lib/azure/pronunciation";
+import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
 import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
 
 export interface DashboardData {

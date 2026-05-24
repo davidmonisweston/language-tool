@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { synthesizeDutch } from "@/lib/azure/tts";
+import { synthesizeSpeech as synthesizeDutch } from "@/lib/providers/tts";
 
 export async function GET(request: NextRequest) {
   const text = request.nextUrl.searchParams.get("text")?.trim();

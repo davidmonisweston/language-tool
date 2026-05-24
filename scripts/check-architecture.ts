@@ -60,6 +60,27 @@ const CHECKS: Check[] = [
     allowList: ["components/term-chips.tsx"],
   },
   {
+    id: "no_direct_anthropic_import",
+    description: "lib/anthropic.ts may only be imported from lib/providers/adapters/ — use lib/providers/grading.ts at call sites (ADR-011)",
+    pattern: "from \"@/lib/anthropic\"",
+    glob: "{lib,app,components}/**/*.{ts,tsx}",
+    allowList: ["lib/providers/adapters/anthropic.ts"],
+  },
+  {
+    id: "no_direct_azure_import",
+    description: "lib/azure/* may only be imported from lib/providers/adapters/ — use lib/providers/tts.ts or lib/providers/pronunciation.ts (ADR-011)",
+    pattern: "from \"@/lib/azure/",
+    glob: "{lib,app,components}/**/*.{ts,tsx}",
+    allowList: ["lib/providers/adapters/azure-speech.ts"],
+  },
+  {
+    id: "no_direct_openai_import",
+    description: "lib/openai/conversation.ts may only be imported from lib/providers/adapters/ — use lib/providers/conversation.ts (ADR-011)",
+    pattern: "from \"@/lib/openai/conversation\"",
+    glob: "{lib,app,components}/**/*.{ts,tsx}",
+    allowList: ["lib/providers/adapters/openai.ts"],
+  },
+  {
     id: "no_matchtarget_outside_types",
     description: "matchesTerm / termToRegex must only be defined in lib/types.ts (ADR-002)",
     pattern: "^function (matchesTerm|termToRegex)\\b",

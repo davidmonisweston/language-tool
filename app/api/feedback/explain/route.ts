@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { answerFeedbackQuestionWithAnthropic } from "@/lib/anthropic";
+import { explainFeedback as answerFeedbackQuestionWithAnthropic } from "@/lib/providers/grading";
 
 export async function POST(request: NextRequest) {
   try {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import type { ConversationMessage } from "@/lib/openai/conversation";
+import type { ConversationMessage } from "@/lib/providers/conversation";
 import { Exercise, FeedbackEvent, LessonSession, matchesTerm } from "@/lib/types";
 import { TermChips } from "@/components/term-chips";
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseTranscript, hitRequiredWords } from "@/lib/openai/conversation";
+import { parseTranscript, hitRequiredWords } from "@/lib/providers/adapters/openai";
 
 // ---------------------------------------------------------------------------
 // Phase 4.1 — parseTranscript

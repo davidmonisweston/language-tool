@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { gradeConversation, ConversationMessage } from "@/lib/openai/conversation";
+import { gradeConversation, ConversationMessage } from "@/lib/providers/conversation";
 import { readState, writeState, recordStepAttempt } from "@/lib/store";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { DEMO_USER_ID } from "@/lib/data";

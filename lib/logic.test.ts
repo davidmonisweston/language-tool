@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt } from "@/lib/logic";
-import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, Lesson, LessonSession, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
-import { DEMO_USER_ID } from "@/lib/data";
+import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval } from "@/lib/logic";
+import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS } from "@/lib/types";
+import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LessonSession, LessonStepType, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
+import { DEMO_USER_ID, initialState } from "@/lib/data";
+import { migrateState } from "@/lib/store";
 
 describe("normalize", () => {
   it("strips punctuation and lowercases", () => {
@@ -71,6 +73,58 @@ describe("scoreVariantAttempt — REQUIRED_TERM_GROUPS", () => {
     );
     expect(result.correct).toBe(false);
     expect(result.reason).toMatch(/gekocht/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// evaluateExerciseDeterministically — REQUIRED_TERM_GROUPS near-miss (spelling)
+//
+// Regression: "opgegroied" (ei/ie transposed) was previously reported as a
+// missing term instead of a spelling error, because evaluateRequiredTerms used
+// exact substring matching only.
+// ---------------------------------------------------------------------------
+describe("evaluateExerciseDeterministically — REQUIRED_TERM_GROUPS near-miss detected as spelling", () => {
+  function makeRetrievalExercise(id: string): Exercise {
+    return {
+      id,
+      lessonId: "lesson-b1-origins",
+      stepType: "retrieval",
+      interactionMode: "type_response",
+      prompt: "Schrijf: 'Ik ben in [stad/land] opgegroeid, maar nu woon ik in [stad].'",
+      expectedOutputs: ["opgegroeid", "woon", "ben opgegroeid"],
+      allowedVariants: ["opgegroeid", "woon", "ben opgegroeid"],
+      scoringMode: "rubric",
+      targetItemIds: [],
+      hint: "Verbind verleden met heden.",
+    } as unknown as Exercise;
+  }
+
+  it("exact spelling passes as correct", () => {
+    const result = evaluateExerciseDeterministically(
+      "Ik ben in Watford opgegroeid, maar nu woon ik in Londen",
+      makeRetrievalExercise("lesson-b1-origins-retrieval")
+    );
+    expect(result.communicativeSuccess).toBe(true);
+    expect(result.targetError).toBe("none");
+  });
+
+  it("one-character transposition (opgegroied) is a spelling error, not missing term", () => {
+    const result = evaluateExerciseDeterministically(
+      "Ik ben in Watford opgegroied, maar nu woon ik in Londen",
+      makeRetrievalExercise("lesson-b1-origins-retrieval")
+    );
+    expect(result.communicativeSuccess).toBe(true);
+    expect(result.targetError).toBe("spelling");
+    expect(result.hint).toMatch(/opgegroeid/i);
+  });
+
+  it("completely missing term is still reported as missing", () => {
+    const result = evaluateExerciseDeterministically(
+      "Ik ben in Watford geboren, maar nu woon ik in Londen",
+      makeRetrievalExercise("lesson-b1-origins-retrieval")
+    );
+    expect(result.communicativeSuccess).toBe(false);
+    expect(result.hint).toMatch(/opgegroeid/i);
   });
 });
 
@@ -648,9 +702,9 @@ describe("nextInterval — correct answer sets longer interval than wrong answer
 // ---------------------------------------------------------------------------
 
 describe("updateReviewForItem — creates new schedule when none exists", () => {
-  it("pushes a new ReviewSchedule on first success", () => {
+  it("pushes a new ReviewSchedule on first Good grade", () => {
     const state = makeState();
-    updateReviewForItem(state, "item-abc", true);
+    updateReviewForItem(state, "item-abc", 3);
     expect(state.reviewSchedules).toHaveLength(1);
     const r = state.reviewSchedules[0];
     expect(r.itemId).toBe("item-abc");
@@ -658,72 +712,82 @@ describe("updateReviewForItem — creates new schedule when none exists", () => 
     expect(r.consecutiveSuccesses).toBe(1);
     expect(r.lapsesCount).toBe(0);
     expect(new Date(r.dueAt).getTime()).toBeGreaterThan(Date.now());
+    expect(r.stability).toBeCloseTo(initialStability(3), 4);
   });
 
-  it("pushes a new ReviewSchedule on first failure", () => {
+  it("pushes a new ReviewSchedule on first Again grade", () => {
     const state = makeState();
-    updateReviewForItem(state, "item-abc", false);
+    updateReviewForItem(state, "item-abc", 1);
     const r = state.reviewSchedules[0];
     expect(r.lastResult).toBe("failure");
+    expect(r.status).toBe("failed");
     expect(r.consecutiveSuccesses).toBe(0);
     expect(r.lapsesCount).toBe(1);
+    expect(r.stability).toBeCloseTo(initialStability(1), 4);
+  });
+
+  it("Easy grade (4) gives higher initial stability than Again grade (1)", () => {
+    const stateEasy = makeState();
+    const stateAgain = makeState();
+    updateReviewForItem(stateEasy, "item-abc", 4);
+    updateReviewForItem(stateAgain, "item-abc", 1);
+    expect(stateEasy.reviewSchedules[0].stability!).toBeGreaterThan(stateAgain.reviewSchedules[0].stability!);
+    expect(stateEasy.reviewSchedules[0].intervalDays).toBeGreaterThan(stateAgain.reviewSchedules[0].intervalDays);
   });
 });
 
-describe("updateReviewForItem — updates existing schedule", () => {
-  it("correct answer advances band acquisition → consolidation", () => {
-    const existing = makeSchedule({ consecutiveSuccesses: 2, lapsesCount: 0 });
+describe("updateReviewForItem — updates existing schedule (FSRS migration path)", () => {
+  it("recall on legacy entry (no stability) derives stability from intervalDays and grows it", () => {
+    const existing = makeSchedule({ intervalDays: 7, consecutiveSuccesses: 3, lapsesCount: 0 });
     const state = makeState([existing]);
-    updateReviewForItem(state, "item-test", true);
+    updateReviewForItem(state, "item-test", 3);
     const r = state.reviewSchedules[0];
-    expect(r.consecutiveSuccesses).toBe(3);
-    // consolidation band maps to recalled_once status
-    expect(r.status).toBe("recalled_once");
+    expect(r.stability).toBeDefined();
+    expect(r.stability!).toBeGreaterThan(7); // S grew after recall
+    expect(r.lastResult).toBe("success");
     expect(new Date(r.dueAt).getTime()).toBeGreaterThan(Date.now());
   });
 
-  it("correct answer at maintenance stays at maintenance with stable status", () => {
-    const existing = makeSchedule({ consecutiveSuccesses: 7, lapsesCount: 0, status: "stable" });
+  it("lapse reduces stability and marks status failed", () => {
+    const existing = makeSchedule({ intervalDays: 14, consecutiveSuccesses: 5, lapsesCount: 0, stability: 14, difficulty: 5 });
     const state = makeState([existing]);
-    updateReviewForItem(state, "item-test", true);
-    const r = state.reviewSchedules[0];
-    expect(r.consecutiveSuccesses).toBe(8);
-    expect(r.status).toBe("stable");
-    expect(r.intervalDays).toBeGreaterThanOrEqual(BAND_INTERVALS.maintenance[0]);
-  });
-
-  it("wrong answer demotes band and marks status as failed", () => {
-    const existing = makeSchedule({ consecutiveSuccesses: 3, lapsesCount: 0 }); // consolidation
-    const state = makeState([existing]);
-    updateReviewForItem(state, "item-test", false);
+    updateReviewForItem(state, "item-test", 1);
     const r = state.reviewSchedules[0];
     expect(r.status).toBe("failed");
     expect(r.lapsesCount).toBe(1);
-    expect(r.intervalDays).toBe(BAND_INTERVALS.acquisition[0]);
+    expect(r.stability!).toBeLessThan(14);
   });
 
-  it("already at acquisition with wrong answer stays at acquisition floor", () => {
-    const existing = makeSchedule({ consecutiveSuccesses: 0, lapsesCount: 2 });
+  it("repeated lapse increments lapsesCount each time", () => {
+    const existing = makeSchedule({ consecutiveSuccesses: 0, lapsesCount: 2, stability: 2, difficulty: 6 });
     const state = makeState([existing]);
-    updateReviewForItem(state, "item-test", false);
+    updateReviewForItem(state, "item-test", 1);
     const r = state.reviewSchedules[0];
     expect(r.status).toBe("failed");
     expect(r.consecutiveSuccesses).toBe(0);
     expect(r.lapsesCount).toBe(3);
   });
 
-  it("correct answer dueAt is further out than wrong answer dueAt from the same state", () => {
-    const stateCorrect = makeState([makeSchedule({ consecutiveSuccesses: 1 })]);
-    const stateWrong = makeState([makeSchedule({ consecutiveSuccesses: 1 })]);
+  it("Good recall dueAt is further out than Again from the same state", () => {
+    const stateGood = makeState([makeSchedule({ intervalDays: 4, stability: 4, difficulty: 5 })]);
+    const stateAgain = makeState([makeSchedule({ intervalDays: 4, stability: 4, difficulty: 5 })]);
+    updateReviewForItem(stateGood, "item-test", 3);
+    updateReviewForItem(stateAgain, "item-test", 1);
+    const goodDue = new Date(stateGood.reviewSchedules[0].dueAt).getTime();
+    const againDue = new Date(stateAgain.reviewSchedules[0].dueAt).getTime();
+    expect(goodDue).toBeGreaterThan(againDue);
+  });
+});
 
-    const before = Date.now();
-    updateReviewForItem(stateCorrect, "item-test", true);
-    updateReviewForItem(stateWrong, "item-test", false);
-
-    const correctDue = new Date(stateCorrect.reviewSchedules[0].dueAt).getTime();
-    const wrongDue = new Date(stateWrong.reviewSchedules[0].dueAt).getTime();
-    expect(correctDue).toBeGreaterThan(wrongDue);
-    expect(wrongDue).toBeGreaterThan(before);
+describe("autoGrade — maps communicativeSuccess + score to FSRSGrade", () => {
+  it("score 0.95 with success → 3 (Good)", () => {
+    expect(autoGrade(true, 0.95)).toBe(3);
+  });
+  it("score 0.75 with success → 2 (Hard)", () => {
+    expect(autoGrade(true, 0.75)).toBe(2);
+  });
+  it("communicativeSuccess false → 1 (Again)", () => {
+    expect(autoGrade(false, 0.5)).toBe(1);
   });
 });
 
@@ -816,8 +880,7 @@ describe("pickNextLesson — basic sequencing", () => {
     expect(result!.isReview).toBe(false);
   });
 
-  it("with 2 completed sessions (index 0 and 1) and due review items → isReview: true on 3rd", () => {
-    // completedSessions % 3 === 2 triggers review
+  it("with due review items → isReview: true immediately (no session-count gate)", () => {
     const lessons = [
       makeLesson("l1", { itemIds: ["item-1"] }),
       makeLesson("l2", { itemIds: ["item-2"] }),
@@ -835,15 +898,14 @@ describe("pickNextLesson — basic sequencing", () => {
       consecutiveSuccesses: 0,
       lapsesCount: 1,
     };
-    const state = makeSequencerState(lessons, ["l1", "l2"], [dueReview]);
-    // 2 completed sessions → completedSessions % 3 === 2 → reviewDue = true
+    // Even with 0 completed sessions, due items always trigger a review
+    const state = makeSequencerState(lessons, [], [dueReview]);
     const result = pickNextLesson(state, DEMO_USER_ID, null);
     expect(result).not.toBeNull();
     expect(result!.isReview).toBe(true);
   });
 
-  it("with 3 completed sessions → isReview: false (review only every 3rd)", () => {
-    // completedSessions % 3 === 0 → not review
+  it("with due review items → isReview: true regardless of session count", () => {
     const lessons = [
       makeLesson("l1", { itemIds: ["item-1"] }),
       makeLesson("l2", { itemIds: ["item-2"] }),
@@ -862,12 +924,11 @@ describe("pickNextLesson — basic sequencing", () => {
       consecutiveSuccesses: 0,
       lapsesCount: 1,
     };
+    // 3 completed sessions — under old logic this would NOT trigger review; now it always does
     const state = makeSequencerState(lessons, ["l1", "l2", "l3"], [dueReview]);
-    // 3 completed sessions → completedSessions % 3 === 0 → no review cadence trigger
     const result = pickNextLesson(state, DEMO_USER_ID, null);
     expect(result).not.toBeNull();
-    expect(result!.isReview).toBe(false);
-    expect(result!.lessonId).toBe("l4");
+    expect(result!.isReview).toBe(true);
   });
 
   it("with a specific requestedLessonId → returns that lesson, isReview: false", () => {
@@ -940,7 +1001,6 @@ describe("pickNextLesson — basic sequencing", () => {
       consecutiveSuccesses: 0,
       lapsesCount: 1,
     };
-    // 2 completed sessions → completedSessions % 3 === 2 → reviewDue = true
     const state = makeSequencerState(lessons, ["l-overdue", "l-recent"], [overdueReview, recentReview]);
     const result = pickNextLesson(state, DEMO_USER_ID, null);
     expect(result).not.toBeNull();
@@ -997,6 +1057,108 @@ describe("SRS lapse cascading — acquisition → consolidation threshold", () =
 });
 
 // ---------------------------------------------------------------------------
+// FSRS-5 pure function unit tests
+// ---------------------------------------------------------------------------
+
+describe("FSRS-5 — initialStability", () => {
+  it("grade 1 (Again) → FSRS_W[0] ≈ 0.41", () => {
+    expect(initialStability(1)).toBeCloseTo(0.4072, 4);
+  });
+  it("grade 4 (Easy) → FSRS_W[3] ≈ 15.47", () => {
+    expect(initialStability(4)).toBeCloseTo(15.4722, 4);
+  });
+  it("stability increases monotonically with grade", () => {
+    expect(initialStability(1)).toBeLessThan(initialStability(2));
+    expect(initialStability(2)).toBeLessThan(initialStability(3));
+    expect(initialStability(3)).toBeLessThan(initialStability(4));
+  });
+});
+
+describe("FSRS-5 — initialDifficulty", () => {
+  it("grade 4 (Easy) has lower difficulty than grade 1 (Again)", () => {
+    expect(initialDifficulty(4)).toBeLessThan(initialDifficulty(1));
+  });
+  it("result is clamped between 1 and 10", () => {
+    for (const g of [1, 2, 3, 4] as FSRSGrade[]) {
+      const d = initialDifficulty(g);
+      expect(d).toBeGreaterThanOrEqual(1);
+      expect(d).toBeLessThanOrEqual(10);
+    }
+  });
+});
+
+describe("FSRS-5 — retrievability", () => {
+  it("retrievability(S, S) === 0.9 exactly", () => {
+    expect(retrievability(7, 7)).toBeCloseTo(0.9, 10);
+  });
+  it("retrievability(0, S) === 1.0", () => {
+    expect(retrievability(0, 14)).toBeCloseTo(1.0, 10);
+  });
+  it("decreases as t increases beyond S", () => {
+    expect(retrievability(14, 7)).toBeLessThan(0.9);
+  });
+});
+
+describe("FSRS-5 — stabilityAfterRecall", () => {
+  it("Hard < Easy < Good ordering for same state (FSRS-5 default weights)", () => {
+    // With FSRS-5 default weights: Hard (w[15]=0.25) reduces growth most, Easy (w[16]=0.41)
+    // reduces it less, Good (no modifier) grows most. Both modifiers are < 1.
+    const [S, D, R] = [10, 5, 0.9];
+    const sHard = stabilityAfterRecall(S, D, R, 2);
+    const sGood = stabilityAfterRecall(S, D, R, 3);
+    const sEasy = stabilityAfterRecall(S, D, R, 4);
+    expect(sHard).toBeLessThan(sEasy);
+    expect(sEasy).toBeLessThan(sGood);
+  });
+  it("stability always grows after recall (result > S)", () => {
+    expect(stabilityAfterRecall(5, 5, 0.9, 3)).toBeGreaterThan(5);
+  });
+  it("high difficulty (D=9) grows less than low difficulty (D=2)", () => {
+    const sLowD = stabilityAfterRecall(10, 2, 0.9, 3);
+    const sHighD = stabilityAfterRecall(10, 9, 0.9, 3);
+    expect(sLowD).toBeGreaterThan(sHighD);
+  });
+});
+
+describe("FSRS-5 — stabilityAfterLapse", () => {
+  it("result is less than input S", () => {
+    const newS = stabilityAfterLapse(14, 5, 0.9);
+    expect(newS).toBeLessThan(14);
+  });
+  it("result is at least 0.1", () => {
+    expect(stabilityAfterLapse(0.1, 10, 0.1)).toBeGreaterThanOrEqual(0.1);
+  });
+});
+
+describe("FSRS-5 — updateDifficulty", () => {
+  it("Again/Hard raises difficulty", () => {
+    const d = 5;
+    expect(updateDifficulty(d, 1)).toBeGreaterThan(d);
+    expect(updateDifficulty(d, 2)).toBeGreaterThan(d);
+  });
+  it("Easy lowers difficulty", () => {
+    expect(updateDifficulty(5, 4)).toBeLessThan(5);
+  });
+  it("result is clamped between 1 and 10", () => {
+    expect(updateDifficulty(1, 1)).toBeGreaterThanOrEqual(1);
+    expect(updateDifficulty(10, 4)).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("FSRS-5 — nextFSRSInterval", () => {
+  it("rounds to nearest integer", () => {
+    expect(nextFSRSInterval(3.6)).toBe(4);
+    expect(nextFSRSInterval(3.4)).toBe(3);
+  });
+  it("minimum is 1", () => {
+    expect(nextFSRSInterval(0.1)).toBe(1);
+  });
+  it("maximum is 365", () => {
+    expect(nextFSRSInterval(1000)).toBe(365);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Phase 2.2 — Overdue priority
 // ---------------------------------------------------------------------------
 
@@ -1023,7 +1185,6 @@ describe("overdue priority — sortReviews via pickNextLesson", () => {
       dueAt: new Date(Date.now() - 1000).toISOString(),
       lastResult: "failure", timesSeen: 1, consecutiveSuccesses: 0, lapsesCount: 1,
     };
-    // 2 completed sessions → completedSessions % 3 === 2 → reviewDue = true
     const state = makeSequencerState(lessons, ["l-oldest", "l-recent"], [oldest, recent]);
     const result = pickNextLesson(state, DEMO_USER_ID, null);
     expect(result?.isReview).toBe(true);
@@ -1290,5 +1451,369 @@ describe("firstMismatchSegment", () => {
     expect(result!.position).toBe(4);
     expect(result!.inputWord).toBe("");
     expect(result!.targetWord).toBe("echt");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// evaluateExerciseDeterministically — tap_sound_match explanation branching
+//
+// Regression test for the fix that made feedback context-aware: phoneme
+// exercises get English sound-focused feedback; semantic noticing exercises
+// get Dutch category-focused feedback using the soundCueLabel.
+// ---------------------------------------------------------------------------
+
+function makeTapExercise(overrides: Partial<Exercise>): Exercise {
+  return {
+    id: "ex-tap",
+    lessonId: "lesson-test",
+    stepType: "noticing",
+    interactionMode: "tap_sound_match",
+    prompt: "Lees opnieuw. Tik elke uitdrukking aan.",
+    expectedOutputs: ["Ik vind dat", "Naar mijn mening"],
+    allowedVariants: [],
+    scoringMode: "exact",
+    targetItemIds: [],
+    correctTokens: ["Ik vind dat", "Naar mijn mening"],
+    displayTokens: ["Ik vind dat", "Naar mijn mening", "Ik denk dat"],
+    soundCueLabel: "opiniefrase",
+    ...overrides,
+  };
+}
+
+describe("evaluateExerciseDeterministically — tap_sound_match explanation", () => {
+  it("semantic noticing: perfect answer → Dutch category explanation using soundCueLabel", () => {
+    const ex = makeTapExercise({});
+    const result = evaluateExerciseDeterministically("Ik vind dat,Naar mijn mening", ex);
+    expect(result.explanation).toBe("Goed — alle opiniefrase herkend.");
+    expect(result.communicativeSuccess).toBe(true);
+  });
+
+  it("semantic noticing: wrong answer → Dutch correction listing correct tokens", () => {
+    const ex = makeTapExercise({});
+    const result = evaluateExerciseDeterministically("Ik vind dat", ex);
+    expect(result.explanation).toContain("De juiste uitdrukkingen");
+    expect(result.explanation).toContain("Naar mijn mening");
+    expect(result.communicativeSuccess).toBe(false);
+  });
+
+  it("phoneme exercise: perfect answer → English sound explanation", () => {
+    const ex = makeTapExercise({
+      soundCuePhonemeIpa: "ɣ",
+      soundCueLabel: "g",
+      correctTokens: ["goed", "gaan"],
+      displayTokens: ["goed", "gaan", "hoe"],
+      expectedOutputs: ["goed", "gaan"],
+    });
+    const result = evaluateExerciseDeterministically("goed,gaan", ex);
+    expect(result.explanation).toBe("All words containing the target sound were selected.");
+    expect(result.communicativeSuccess).toBe(true);
+  });
+
+  it("phoneme exercise: wrong answer → English target-words correction", () => {
+    const ex = makeTapExercise({
+      soundCuePhonemeIpa: "ɣ",
+      soundCueLabel: "g",
+      correctTokens: ["goed", "gaan"],
+      displayTokens: ["goed", "gaan", "hoe"],
+      expectedOutputs: ["goed", "gaan"],
+    });
+    const result = evaluateExerciseDeterministically("goed", ex);
+    expect(result.explanation).toContain("Target words");
+    expect(result.communicativeSuccess).toBe(false);
+  });
+
+  it("semantic noticing: falls back gracefully when soundCueLabel is absent", () => {
+    const ex = makeTapExercise({ soundCueLabel: undefined });
+    const result = evaluateExerciseDeterministically("Ik vind dat,Naar mijn mening", ex);
+    expect(result.explanation).toBe("Goed — alle doeluitdrukkingen herkend.");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildAnnotatedSpans — structured error → span conversion
+// ---------------------------------------------------------------------------
+
+import { buildAnnotatedSpans } from "@/lib/logic";
+
+describe("buildAnnotatedSpans", () => {
+  it("marks a single error word and leaves surrounding text as ok", () => {
+    const result = buildAnnotatedSpans(
+      "Ik ben vorzichtig geweest.",
+      [{ error: "vorzichtig", correction: "voorzichtig" }],
+    );
+    expect(result).not.toBeUndefined();
+    const spans = result!.spans;
+    expect(spans.some((s) => s.status === "issue" && s.text === "vorzichtig")).toBe(true);
+    expect(spans.some((s) => s.status === "issue" && s.suggestion === "voorzichtig")).toBe(true);
+    expect(spans.filter((s) => s.status === "ok").map((s) => s.text).join("")).toContain("Ik ben");
+  });
+
+  it("marks multiple non-overlapping errors", () => {
+    const result = buildAnnotatedSpans(
+      "Ik ben vorzichtig en freund.",
+      [
+        { error: "vorzichtig", correction: "voorzichtig" },
+        { error: "freund", correction: "vriend" },
+      ],
+    );
+    expect(result).not.toBeUndefined();
+    const issues = result!.spans.filter((s) => s.status === "issue");
+    expect(issues).toHaveLength(2);
+    expect(issues[0].text).toBe("vorzichtig");
+    expect(issues[1].text).toBe("freund");
+  });
+
+  it("is case-insensitive when locating the error in the original text", () => {
+    // The grader may return "Vorzichtig" but the learner typed "vorzichtig"
+    const result = buildAnnotatedSpans(
+      "Wees vorzichtig alsjeblieft.",
+      [{ error: "Vorzichtig", correction: "voorzichtig" }],
+    );
+    expect(result).not.toBeUndefined();
+    const issue = result!.spans.find((s) => s.status === "issue");
+    expect(issue?.text).toBe("vorzichtig"); // preserves original casing
+    expect(issue?.suggestion).toBe("voorzichtig");
+  });
+
+  it("returns undefined when the error word is not found in the original text", () => {
+    const result = buildAnnotatedSpans(
+      "Ik ben voorzichtig.",
+      [{ error: "vorzichtig", correction: "voorzichtig" }],
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it("returns undefined for an empty errors array", () => {
+    const result = buildAnnotatedSpans("Ik ben voorzichtig.", []);
+    expect(result).toBeUndefined();
+  });
+
+  it("stores the original string in the result", () => {
+    const original = "Ik ben vorzichtig.";
+    const result = buildAnnotatedSpans(original, [{ error: "vorzichtig", correction: "voorzichtig" }]);
+    expect(result?.original).toBe(original);
+  });
+
+  it("reconstructing spans produces the original text", () => {
+    const original = "Ik ben vorzichtig en freund.";
+    const result = buildAnnotatedSpans(original, [
+      { error: "vorzichtig", correction: "voorzichtig" },
+      { error: "freund", correction: "vriend" },
+    ]);
+    const reconstructed = result!.spans.map((s) => s.text).join("");
+    expect(reconstructed).toBe(original);
+  });
+
+  it("skips a second error that would overlap with a first", () => {
+    // "vorzichtig" and "orzichtig" overlap — only the first should be marked
+    const result = buildAnnotatedSpans(
+      "Wees vorzichtig.",
+      [
+        { error: "vorzichtig", correction: "voorzichtig" },
+        { error: "orzichtig", correction: "oorzichtig" },
+      ],
+    );
+    const issues = result!.spans.filter((s) => s.status === "issue");
+    expect(issues).toHaveLength(1);
+    expect(issues[0].text).toBe("vorzichtig");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// migrateState — content fields must not be preserved from stale stored state
+// ttsText, transcript, dialogueLines are content (set in data.ts), never written
+// at runtime. Preserving them from old stored state causes "Play conversation
+// audio" to appear and play wrong text when a lesson's passageType changes.
+// ---------------------------------------------------------------------------
+
+describe("migrateState — content fields not preserved from stale stored state", () => {
+  it("does not preserve stale ttsText when fallback exercise has no ttsText", () => {
+    const targetId = "lesson-b1-identity-input";
+    const fallbackEx = initialState.exercises.find((e) => e.id === targetId)!;
+    expect(fallbackEx).toBeDefined();
+    expect(fallbackEx.ttsText).toBeUndefined();
+
+    const staleEx = { ...fallbackEx, ttsText: "stale audio text from a previous version" };
+    const storedState: AppState = {
+      ...initialState,
+      exercises: initialState.exercises.map((e) => (e.id === targetId ? staleEx : e)),
+    };
+
+    const migrated = migrateState(storedState);
+    const result = migrated.exercises.find((e) => e.id === targetId)!;
+    expect(result.ttsText).toBeUndefined();
+  });
+
+  it("does not preserve stale dialogueLines when fallback exercise has no dialogueLines", () => {
+    const targetId = "lesson-b1-identity-input";
+    const fallbackEx = initialState.exercises.find((e) => e.id === targetId)!;
+    expect(fallbackEx.dialogueLines).toBeUndefined();
+
+    const staleEx = { ...fallbackEx, dialogueLines: [{ speaker: "X", text: "stale line", voice: "neutral" as const }] };
+    const storedState: AppState = {
+      ...initialState,
+      exercises: initialState.exercises.map((e) => (e.id === targetId ? staleEx : e)),
+    };
+
+    const migrated = migrateState(storedState);
+    const result = migrated.exercises.find((e) => e.id === targetId)!;
+    expect(result.dialogueLines).toBeUndefined();
+  });
+
+  it("preserves ttsText from fallback when stored state does not have it set", () => {
+    const chatEx = initialState.exercises.find((e) => e.stepType === "input" && e.ttsText !== undefined);
+    if (!chatEx) return; // skip if no such exercise exists
+    const storedState: AppState = {
+      ...initialState,
+      exercises: initialState.exercises.map((e) => (e.id === chatEx.id ? { ...e, ttsText: undefined } : e)),
+    };
+    const migrated = migrateState(storedState);
+    const result = migrated.exercises.find((e) => e.id === chatEx.id)!;
+    expect(result.ttsText).toBe(chatEx.ttsText);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// getStepRatingConfig — question/button coherence
+// Each mode must have exactly 4 ordered buttons and a question that matches
+// the semantic meaning of the answers offered.
+// ---------------------------------------------------------------------------
+
+describe("getStepRatingConfig — button coherence", () => {
+  it("every mode has exactly 4 buttons covering grades 1-4", () => {
+    for (const config of Object.values(STEP_RATING_CONFIGS)) {
+      expect(config.buttons).toHaveLength(4);
+      expect(config.buttons.map((b) => b.grade)).toEqual([1, 2, 3, 4]);
+    }
+  });
+
+  it("reading mode question and buttons describe ease of reading, not recall", () => {
+    const config = STEP_RATING_CONFIGS.reading;
+    expect(config.questionTemplate.toLowerCase()).toContain("read");
+    // buttons must NOT use recall vocabulary
+    for (const btn of config.buttons) {
+      expect(btn.label.toLowerCase()).not.toContain("recall");
+      expect(btn.label.toLowerCase()).not.toContain("check");
+    }
+    // grades 3-4 should indicate ease
+    expect(config.buttons[2].label.toLowerCase()).toMatch(/easily|clear|correct/);
+    expect(config.buttons[3].label.toLowerCase()).toMatch(/easily|instant/);
+  });
+
+  it("recall mode question and buttons describe memory retrieval", () => {
+    const config = STEP_RATING_CONFIGS.recall;
+    expect(config.questionTemplate.toLowerCase()).toContain("recall");
+    // grade 1 must indicate failure to recall
+    expect(config.buttons[0].label.toLowerCase()).toMatch(/check|blank|help/);
+    // grades 3-4 must indicate successful recall
+    expect(config.buttons[2].label.toLowerCase()).toContain("recall");
+    expect(config.buttons[3].label.toLowerCase()).toContain("recall");
+  });
+
+  it("general mode question and buttons describe task handling", () => {
+    const config = STEP_RATING_CONFIGS.general;
+    expect(config.questionTemplate.toLowerCase()).toContain("handle");
+  });
+
+  it("getStepRatingConfig returns reading mode for input and comprehension_task", () => {
+    expect(getStepRatingConfig("input").mode).toBe("reading");
+    expect(getStepRatingConfig("comprehension_task").mode).toBe("reading");
+  });
+
+  it("getStepRatingConfig returns recall mode for retrieval and controlled_practice", () => {
+    for (const stepType of ["retrieval", "controlled_practice"] as LessonStepType[]) {
+      expect(getStepRatingConfig(stepType).mode).toBe("recall");
+    }
+  });
+
+  it("getStepRatingConfig returns freeProduction mode for transfer and production", () => {
+    for (const stepType of ["transfer", "production"] as LessonStepType[]) {
+      expect(getStepRatingConfig(stepType).mode).toBe("freeProduction");
+    }
+  });
+
+  it("freeProduction mode question and buttons describe fluency of expression, not recall", () => {
+    const config = STEP_RATING_CONFIGS.freeProduction;
+    expect(config.questionTemplate.toLowerCase()).toMatch(/express|freely|fluent/);
+    for (const btn of config.buttons) {
+      expect(btn.label.toLowerCase()).not.toContain("recall");
+    }
+    expect(config.buttons[2].label.toLowerCase()).toMatch(/fluent|clearly|express/);
+    expect(config.buttons[3].label.toLowerCase()).toMatch(/fluent|naturally|confident/);
+  });
+
+  it("getStepRatingConfig returns general mode for noticing and focus_on_form", () => {
+    expect(getStepRatingConfig("noticing").mode).toBe("general");
+    expect(getStepRatingConfig("focus_on_form").mode).toBe("general");
+  });
+
+  it("SELF_RATING_STEP_TYPES contains exactly the step types where user self-rating drives SRS", () => {
+    // recall and freeProduction modes both represent user effort and should drive SRS
+    const selfRatingStepTypes: LessonStepType[] = ["retrieval", "controlled_practice", "production", "transfer"];
+    for (const st of selfRatingStepTypes) {
+      expect(SELF_RATING_STEP_TYPES.has(st)).toBe(true);
+      expect(getStepRatingConfig(st).mode).toMatch(/^(recall|freeProduction)$/);
+    }
+    // reading and general step types must NOT be in SELF_RATING_STEP_TYPES
+    const nonSelfRatingStepTypes: LessonStepType[] = ["input", "comprehension_task", "noticing", "focus_on_form"];
+    for (const st of nonSelfRatingStepTypes) {
+      expect(SELF_RATING_STEP_TYPES.has(st)).toBe(false);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// computeAdvance — grade routing: user self-rating vs autoGrade per step type
+// ---------------------------------------------------------------------------
+
+describe("computeAdvance — grade routing by step type", () => {
+  function makeGradeRoutingState(stepType: Exercise["stepType"], userGrade: FSRSGrade, attemptCorrect: boolean) {
+    const item = "item-test";
+    const ex = makeStubExercise("ex1", "l1", { stepType, targetItemIds: [item] });
+    const lesson = makeStubLesson("l1", { exerciseIds: ["ex1", "ex2"], itemIds: [item] });
+    const ex2 = makeStubExercise("ex2", "l1");
+    const session = makeStubSession("s1", "l1", { currentStepIndex: 0 });
+    const attempt: Attempt = {
+      ...makeStubAttempt("a1", "ex1"),
+      communicativeSuccess: attemptCorrect,
+      correctnessScore: attemptCorrect ? 1.0 : 0.0,
+    };
+    const state: AppState = {
+      ...makeAdvanceState({ lessons: [lesson], exercises: [ex, ex2], sessions: [session] }),
+      attempts: [attempt],
+    };
+    computeAdvance(state, "s1", userGrade);
+    return state.reviewSchedules.find((r) => r.itemId === item);
+  }
+
+  it("recall step: user grade 4 (Instantly) is used for SRS even when attempt was borderline", () => {
+    const schedule = makeGradeRoutingState("retrieval", 4, true);
+    // grade 4 → FSRS should record a strong recall; interval will be longer than grade 3
+    const scheduleGrade3 = makeGradeRoutingState("retrieval", 3, true);
+    expect(schedule!.intervalDays).toBeGreaterThan(scheduleGrade3!.intervalDays);
+  });
+
+  it("recall step: user grade 1 (Had to check) overrides a correct attempt", () => {
+    const scheduleHard = makeGradeRoutingState("retrieval", 1, true);
+    const scheduleEasy = makeGradeRoutingState("retrieval", 4, true);
+    expect(scheduleHard!.intervalDays).toBeLessThan(scheduleEasy!.intervalDays);
+  });
+
+  it("reading step: user grade is ignored — autoGrade from attempt correctness is used instead", () => {
+    // Both pass grade 4 (Instantly) but one has a wrong attempt.
+    // The correct attempt should yield a longer interval than the incorrect one,
+    // proving autoGrade (not user grade) drives the SRS update.
+    const scheduleCorrect   = makeGradeRoutingState("comprehension_task", 4, true);
+    const scheduleIncorrect = makeGradeRoutingState("comprehension_task", 4, false);
+    expect(scheduleCorrect!.intervalDays).toBeGreaterThan(scheduleIncorrect!.intervalDays);
+  });
+
+  it("comprehension_task: user grade 1 does NOT shrink interval when attempt was correct", () => {
+    // User says grade 1 ("Had to check") but answered correctly.
+    // For a reading step, autoGrade from the correct attempt should prevail.
+    const scheduleUserGrade1 = makeGradeRoutingState("comprehension_task", 1, true);
+    const scheduleUserGrade3 = makeGradeRoutingState("comprehension_task", 3, true);
+    // Both should yield the same interval because user grade is ignored
+    expect(scheduleUserGrade1!.intervalDays).toBe(scheduleUserGrade3!.intervalDays);
   });
 });

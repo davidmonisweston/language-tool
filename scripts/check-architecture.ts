@@ -1,0 +1,99 @@
+/**
+ * Structural architecture checks — grep-based anti-pattern detection.
+ *
+ * Each check scans source files for a pattern that would violate a documented
+ * ADR. Add a check here whenever a new structural invariant is decided in docs/adr/.
+ *
+ * Exit 1 if any violation is found; exit 0 if clean.
+ */
+
+import { execSync } from "child_process";
+import path from "path";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+interface Check {
+  id: string;
+  description: string;
+  /** rg pattern to search for */
+  pattern: string;
+  /** Glob of files to search (relative to ROOT) */
+  glob: string;
+  /** Files whose match should be ignored (e.g. the canonical definition itself) */
+  allowList?: string[];
+}
+
+const CHECKS: Check[] = [
+  {
+    id: "no_grade_colors_redefinition",
+    description: "GRADE_COLORS must only be defined in lib/types.ts (ADR-002)",
+    pattern: "GRADE_COLORS\\s*[:=]",
+    glob: "{lib,components,app}/**/*.{ts,tsx}",
+    allowList: ["lib/types.ts"],
+  },
+  {
+    id: "no_requiredwords_in_conversation_config",
+    description: "ConversationConfig.requiredWords has been removed — use Exercise.requiredTerms instead (ADR-001)",
+    pattern: "requiredWords",
+    glob: "{lib,components,app,scripts}/**/*.{ts,tsx}",
+    allowList: [],
+  },
+  {
+    id: "no_inline_chip_rendering",
+    description: "Chip rendering must use <TermChips> — inline chip-style spans outside components/term-chips.tsx (ADR-001)",
+    pattern: "borderRadius.*12.*border.*var\\(--border\\)|fontSize.*0\\.85rem.*padding.*11px",
+    glob: "components/**/*.{ts,tsx}",
+    allowList: ["components/term-chips.tsx"],
+  },
+  {
+    id: "no_matchtarget_outside_types",
+    description: "matchesTerm / termToRegex must only be defined in lib/types.ts (ADR-002)",
+    pattern: "^function (matchesTerm|termToRegex)\\b",
+    glob: "{lib,components,app}/**/*.{ts,tsx}",
+    allowList: ["lib/types.ts"],
+  },
+];
+
+let failures = 0;
+
+for (const check of CHECKS) {
+  const allowSet = new Set((check.allowList ?? []).map((f) => path.join(ROOT, f)));
+
+  let rawOutput: string;
+  try {
+    rawOutput = execSync(
+      `rg --with-filename --line-number --glob "${check.glob}" -- "${check.pattern}"`,
+      { cwd: ROOT, encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"] }
+    );
+  } catch (err: unknown) {
+    // rg exits 1 when no matches found — that is the success case
+    const exitCode = (err as { status?: number }).status;
+    if (exitCode === 1) continue;
+    // exit 2 = rg error
+    console.error(`arch-check: rg error running check ${check.id}:`, (err as Error).message);
+    failures++;
+    continue;
+  }
+
+  // rg found matches — filter out allowList entries
+  const lines = rawOutput.trim().split("\n").filter(Boolean);
+  const violations = lines.filter((line) => {
+    const filePart = line.split(":")[0];
+    const absPath = path.resolve(ROOT, filePart);
+    return !allowSet.has(absPath);
+  });
+
+  if (violations.length > 0) {
+    console.error(`\narch-check FAIL [${check.id}]: ${check.description}`);
+    violations.forEach((v) => console.error(`  ${v}`));
+    failures++;
+  }
+}
+
+if (failures === 0) {
+  console.log("arch-check: all structural checks passed");
+  process.exit(0);
+} else {
+  console.error(`\narch-check: ${failures} check(s) failed`);
+  process.exit(1);
+}

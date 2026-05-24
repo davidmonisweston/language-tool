@@ -8,6 +8,8 @@ type RubricEvaluation = {
   hint?: string;
   explanation?: string;
   correctionNote?: string;
+  errors?: Array<{ error: string; correction: string }>;
+  confirmedTerms?: string[];
 };
 
 type AnthropicResponse = {
@@ -32,7 +34,24 @@ const RUBRIC_TOOL = {
         enum: ["verb_form", "word_order", "article", "spelling", "register", "vocabulary", "meaning", "none"]
       },
       hint: { type: "string", maxLength: 200 },
-      explanation: { type: "string", maxLength: 600 }
+      explanation: { type: "string", maxLength: 600 },
+      errors: {
+        type: "array",
+        description: "Specific errors in the learner's answer. Each entry must quote the exact wrong word or phrase as it appears in their answer — do not paraphrase or normalise.",
+        items: {
+          type: "object",
+          properties: {
+            error: { type: "string", description: "Exact wrong text copied from the learner's answer" },
+            correction: { type: "string", description: "The correct form" }
+          },
+          required: ["error", "correction"]
+        }
+      },
+      confirmedTerms: {
+        type: "array",
+        description: "Subset of the requiredTerms that the learner used correctly in their answer. Copy each confirmed term exactly as given.",
+        items: { type: "string" }
+      }
     },
     required: ["correctnessScore", "communicativeSuccess", "targetError", "hint", "explanation"]
   }
@@ -68,12 +87,27 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
 
   const system = [
     "You grade short Dutch learner answers for a language-tutoring app.",
-    "Call the submit_rubric_grade tool with your grade — never reply with text.",
-    "expectedOutputs shows the target form for this exercise — if the task prompt explicitly names a word or form, the learner must use it; if the prompt is open-ended, accept any correct Dutch that achieves the communicative goal.",
-    "Do not penalise minor spelling errors if the communicative goal is met.",
-    "IMPORTANT: flag any English words used in place of Dutch ones (e.g. 'friend' instead of 'vriend', 'house' instead of 'huis'). These count as vocabulary errors even if the sentence is otherwise correct. Name the English word and give the Dutch equivalent in the explanation.",
-    "Always write an explanation even when the answer is correct — confirm what the learner did well, naming their actual Dutch words. E.g. 'Goed — je gebruikte zou graag correct in beide zinnen.'",
-    "hint must be at most 10 words and actionable. explanation must be 1–2 sentences in English referencing the learner's actual Dutch words and the target grammar point."
+    "Call the submit_rubric_grade tool — never reply with plain text.",
+    "",
+    "Follow these steps in order:",
+    "",
+    "STEP 1 — SPELL-CHECK every content word against standard Dutch orthography.",
+    "A word is a spelling error if it is not a correctly spelled Dutch word, even if it resembles a word in German or another language (e.g. 'vorzichtig' is wrong — the Dutch word is 'voorzichtig'; 'freund' is German — the Dutch word is 'vriend').",
+    "Also flag English words used in place of Dutch (e.g. 'friend' instead of 'vriend').",
+    "Add EVERY spelling error to the errors array. Copy the exact wrong text from the learner's answer. This step is required even when the overall answer is communicatively successful.",
+    "",
+    "STEP 2 — GRAMMAR-CHECK: verb conjugation (e.g. 'ik vindt' → 'ik vind'), word order, articles, tense.",
+    "Add every grammar error to the errors array in the same way.",
+    "",
+    "STEP 3 — SCORE: set communicativeSuccess=true if the message is understandable and achieves the communicative goal despite any errors found above.",
+    "Do not penalise minor spelling errors in the score — but they must still be in errors from Step 1.",
+    "expectedOutputs shows the target form; if the prompt is open-ended, accept any correct Dutch that achieves the goal.",
+    "",
+    "STEP 4 — REQUIRED TERMS: if requiredTerms is provided, check whether the learner used each term (or a close morphological variant, e.g. 'inchecken'/'incheckt') correctly in context.",
+    "Set confirmedTerms to the subset of requiredTerms the learner used. Use the exact string from requiredTerms for each confirmed entry.",
+    "",
+    "errors must list every issue found in Steps 1 and 2. Leave it empty only if every word is correctly spelled Dutch and all grammar is perfect.",
+    "hint: ≤10 words, actionable. explanation: 1–2 sentences in English naming the learner's actual Dutch words and the specific error or what they did well."
   ].join(" ");
 
   const user = JSON.stringify({
@@ -82,6 +116,7 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     expectedOutputs: exercise.expectedOutputs,
     allowedVariants: exercise.allowedVariants,
     hint: exercise.hint ?? null,
+    requiredTerms: exercise.requiredTerms?.length ? exercise.requiredTerms : undefined,
     learnerInput
   });
 
@@ -117,24 +152,40 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
   if (!toolUse?.input) {
     throw new Error("Anthropic rubric response did not include a tool_use block.");
   }
-  const parsed = toolUse.input as {
-    correctnessScore?: number;
-    communicativeSuccess?: boolean;
-    targetError?: string;
-    hint?: string;
-    explanation?: string;
-  };
+  return parseRubricToolResponse(toolUse.input);
+}
 
-  const parsedTargetError = parsed.targetError ?? "";
+/**
+ * Parse the raw tool-use input block from the Anthropic API into a typed
+ * RubricEvaluation. Exported for unit testing without needing to mock fetch.
+ */
+export function parseRubricToolResponse(input: Record<string, unknown>): RubricEvaluation {
+  const parsedTargetError = typeof input.targetError === "string" ? input.targetError : "";
   const targetError: ErrorType = isErrorType(parsedTargetError) ? parsedTargetError : "meaning";
 
+  const rawErrors = Array.isArray(input.errors) ? input.errors : [];
+  const errors = (rawErrors as unknown[])
+    .filter((e): e is { error: string; correction: string } =>
+      typeof e === "object" && e !== null &&
+      typeof (e as Record<string, unknown>).error === "string" &&
+      typeof (e as Record<string, unknown>).correction === "string"
+    )
+    .map((e) => ({ error: e.error.trim(), correction: e.correction.trim() }))
+    .filter((e) => e.error.length > 0 && e.correction.length > 0);
+
+  const confirmedTerms = Array.isArray(input.confirmedTerms)
+    ? (input.confirmedTerms as unknown[]).filter((t): t is string => typeof t === "string")
+    : undefined;
+
   return {
-    correctnessScore: clampScore(parsed.correctnessScore ?? 0.2),
-    communicativeSuccess: Boolean(parsed.communicativeSuccess),
+    correctnessScore: clampScore(typeof input.correctnessScore === "number" ? input.correctnessScore : 0.2),
+    communicativeSuccess: Boolean(input.communicativeSuccess),
     targetError,
     gradingSource: "anthropic",
-    hint: parsed.hint?.trim() || undefined,
-    explanation: parsed.explanation?.trim() || undefined
+    hint: typeof input.hint === "string" ? input.hint.trim() || undefined : undefined,
+    explanation: typeof input.explanation === "string" ? input.explanation.trim() || undefined : undefined,
+    errors: errors.length > 0 ? errors : undefined,
+    confirmedTerms: confirmedTerms?.length ? confirmedTerms : undefined,
   };
 }
 
@@ -156,10 +207,17 @@ export async function answerFeedbackQuestionWithAnthropic(payload: {
   }
 
   const system = [
-    "You are a concise Dutch tutor.",
-    "Answer one learner question about feedback on their Dutch answer.",
+    "You are a concise Dutch tutor answering one learner question about feedback on their Dutch answer.",
     "Be specific, reference their actual words, and give one corrected model if useful.",
-    "Do not introduce unrelated grammar."
+    "Do not introduce unrelated grammar.",
+    "Format rules — follow exactly:",
+    "• Write in plain paragraphs separated by a blank line.",
+    "• No bullet lists, no headers, no markdown except the four markers below.",
+    "• **word** = bold (for key grammatical terms or concepts).",
+    "• *word* = italic (for emphasis or Dutch words in isolation).",
+    "• ~~faulty Dutch~~ = marks a faulty word or phrase from the learner's answer (shown with red underline).",
+    "• ++corrected Dutch++ = marks the correct replacement (shown with green underline).",
+    "Use ~~...~~ and ++...++ only around Dutch text, not around English explanations.",
   ].join(" ");
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -171,7 +229,7 @@ export async function answerFeedbackQuestionWithAnthropic(payload: {
     },
     body: JSON.stringify({
       model: config.model,
-      max_tokens: 220,
+      max_tokens: 300,
       temperature: 0,
       system,
       messages: [

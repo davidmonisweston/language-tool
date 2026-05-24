@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from "vitest";
 import { checkViolations } from "@/scripts/validate-lessons";
-import type { Exercise, Lesson } from "@/lib/types";
+import type { Exercise, InstructCard, Lesson } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
 // Minimal fixture builders
@@ -18,6 +18,7 @@ function makeLesson(overrides: Partial<Lesson> & { id: string }): Lesson {
     sectionId: "section-test",
     title: "Test Lesson",
     cefrBand: "A1 Review",
+    lessonGenre: "standard",
     targetSkills: [],
     prerequisiteTags: [],
     published: true,
@@ -254,12 +255,13 @@ describe("checkViolations — rule: multi_word_retrieval_not_in_REQUIRED_TERM_GR
 // ---------------------------------------------------------------------------
 
 describe("checkViolations — rule: missing_productive_step", () => {
-  it("flags a lesson with only input and comprehension_task exercises", () => {
-    const lesson = makeLesson({ id: "lesson-no-prod", exerciseIds: ["ex-input", "ex-comp"] });
+  it("flags a lesson with only input, noticing and reflection (no learner output)", () => {
+    const lesson = makeLesson({ id: "lesson-no-prod", exerciseIds: ["ex-input", "ex-not", "ex-refl"] });
     const inputEx = makeExercise({ id: "ex-input", lessonId: "lesson-no-prod", stepType: "input", prompt: "Read." });
-    const compEx = makeExercise({ id: "ex-comp", lessonId: "lesson-no-prod", stepType: "comprehension_task", prompt: "What happened?" });
+    const notEx = makeExercise({ id: "ex-not", lessonId: "lesson-no-prod", stepType: "noticing", prompt: "Notice the form." });
+    const reflEx = makeExercise({ id: "ex-refl", lessonId: "lesson-no-prod", stepType: "reflection", prompt: "Reflect." });
 
-    const violations = checkViolations([lesson], [inputEx, compEx], noTermGroups, [], defaultConvId);
+    const violations = checkViolations([lesson], [inputEx, notEx, reflEx], noTermGroups, [], defaultConvId);
     const rules = violations.map((v) => v.rule);
     expect(rules).toContain("missing_productive_step");
   });
@@ -341,16 +343,32 @@ describe("checkViolations — rule: productive_ratio_below_60pct", () => {
   });
 
   it("flags when only 1 of 4 exercises is productive (25%)", () => {
-    const lesson = makeLesson({ id: "lesson-ratio-bad", exerciseIds: ["ex-inp", "ex-comp", "ex-not", "ex-prod"] });
+    // input, noticing, reflection, feedback are non-productive. production is productive.
+    const lesson = makeLesson({ id: "lesson-ratio-bad", exerciseIds: ["ex-inp", "ex-not", "ex-refl", "ex-prod"] });
     const exs = [
       makeExercise({ id: "ex-inp", lessonId: "lesson-ratio-bad", stepType: "input", prompt: "Read." }),
-      makeExercise({ id: "ex-comp", lessonId: "lesson-ratio-bad", stepType: "comprehension_task", prompt: "Understand." }),
       makeExercise({ id: "ex-not", lessonId: "lesson-ratio-bad", stepType: "noticing", prompt: "Notice." }),
+      makeExercise({ id: "ex-refl", lessonId: "lesson-ratio-bad", stepType: "reflection", prompt: "Reflect." }),
       makeExercise({ id: "ex-prod", lessonId: "lesson-ratio-bad", stepType: "production", prompt: "Write." }),
     ];
 
     const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
     expect(violations.filter((v) => v.rule === "productive_ratio_below_60pct")).toHaveLength(1);
+  });
+
+  it("counts comprehension_task and focus_on_form as productive (learner writes L2 output)", () => {
+    // 3 productive (comprehension_task, focus_on_form, production) / 5 total = 60% — passes threshold.
+    const lesson = makeLesson({ id: "lesson-ratio-mixed", exerciseIds: ["e1", "e2", "e3", "e4", "e5"] });
+    const exs = [
+      makeExercise({ id: "e1", lessonId: "lesson-ratio-mixed", stepType: "input", prompt: "Read." }),
+      makeExercise({ id: "e2", lessonId: "lesson-ratio-mixed", stepType: "comprehension_task", prompt: "Wie?" }),
+      makeExercise({ id: "e3", lessonId: "lesson-ratio-mixed", stepType: "noticing", prompt: "Notice." }),
+      makeExercise({ id: "e4", lessonId: "lesson-ratio-mixed", stepType: "focus_on_form", prompt: "Schrijf." }),
+      makeExercise({ id: "e5", lessonId: "lesson-ratio-mixed", stepType: "production", prompt: "Write." }),
+    ];
+
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    expect(violations.filter((v) => v.rule === "productive_ratio_below_60pct")).toHaveLength(0);
   });
 });
 
@@ -416,6 +434,92 @@ describe("checkViolations — rule: production_without_feedback_step", () => {
 
     const violations = checkViolations([lesson], [convEx], noTermGroups, [], defaultConvId);
     expect(violations.filter((v) => v.rule === "production_without_feedback_step")).toHaveLength(0);
+  });
+});
+
+describe("checkViolations — rule: answer_in_prompt_parentheses", () => {
+  it("flags when an expected output appears in parentheses in the prompt", () => {
+    const lesson = makeLesson({ id: "lesson-ans-paren", exerciseIds: ["ex-fof"] });
+    const ex = makeExercise({
+      id: "ex-fof",
+      lessonId: "lesson-ans-paren",
+      stepType: "focus_on_form",
+      prompt: "Schrijf de formele aanspreekvorm: 'Heeft ___ een afspraak?' (u)",
+      expectedOutputs: ["u", "heeft u"],
+    });
+
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "answer_in_prompt_parentheses")).toHaveLength(1);
+  });
+
+  it("is case-insensitive", () => {
+    const lesson = makeLesson({ id: "lesson-ans-case", exerciseIds: ["ex-cp"] });
+    const ex = makeExercise({
+      id: "ex-cp",
+      lessonId: "lesson-ans-case",
+      stepType: "controlled_practice",
+      prompt: "Vul in: 'Ik ___ naar huis.' (ZOU)",
+      expectedOutputs: ["zou"],
+    });
+
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "answer_in_prompt_parentheses")).toHaveLength(1);
+  });
+
+  it("flags slash-separated parenthetical where a token matches an output", () => {
+    const lesson = makeLesson({ id: "lesson-ans-slash", exerciseIds: ["ex-fof3"] });
+    const ex = makeExercise({
+      id: "ex-fof3",
+      lessonId: "lesson-ans-slash",
+      stepType: "focus_on_form",
+      prompt: "Schrijf de twee locaties: 'Op maandag ___ en op woensdag ___.' (kantoor/thuis)",
+      expectedOutputs: ["op kantoor", "thuis", "kantoor"],
+    });
+
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "answer_in_prompt_parentheses")).toHaveLength(1);
+  });
+
+  it("flags comma-separated parenthetical where a token matches an output", () => {
+    const lesson = makeLesson({ id: "lesson-ans-comma", exerciseIds: ["ex-fof4"] });
+    const ex = makeExercise({
+      id: "ex-fof4",
+      lessonId: "lesson-ans-comma",
+      stepType: "controlled_practice",
+      prompt: "Kies het juiste woord: 'Ik ___ naar huis.' (ga, kom)",
+      expectedOutputs: ["ga"],
+    });
+
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "answer_in_prompt_parentheses")).toHaveLength(1);
+  });
+
+  it("does not flag a lemma/infinitive hint for a conjugated answer", () => {
+    const lesson = makeLesson({ id: "lesson-ans-lemma", exerciseIds: ["ex-cp2"] });
+    const ex = makeExercise({
+      id: "ex-cp2",
+      lessonId: "lesson-ans-lemma",
+      stepType: "controlled_practice",
+      prompt: "Vul in: 'Woensdag ___ ik thuis.' (werken)",
+      expectedOutputs: ["werk"],
+    });
+
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "answer_in_prompt_parentheses")).toHaveLength(0);
+  });
+
+  it("does not flag parenthetical notes that are not the answer", () => {
+    const lesson = makeLesson({ id: "lesson-ans-ok", exerciseIds: ["ex-fof2"] });
+    const ex = makeExercise({
+      id: "ex-fof2",
+      lessonId: "lesson-ans-ok",
+      stepType: "focus_on_form",
+      prompt: "Vul in (gebruik de formele vorm): 'Heeft ___ een afspraak?'",
+      expectedOutputs: ["u"],
+    });
+
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "answer_in_prompt_parentheses")).toHaveLength(0);
   });
 });
 
@@ -514,8 +618,8 @@ function makeItem(id: string, cefr: string, introducedAt = "lesson-b1-x"): Langu
   };
 }
 
-describe("checkViolations — rule: b1_isolated_vocabulary", () => {
-  it("flags B1 exercise with only B1 items and no A1/A2 anchor", () => {
+describe("checkViolations — rule: b1_isolated_vocabulary (lesson-level)", () => {
+  it("flags a B1 lesson whose exercises collectively have no A1/A2 anchor", () => {
     const lesson = makeLesson({ id: "lesson-b1-x", exerciseIds: ["ex-b1"], cefrBand: "B1 Bridge" });
     const ex = makeExercise({ id: "ex-b1", lessonId: "lesson-b1-x", stepType: "production", prompt: "Use the word.", targetItemIds: ["item-b1"] });
     const items = [makeItem("item-b1", "B1")];
@@ -524,7 +628,7 @@ describe("checkViolations — rule: b1_isolated_vocabulary", () => {
     expect(violations.filter((v) => v.rule === "b1_isolated_vocabulary")).toHaveLength(1);
   });
 
-  it("does not flag B1 exercise when there is also an A2 anchor item", () => {
+  it("does not flag when the same exercise carries an A2 anchor", () => {
     const lesson = makeLesson({ id: "lesson-b1-y", exerciseIds: ["ex-mixed"], cefrBand: "B1 Bridge" });
     const ex = makeExercise({
       id: "ex-mixed", lessonId: "lesson-b1-y", stepType: "production",
@@ -536,6 +640,24 @@ describe("checkViolations — rule: b1_isolated_vocabulary", () => {
     expect(violations.filter((v) => v.rule === "b1_isolated_vocabulary")).toHaveLength(0);
   });
 
+  it("does not flag when an anchor appears in a different exercise of the lesson", () => {
+    // Scaffolding can happen across exercises (e.g. anchor surfaces in input,
+    // B1 production builds on it). Lesson-level check should accept this.
+    const lesson = makeLesson({ id: "lesson-b1-spread", exerciseIds: ["ex-input", "ex-prod"], cefrBand: "B1 Bridge" });
+    const exInput = makeExercise({
+      id: "ex-input", lessonId: "lesson-b1-spread", stepType: "input",
+      prompt: "Read.", targetItemIds: ["item-a1"], passageText: "Een tekst.",
+    });
+    const exProd = makeExercise({
+      id: "ex-prod", lessonId: "lesson-b1-spread", stepType: "production",
+      prompt: "Use the new word.", targetItemIds: ["item-b1"],
+    });
+    const items = [makeItem("item-a1", "A1"), makeItem("item-b1", "B1")];
+
+    const violations = checkViolations([lesson], [exInput, exProd], noTermGroups, [], defaultConvId, items);
+    expect(violations.filter((v) => v.rule === "b1_isolated_vocabulary")).toHaveLength(0);
+  });
+
   it("does not apply to non-B1-Bridge lessons", () => {
     const lesson = makeLesson({ id: "lesson-a1-z", exerciseIds: ["ex-a1"], cefrBand: "A1 Review" });
     const ex = makeExercise({ id: "ex-a1", lessonId: "lesson-a1-z", stepType: "production", prompt: "Write.", targetItemIds: ["item-b1"] });
@@ -543,6 +665,17 @@ describe("checkViolations — rule: b1_isolated_vocabulary", () => {
 
     const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId, items);
     expect(violations.filter((v) => v.rule === "b1_isolated_vocabulary")).toHaveLength(0);
+  });
+
+  it("fires at most once per lesson (no per-exercise cascade)", () => {
+    const lesson = makeLesson({ id: "lesson-b1-many", exerciseIds: ["e1", "e2", "e3"], cefrBand: "B1 Bridge" });
+    const exs = ["e1", "e2", "e3"].map((id) =>
+      makeExercise({ id, lessonId: "lesson-b1-many", stepType: "production", prompt: "P", targetItemIds: ["item-b1"] }),
+    );
+    const items = [makeItem("item-b1", "B1")];
+
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId, items);
+    expect(violations.filter((v) => v.rule === "b1_isolated_vocabulary")).toHaveLength(1);
   });
 });
 
@@ -576,5 +709,256 @@ describe("checkViolations — rule: b1_too_many_new_items", () => {
 
     const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId, items);
     expect(violations.filter((v) => v.rule === "b1_too_many_new_items")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Rule 4.3: conversation_turns_too_few_for_register_switch
+// Reproduces the live-testing bug on conv-bridge-register (CLAUDE.md test-first).
+// ---------------------------------------------------------------------------
+
+describe("checkViolations — rule: conversation_turns_too_few_for_register_switch", () => {
+  it("flags a conversation with a register switch and only 2 turns", () => {
+    const lesson = makeLesson({ id: "lesson-reg", exerciseIds: ["conv-reg"] });
+    const ex = makeExercise({
+      id: "conv-reg", lessonId: "lesson-reg", stepType: "conversation",
+      prompt: "Begin formeel met 'u', schakel over naar informeel. Twee korte gesprekjes.",
+      requiredTerms: ["u", "kun je"],
+      conversationConfig: {
+        turns: 2,
+        scenario: "First scenario: formal with the gemeente. Then switch: informal with a friend.",
+      },
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_turns_too_few_for_register_switch")).toHaveLength(1);
+  });
+
+  it("does not flag a register-switch conversation that budgets 4 turns", () => {
+    const lesson = makeLesson({ id: "lesson-reg-ok", exerciseIds: ["conv-ok"] });
+    const ex = makeExercise({
+      id: "conv-ok", lessonId: "lesson-reg-ok", stepType: "conversation",
+      prompt: "Twee gesprekjes: eerst formeel, dan informeel.",
+      requiredTerms: ["u", "kun je"],
+      conversationConfig: {
+        turns: 4,
+        scenario: "First half: formal. Then switch to informal.",
+      },
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_turns_too_few_for_register_switch")).toHaveLength(0);
+  });
+
+  it("does not flag a single-scenario conversation with 2 turns", () => {
+    const lesson = makeLesson({ id: "lesson-single", exerciseIds: ["conv-single"] });
+    const ex = makeExercise({
+      id: "conv-single", lessonId: "lesson-single", stepType: "conversation",
+      prompt: "Bestel een koffie bij de balie.",
+      requiredTerms: ["graag"],
+      conversationConfig: {
+        turns: 2,
+        scenario: "You are a barista. The learner orders a drink.",
+      },
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_turns_too_few_for_register_switch")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// classroom_language genre rules
+// ---------------------------------------------------------------------------
+
+describe("instruct step in standard lesson (now allowed)", () => {
+  it("does not flag an instruct exercise in a standard-genre lesson", () => {
+    const lesson = makeLesson({ id: "lesson-std-instruct", exerciseIds: ["ex-instruct"] });
+    const card: InstructCard = { body: "goedemorgen means good morning" };
+    const ex = makeExercise({
+      id: "ex-instruct", lessonId: "lesson-std-instruct", stepType: "instruct",
+      instructCards: [card],
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    // instruct is valid in any lesson genre — no rule fires for this
+    expect(byRule(violations, "instruct_step_in_standard_lesson")).toHaveLength(0);
+  });
+});
+
+describe("checkViolations — rule: classroom_language_missing_instruct_step", () => {
+  it("flags a classroom_language lesson with no instruct exercise", () => {
+    const lesson = makeLesson({ id: "lesson-cl-noinst", exerciseIds: ["ex-noticing"], lessonGenre: "classroom_language" });
+    const ex = makeExercise({ id: "ex-noticing", lessonId: "lesson-cl-noinst", stepType: "noticing", prompt: "Notice this." });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "classroom_language_missing_instruct_step")).toHaveLength(1);
+  });
+
+  it("does not flag when classroom_language lesson has an instruct exercise with cards", () => {
+    const lesson = makeLesson({ id: "lesson-cl-ok", exerciseIds: ["ex-inst"], lessonGenre: "classroom_language" });
+    const card: InstructCard = { title: "schrijven", body: "to write" };
+    const ex = makeExercise({
+      id: "ex-inst", lessonId: "lesson-cl-ok", stepType: "instruct",
+      instructCards: [card],
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "classroom_language_missing_instruct_step")).toHaveLength(0);
+    expect(byRule(violations, "instruct_exercise_missing_cards")).toHaveLength(0);
+  });
+});
+
+describe("checkViolations — rule: instruct_exercise_missing_cards", () => {
+  it("flags an instruct exercise with no instructCards", () => {
+    const lesson = makeLesson({ id: "lesson-cl-nocards", exerciseIds: ["ex-inst"], lessonGenre: "classroom_language" });
+    const ex = makeExercise({
+      id: "ex-inst", lessonId: "lesson-cl-nocards", stepType: "instruct",
+      // no instructCards
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "instruct_exercise_missing_cards")).toHaveLength(1);
+  });
+
+  it("flags an instruct exercise with an empty instructCards array", () => {
+    const lesson = makeLesson({ id: "lesson-cl-emptycards", exerciseIds: ["ex-inst"], lessonGenre: "classroom_language" });
+    const ex = makeExercise({
+      id: "ex-inst", lessonId: "lesson-cl-emptycards", stepType: "instruct",
+      instructCards: [],
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "instruct_exercise_missing_cards")).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// SLA noticing rules
+// ---------------------------------------------------------------------------
+
+describe("checkViolations — rule: noticing_tap_prompt_missing_text_reference", () => {
+  function makeNoticingLesson(promptText: string, phoneIpa?: string) {
+    const lesson = makeLesson({ id: "lesson-ntap", exerciseIds: ["ex-inp", "ex-not"] });
+    const inputEx = makeExercise({
+      id: "ex-inp", lessonId: "lesson-ntap", stepType: "input",
+      prompt: "Lees de tekst.",
+      passageText: "Ik vind dat dit leuk is. Naar mijn mening ook. Volgens mij wel.",
+    });
+    const notEx = makeExercise({
+      id: "ex-not", lessonId: "lesson-ntap", stepType: "noticing",
+      interactionMode: "tap_sound_match",
+      prompt: promptText,
+      soundCuePhonemeIpa: phoneIpa,
+      displayTokens: ["Ik vind dat", "Ik denk dat", "Naar mijn mening", "Volgens mij"],
+      correctTokens: ["Ik vind dat", "Naar mijn mening", "Volgens mij"],
+      expectedOutputs: ["Ik vind dat", "Naar mijn mening", "Volgens mij"],
+    });
+    return { lesson, exercises: [inputEx, notEx] };
+  }
+
+  it("flags a tap noticing prompt with no text-reference directive", () => {
+    const { lesson, exercises } = makeNoticingLesson(
+      "Tik de uitdrukkingen aan die gebruikt worden om een mening te introduceren.",
+    );
+    const violations = checkViolations([lesson], exercises, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "noticing_tap_prompt_missing_text_reference")).toHaveLength(1);
+    expect(byRule(violations, "noticing_tap_prompt_missing_text_reference")[0].exerciseId).toBe("ex-not");
+  });
+
+  it("does not flag a prompt containing 'Lees opnieuw'", () => {
+    const { lesson, exercises } = makeNoticingLesson(
+      "Lees de tekst opnieuw. Tik elke opiniefrase aan.",
+    );
+    const violations = checkViolations([lesson], exercises, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "noticing_tap_prompt_missing_text_reference")).toHaveLength(0);
+  });
+
+  it("does not flag a prompt containing 'Zoek in het gesprek'", () => {
+    const { lesson, exercises } = makeNoticingLesson(
+      "Zoek in het gesprek: welke uitdrukkingen introduceert Ravi zijn mening mee?",
+    );
+    const violations = checkViolations([lesson], exercises, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "noticing_tap_prompt_missing_text_reference")).toHaveLength(0);
+  });
+
+  it("does not flag a phoneme exercise even when the prompt has no text-reference directive", () => {
+    const { lesson, exercises } = makeNoticingLesson(
+      "Listen to the sound, then tap every word that contains it.",
+      "ɣ",
+    );
+    const violations = checkViolations([lesson], exercises, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "noticing_tap_prompt_missing_text_reference")).toHaveLength(0);
+  });
+});
+
+describe("checkViolations — rule: noticing_tap_multiword_distractor_in_passage", () => {
+  const passageText = "Ik vind dat Nederlandse winkels te vroeg sluiten. Mensen die werken tot 18:00 hebben er last van.";
+
+  function makePassageNoticing(displayTokens: string[], correctTokens: string[]) {
+    const lesson = makeLesson({ id: "lesson-dist", exerciseIds: ["ex-inp", "ex-not"] });
+    const inputEx = makeExercise({
+      id: "ex-inp", lessonId: "lesson-dist", stepType: "input",
+      prompt: "Lees de tekst.", passageText,
+    });
+    const notEx = makeExercise({
+      id: "ex-not", lessonId: "lesson-dist", stepType: "noticing",
+      interactionMode: "tap_sound_match",
+      prompt: "Lees de tekst opnieuw. Tik elke opiniefrase aan.",
+      displayTokens,
+      correctTokens,
+      expectedOutputs: correctTokens,
+    });
+    return { lesson, exercises: [inputEx, notEx] };
+  }
+
+  it("flags a multi-word distractor that appears verbatim in the passage", () => {
+    const { lesson, exercises } = makePassageNoticing(
+      ["Ik vind dat", "Ik denk dat", "Mensen die werken"],
+      ["Ik vind dat"],
+    );
+    const violations = checkViolations([lesson], exercises, noTermGroups, [], defaultConvId);
+    const matches = byRule(violations, "noticing_tap_multiword_distractor_in_passage");
+    expect(matches).toHaveLength(1);
+    expect(matches[0].detail).toContain("mensen die werken");
+  });
+
+  it("does not flag a single-word distractor that appears in the passage", () => {
+    // "winkels" appears in the passage but single-word distractors are exempt
+    const { lesson, exercises } = makePassageNoticing(
+      ["Ik vind dat", "Ik denk dat", "winkels"],
+      ["Ik vind dat"],
+    );
+    const violations = checkViolations([lesson], exercises, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "noticing_tap_multiword_distractor_in_passage")).toHaveLength(0);
+  });
+
+  it("does not flag a multi-word distractor that is NOT in the passage", () => {
+    const { lesson, exercises } = makePassageNoticing(
+      ["Ik vind dat", "Ik denk dat", "Wat mij betreft"],
+      ["Ik vind dat"],
+    );
+    const violations = checkViolations([lesson], exercises, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "noticing_tap_multiword_distractor_in_passage")).toHaveLength(0);
+  });
+
+  it("does not flag phoneme exercises even when displayTokens appear in the passage", () => {
+    const lesson = makeLesson({ id: "lesson-phone", exerciseIds: ["ex-inp", "ex-not"] });
+    const inputEx = makeExercise({
+      id: "ex-inp", lessonId: "lesson-phone", stepType: "input",
+      prompt: "Listen.", passageText: "goedemorgen hoe gaat het met u",
+    });
+    const notEx = makeExercise({
+      id: "ex-not", lessonId: "lesson-phone", stepType: "noticing",
+      interactionMode: "tap_sound_match",
+      prompt: "Listen to the sound, then tap every word that contains it.",
+      soundCuePhonemeIpa: "ɣ",
+      displayTokens: ["goedemorgen", "hoe gaat", "het met"],
+      correctTokens: ["goedemorgen", "hoe gaat"],
+      expectedOutputs: ["goedemorgen", "hoe gaat"],
+    });
+    const violations = checkViolations([lesson], [inputEx, notEx], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "noticing_tap_multiword_distractor_in_passage")).toHaveLength(0);
+  });
+
+  it("flags multiple violating distractors in the same exercise", () => {
+    const { lesson, exercises } = makePassageNoticing(
+      ["Ik vind dat", "Mensen die werken", "te vroeg sluiten"],
+      ["Ik vind dat"],
+    );
+    const violations = checkViolations([lesson], exercises, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "noticing_tap_multiword_distractor_in_passage").length).toBeGreaterThanOrEqual(2);
   });
 });

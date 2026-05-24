@@ -68,7 +68,11 @@ export default async function DashboardPage({
         <div className="continue-banner" style={{ background: "var(--warn-light)", borderColor: "var(--warn)" }}>
           <div className="continue-text">
             <h3>🔄 {dashboard.dueReviews} item{dashboard.dueReviews !== 1 ? "s" : ""} due for review</h3>
-            <p>Your next session will include a spaced review of recently learned vocabulary.</p>
+            {dashboard.dueItemTexts && dashboard.dueItemTexts.length > 0 ? (
+              <p>{dashboard.dueItemTexts.join(", ")}{dashboard.dueReviews > dashboard.dueItemTexts.length ? ` +${dashboard.dueReviews - dashboard.dueItemTexts.length} more` : ""}</p>
+            ) : (
+              <p>Your next session will include a spaced review of recently learned vocabulary.</p>
+            )}
           </div>
           <Link href="/lessons/current" className="button sm">
             Start review →

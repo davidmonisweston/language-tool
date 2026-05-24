@@ -1,20 +1,19 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { ConversationMessage } from "@/lib/openai/conversation";
-import { getConversationTargetPhrases } from "@/lib/conversation-targets";
-import { Exercise, FeedbackEvent, Lesson, LessonSession } from "@/lib/types";
+import { Exercise, FeedbackEvent, LessonSession, matchesTerm } from "@/lib/types";
+import { TermChips } from "@/components/term-chips";
 
 interface Props {
   exercise: Exercise;
-  lesson: Lesson;
   session: LessonSession;
   onFeedback: (feedback: FeedbackEvent) => void;
 }
 
 type Status = "idle" | "connecting" | "active" | "done";
 
-export function ConversationPlayer({ exercise, lesson, session, onFeedback }: Props) {
+export function ConversationPlayer({ exercise, session, onFeedback }: Props) {
   const config = exercise.conversationConfig!;
   const [status, setStatus] = useState<Status>("idle");
   const [transcript, setTranscript] = useState<ConversationMessage[]>([]);
@@ -46,21 +45,15 @@ export function ConversationPlayer({ exercise, lesson, session, onFeedback }: Pr
   const HINT_DELAY_MS = 5000;
 
   const isDone = status === "done";
-  const unitVocabulary = useMemo(() => getConversationTargetPhrases(lesson.itemIds), [lesson.itemIds]);
-  const allTargets = useMemo(() => {
-    const combined = [...(config.requiredWords ?? []), ...unitVocabulary];
-    return [...new Set(combined.map(t => t.trim()).filter(Boolean))];
-  }, [config.requiredWords, unitVocabulary]);
+  const allTargets = exercise.requiredTerms ?? [];
   const [usedTargets, setUsedTargets] = useState<Set<string>>(new Set());
   const suggestion = config.suggestedResponses?.[learnerTurnsRef.current] ?? null;
 
   function checkTargetsInText(text: string) {
-    const norm = text.toLowerCase().replace(/[.,!?;:]/g, "");
     setUsedTargets(prev => {
       const next = new Set(prev);
       for (const target of allTargets) {
-        const normTarget = target.toLowerCase().replace(/[.,!?;:]/g, "");
-        if (normTarget && norm.includes(normTarget)) next.add(target);
+        if (matchesTerm(target, text)) next.add(target);
       }
       return next;
     });
@@ -232,6 +225,21 @@ export function ConversationPlayer({ exercise, lesson, session, onFeedback }: Pr
     setError("");
     setStatus("connecting");
     resetConversationRuntime();
+    // navigator.mediaDevices is only defined in a secure context (HTTPS or
+    // localhost). On a LAN IP, in an iframe without permission, or on older /
+    // restrictive browsers (notably iOS Safari served over HTTP), it is
+    // undefined and the bare property access below throws an opaque
+    // "undefined is not an object" error. Pre-flight so the user sees why.
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      const isSecure = typeof window !== "undefined" && window.isSecureContext;
+      setError(
+        isSecure
+          ? "Microphone access is not available in this browser. Try Chrome, Edge, or Safari on a desktop."
+          : "Microphone access requires HTTPS or localhost. Open this page on http://localhost or via an HTTPS URL.",
+      );
+      setStatus("idle");
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -303,7 +311,7 @@ export function ConversationPlayer({ exercise, lesson, session, onFeedback }: Pr
     setGrading(true);
     setError("");
     try {
-      const requiredWords = [...new Set([...(config.requiredWords ?? []), ...unitVocabulary])];
+      const requiredWords = allTargets;
       const res = await fetch("/api/conversation/grade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -392,33 +400,11 @@ export function ConversationPlayer({ exercise, lesson, session, onFeedback }: Pr
       </div>
 
       {allTargets.length > 0 && (
-        <div style={{ background: "var(--panel-strong)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px" }}>
-          <p className="small muted" style={{ margin: "0 0 8px 0" }}>
-            {status === "idle" ? "Try to use these words or phrases in the conversation:" : "Words to use — light up when you say them:"}
-          </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-            {allTargets.map(target => {
-              const used = usedTargets.has(target);
-              return (
-                <span
-                  key={target}
-                  style={{
-                    fontSize: "0.85rem",
-                    padding: "4px 11px",
-                    borderRadius: 12,
-                    border: `1px solid ${used ? "var(--success)" : "var(--border)"}`,
-                    background: used ? "var(--success-soft, #d1fae5)" : "var(--surface, #fff)",
-                    color: used ? "var(--success)" : "var(--ink-2)",
-                    fontWeight: used ? 600 : 400,
-                    transition: "all 0.3s ease",
-                  }}
-                >
-                  {used ? "✓ " : ""}{target}
-                </span>
-              );
-            })}
-          </div>
-        </div>
+        <TermChips
+          terms={allTargets}
+          confirmedTerms={[...usedTargets]}
+          label={status === "idle" ? "Try to use these words or phrases in the conversation:" : "Words to use — light up when you say them:"}
+        />
       )}
 
       <div

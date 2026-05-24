@@ -20,8 +20,8 @@ export function QuickStartButton({ lessonId, label }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lessonId }),
       });
-      await res.json();
-      router.push("/lessons/current");
+      const data = await res.json();
+      router.push(`/lessons/${data.sessionId}`);
     } finally {
       setBusy(false);
     }

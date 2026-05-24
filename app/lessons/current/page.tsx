@@ -11,6 +11,7 @@ export default async function CurrentLessonPage() {
       lesson={sessionView.lesson}
       session={sessionView.session}
       exercises={sessionView.exercises}
+      languageItems={sessionView.languageItems}
     />
   );
 }

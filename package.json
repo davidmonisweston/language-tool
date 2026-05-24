@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --experimental-https --experimental-https-cert ./192.168.0.106+2.pem --experimental-https-key ./192.168.0.106+2-key.pem",
     "dev:local": "next dev --port 3001",
     "build": "next build",
     "start": "next start",
@@ -13,7 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "validate": "tsx scripts/validate-lessons.ts",
-    "check": "npm run typecheck && npm run lint && npm run validate && npm run test"
+    "arch-check": "depcruise --config .dependency-cruiser.cjs --output-type err lib app components",
+    "struct-check": "tsx scripts/check-architecture.ts",
+    "check": "npm run typecheck && npm run lint && npm run validate && npm run arch-check && npm run struct-check && npm run test"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
@@ -29,6 +31,7 @@
     "@types/react": "^19.0.12",
     "@types/react-dom": "^19.0.4",
     "@vitest/ui": "^4.1.7",
+    "dependency-cruiser": "^17.4.0",
     "eslint": "^10.4.0",
     "tsx": "^4.22.3",
     "typescript": "^5.8.3",

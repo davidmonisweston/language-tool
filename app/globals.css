@@ -480,6 +480,21 @@ img { max-width: 100%; }
   font-size: 0.88rem;
 }
 
+.button.small {
+  padding: 6px 14px;
+  font-size: 0.82rem;
+}
+
+.button.active {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+.rating-row {
+  padding: 10px 0 4px;
+}
+
 /* ── Pills / Badges ─────────────────────────────── */
 
 .pill {
@@ -601,30 +616,25 @@ img { max-width: 100%; }
 }
 
 .annotated-line {
-  margin: 8px 0 0;
-  line-height: 2.4;
+  margin: 0;
+  line-height: 1.75;
+  font-size: 1rem;
 }
 
+/* Error word: wavy underline + bold weight (two non-colour cues) + danger text */
 .annotated-issue {
-  position: relative;
-  display: inline-block;
-  text-decoration: underline wavy var(--danger) 2px;
-  text-underline-offset: 4px;
-  background: rgba(252, 129, 129, 0.18);
-  border-radius: 6px;
-  padding: 0 3px;
+  color: #742A2A;
+  font-weight: 700;
+  text-decoration: underline wavy #C53030 2px;
+  text-underline-offset: 3px;
 }
 
-.annotation-pop {
-  display: block;
-  margin-top: 4px;
-  padding: 8px 10px;
-  border-left: 3px solid var(--danger);
-  border-radius: 8px;
-  background: var(--danger-light);
-  color: #742A2A;
-  font-size: 0.82rem;
-  line-height: 1.35;
+/* Corrected word: straight underline + bold weight (two non-colour cues) + success text */
+.annotated-correction {
+  color: #276749;
+  font-weight: 700;
+  text-decoration: underline solid #276749 2px;
+  text-underline-offset: 3px;
 }
 
 .feedback-help {

@@ -8,7 +8,8 @@ import { initialState } from "@/lib/data";
 import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
 import type { Strand } from "@/lib/logic";
-import type { Lesson, Exercise, LanguageItem, LessonStepType } from "@/lib/types";
+import { CANONICAL_LESSON_STEP_ORDER } from "@/lib/types";
+import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre } from "@/lib/types";
 
 export type Violation = {
   rule: string;
@@ -30,15 +31,18 @@ function firstContentWords(text: string, n: number): string[] {
     .slice(0, n);
 }
 
+// Step types that require the learner to produce Dutch (write/speak L2 output).
+// comprehension_task: learner writes Dutch answers to comprehension questions.
+// focus_on_form: learner writes the targeted form / a sentence using it.
+// Both are output-producing in this codebase even though the broader SLA literature
+// sometimes treats them as awareness/receptive. See exerciseStrands() for the
+// orthogonal strand classification.
 const PRODUCTIVE_STEP_TYPES = new Set<LessonStepType>([
-  "retrieval", "controlled_practice", "production", "transfer", "conversation",
+  "retrieval", "comprehension_task", "focus_on_form",
+  "controlled_practice", "production", "transfer", "conversation",
 ]);
 
-const CANONICAL_STEP_ORDER: LessonStepType[] = [
-  "retrieval", "input", "comprehension_task", "noticing",
-  "focus_on_form", "controlled_practice", "production",
-  "feedback", "transfer", "reflection",
-];
+const CANONICAL_STEP_ORDER = CANONICAL_LESSON_STEP_ORDER;
 const CANONICAL_STEP_SET = new Set<string>(CANONICAL_STEP_ORDER);
 
 /**
@@ -73,6 +77,37 @@ export function checkViolations(
 
   for (const lesson of lessons) {
     const exs = lessonExercises.get(lesson.id) ?? [];
+    const genre: LessonGenre = lesson.lessonGenre ?? "standard";
+
+    // -----------------------------------------------------------------
+    // classroom_language genre rules — checked first, then skip most
+    // standard rules that do not apply to this genre.
+    // -----------------------------------------------------------------
+
+    if (genre === "classroom_language") {
+      // Must have at least one instruct step
+      if (!exs.some((e) => e.stepType === "instruct")) {
+        violations.push({
+          rule: "classroom_language_missing_instruct_step",
+          lessonId: lesson.id,
+          exerciseId: "",
+          detail: "classroom_language lesson must have at least one instruct exercise",
+        });
+      }
+      // Every instruct exercise must have instructCards with at least one card
+      for (const ex of exs.filter((e) => e.stepType === "instruct")) {
+        if (!ex.instructCards || ex.instructCards.length === 0) {
+          violations.push({
+            rule: "instruct_exercise_missing_cards",
+            lessonId: lesson.id,
+            exerciseId: ex.id,
+            detail: "instruct exercise must have at least one InstructCard in instructCards",
+          });
+        }
+      }
+      // Skip all standard-genre rules for this lesson
+      continue;
+    }
 
     // -----------------------------------------------------------------
     // v1 rules (original)
@@ -92,6 +127,24 @@ export function checkViolations(
       }
     }
 
+    // Rule v1-1b: comprehension_task requires a visible text passage in the lesson's input exercise.
+    // A comprehension_task asks the learner to recall or re-read text from the passage.
+    // listen_type inputs (transcript only, no passageText) show no readable text — the learner
+    // hears audio but sees no script, so comprehension questions about content (e.g. speaker names,
+    // written details) are unanswerable. passageText is required; dialogueLines alone is not enough
+    // because they may be audio-only (interactionMode "listen_type" when passageText is absent).
+    if (compEx) {
+      const hasReadablePassage = Boolean(inputEx && inputEx.passageText?.trim());
+      if (!hasReadablePassage) {
+        violations.push({
+          rule: "comprehension_task_without_readable_passage",
+          lessonId: lesson.id,
+          exerciseId: compEx.id,
+          detail: `comprehension_task "${compEx.prompt}" requires a readable passage — the input exercise must have passageText (audio-only listen_type exercises do not show visible text)`,
+        });
+      }
+    }
+
     // Rule v1-2: transfer prompt != production prompt (exact equality)
     const prodEx = exs.find((e) => e.stepType === "production");
     const transferEx = exs.find((e) => e.stepType === "transfer");
@@ -103,6 +156,65 @@ export function checkViolations(
           exerciseId: transferEx.id,
           detail: `transfer prompt matches production prompt: "${transferEx.prompt}"`,
         });
+      }
+    }
+
+    // Rule v1-2c: every transfer exercise must declare requiredTerms with at least one entry
+    if (transferEx && (!transferEx.requiredTerms || transferEx.requiredTerms.length === 0)) {
+      violations.push({
+        rule: "transfer_missing_required_terms",
+        lessonId: lesson.id,
+        exerciseId: transferEx.id,
+        detail: `transfer exercise has no requiredTerms — add 2–4 key words or phrases the learner must use`,
+      });
+    }
+
+    // Rule v1-2b: noticing and focus_on_form must not share identical expectedOutputs
+    // unless focus_on_form is clearly a sentence-production task (writing sentences *with*
+    // the target form). Identical outputs on non-production focus steps mean the same
+    // identification task is being repeated, possibly just in a different language.
+    const noticingEx = exs.find((e) => e.stepType === "noticing");
+    const focusEx = exs.find((e) => e.stepType === "focus_on_form");
+    if (noticingEx && focusEx) {
+      const noticingOutputs = [...noticingEx.expectedOutputs].map(normalizeText).sort().join("|");
+      const focusOutputs = [...focusEx.expectedOutputs].map(normalizeText).sort().join("|");
+      // "zin(nen) met" / "sentence(s) with/using" signals a sentence-production task,
+      // not identification. Those share output tokens legitimately.
+      const focusIsProduction = /\bzin(nen)?\s+met\b|\bsentences?\s+(with|using)\b/i.test(focusEx.prompt);
+      if (noticingOutputs === focusOutputs && !focusIsProduction) {
+        violations.push({
+          rule: "focus_on_form_repeats_noticing",
+          lessonId: lesson.id,
+          exerciseId: focusEx.id,
+          detail: `focus_on_form and noticing share identical expectedOutputs [${noticingEx.expectedOutputs.join(", ")}] — this tests the same skill, possibly in a different language`,
+        });
+      }
+    }
+
+    // Rule v1-5: answer must not appear in parentheses in the prompt.
+    // Catches: exact "(answer)", and slash/comma-separated lists "(a/b)" or "(a, b)"
+    // where any token matches an expected output exactly (case-insensitive).
+    // Does NOT flag lemma/infinitive hints like "(werken)" for answer "werk" —
+    // giving the base verb form without the conjugation is pedagogically acceptable.
+    for (const ex of exs) {
+      const parentheticals = [...ex.prompt.matchAll(/\(([^)]+)\)/g)].map((m) => m[1]);
+      let flagged = false;
+      for (const paren of parentheticals) {
+        if (flagged) break;
+        const tokens = paren.split(/[\/,]+/).map((t) => t.trim().toLowerCase()).filter(Boolean);
+        for (const output of ex.expectedOutputs) {
+          const norm = output.toLowerCase().trim();
+          if (tokens.includes(norm)) {
+            violations.push({
+              rule: "answer_in_prompt_parentheses",
+              lessonId: lesson.id,
+              exerciseId: ex.id,
+              detail: `Prompt reveals the answer "${output}" in parentheses: "${ex.prompt}"`,
+            });
+            flagged = true;
+            break;
+          }
+        }
       }
     }
 
@@ -266,23 +378,26 @@ export function checkViolations(
     // -----------------------------------------------------------------
 
     if (lesson.cefrBand === "B1 Bridge" && languageItems.length > 0) {
-      // Rule 3.3: B1 vocabulary must be paired with A1/A2 anchor in the same exercise
-      for (const ex of exs) {
-        const b1ItemIds = ex.targetItemIds.filter((id) => itemMap.get(id)?.cefr === "B1");
-        if (b1ItemIds.length > 0) {
-          const anchorIds = ex.targetItemIds.filter((id) => {
-            const cefr = itemMap.get(id)?.cefr;
-            return cefr === "A1" || cefr === "A2";
-          });
-          if (anchorIds.length === 0) {
-            violations.push({
-              rule: "b1_isolated_vocabulary",
-              lessonId: lesson.id,
-              exerciseId: ex.id,
-              detail: `B1 vocabulary introduced without A1/A2 anchor. B1 items: ${b1ItemIds.join(", ")}`,
-            });
-          }
-        }
+      // Rule 3.3: B1 lessons must anchor new B1 vocabulary against known A1/A2
+      // items somewhere across their exercises. Pedagogically, scaffolding
+      // happens at the lesson level (the learner encounters new B1 words in
+      // passages full of familiar A1/A2 grammar) — not necessarily within every
+      // single exercise. Fire once per lesson when the lesson's combined
+      // targetItemIds contain B1 items but zero A1/A2 anchors.
+      const lessonItemIds = new Set(exs.flatMap((ex) => ex.targetItemIds));
+      const hasB1 = [...lessonItemIds].some((id) => itemMap.get(id)?.cefr === "B1");
+      const hasAnchor = [...lessonItemIds].some((id) => {
+        const cefr = itemMap.get(id)?.cefr;
+        return cefr === "A1" || cefr === "A2";
+      });
+      if (hasB1 && !hasAnchor) {
+        const b1Items = [...lessonItemIds].filter((id) => itemMap.get(id)?.cefr === "B1");
+        violations.push({
+          rule: "b1_isolated_vocabulary",
+          lessonId: lesson.id,
+          exerciseId: "",
+          detail: `B1 lesson has no A1/A2 anchor items anywhere across its exercises. B1 items: ${b1Items.join(", ")}`,
+        });
       }
 
       // Rule 3.4: B1 lessons must not introduce more than 5 new B1 items
@@ -300,6 +415,108 @@ export function checkViolations(
         });
       }
     }
+
+    // -----------------------------------------------------------------
+    // SLA noticing rules — applies to tap_sound_match semantic noticing
+    // (phoneme exercises where soundCuePhonemeIpa is set are exempt throughout)
+    // -----------------------------------------------------------------
+
+    const semanticTapNoticing = exs.filter(
+      (e) =>
+        e.stepType === "noticing" &&
+        e.interactionMode === "tap_sound_match" &&
+        !e.soundCuePhonemeIpa,
+    );
+
+    // Rule noticing-1: prompt must direct learner to consult the text
+    // Schmidt's Noticing Hypothesis requires the input to be present and attended
+    // to during the task. A prompt that asks "which did X use?" frames the task
+    // as memory retrieval, not noticing in context. Prompts must contain a
+    // "look at the text" directive so learners engage with the input directly.
+    const TEXT_REFERENCE_RE =
+      /\b(lees|zoek|bekijk|kijk|opnieuw)\b|in (de tekst|het gesprek|het portret|de post|het profiel)/i;
+    for (const ex of semanticTapNoticing) {
+      if (!TEXT_REFERENCE_RE.test(ex.prompt)) {
+        violations.push({
+          rule: "noticing_tap_prompt_missing_text_reference",
+          lessonId: lesson.id,
+          exerciseId: ex.id,
+          detail: `tap_sound_match noticing prompt must direct the learner to consult the text (e.g. "Lees opnieuw", "Zoek in het gesprek"). Got: "${ex.prompt}"`,
+        });
+      }
+    }
+
+    // Rule noticing-2: multi-word distractor tokens must not be verbatim content
+    // phrases from the passage. When a multi-word distractor can be found
+    // word-for-word in the input text, students can reject it by remembering
+    // the passage rather than by recognising the target functional category.
+    // Single-word distractors are exempt (function words like "toch" are
+    // legitimate plausible-alternative distractors even when they appear in text).
+    const noticing_inputEx = exs.find((e) => e.stepType === "input");
+    if (noticing_inputEx) {
+      const passageChunks = [
+        noticing_inputEx.passageText ?? "",
+        ...(noticing_inputEx.dialogueLines?.map((l) => l.text) ?? []),
+      ];
+      const normalizedPassage = normalizeText(passageChunks.join(" "));
+
+      for (const ex of semanticTapNoticing) {
+        if (!ex.displayTokens || !ex.correctTokens) continue;
+        const correctSet = new Set(ex.correctTokens.map(normalizeText));
+        const distractors = ex.displayTokens
+          .map(normalizeText)
+          .filter((t) => !correctSet.has(t));
+
+        for (const distractor of distractors) {
+          if (distractor.split(/\s+/).length < 2) continue; // single-word: exempt
+          if (normalizedPassage.includes(distractor)) {
+            violations.push({
+              rule: "noticing_tap_multiword_distractor_in_passage",
+              lessonId: lesson.id,
+              exerciseId: ex.id,
+              detail: `Distractor "${distractor}" appears verbatim in the passage. Replace with a plausible functional-category alternative that is not present in the input text.`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Rule 4.3: Conversation turn budget must fit register/scenario switches
+  //
+  // Discovered via live testing of conv-bridge-register: scenario asked the
+  // learner to begin formally with the gemeente, then switch to informal with
+  // a friend ("Twee korte gesprekjes"). With turns=2, the tutor's formal half
+  // consumed both turns before the informal switch happened, so the learner
+  // could not produce the required informal `kun je` and was failed for it.
+  //
+  // Heuristic: detect scenario/prompt markers of a register switch or
+  // multi-scenario structure ("Then switch", "schakel over", "twee gesprek",
+  // formal/informal contrast). Such conversations need at least 4 turns
+  // (2 per half) to give the learner a fair chance.
+  // -----------------------------------------------------------------
+  const REGISTER_SWITCH_MARKERS = [
+    /\bthen switch\b/i,
+    /\bschakel over\b/i,
+    /\btwee gespre/i, // "twee gesprek", "twee gesprekjes"
+    /\bdan belt\b/i,
+    /\btwo scenarios?\b/i,
+    /formeel[^.]*informeel|informeel[^.]*formeel/i,
+  ];
+  for (const ex of exercises) {
+    if (ex.stepType !== "conversation" || !ex.conversationConfig) continue;
+    const { turns, scenario } = ex.conversationConfig;
+    const haystack = `${scenario}\n${ex.prompt}`;
+    const hasSwitch = REGISTER_SWITCH_MARKERS.some((re) => re.test(haystack));
+    if (hasSwitch && turns < 4) {
+      violations.push({
+        rule: "conversation_turns_too_few_for_register_switch",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `Conversation scenario describes a register/scenario switch but only ${turns} turns are budgeted (minimum 4)`,
+      });
+    }
   }
 
   // -----------------------------------------------------------------
@@ -314,6 +531,40 @@ export function checkViolations(
         lessonId,
         exerciseId: convId,
         detail: `Lesson is in LESSONS_WITH_CONVERSATION but conversation exercise "${convId}" does not exist in initialState.exercises`,
+      });
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Rule audio-1: dialogueLines must match passageText for chat/dialogue input exercises
+  //
+  // dialogueLines are derived from passageText and must stay in sync so that
+  // "Play conversation audio" plays exactly the text that is displayed on screen.
+  // A mismatch would cause audio to play wrong content.
+  // -----------------------------------------------------------------
+  for (const exercise of exercises) {
+    if (exercise.stepType !== "input") continue;
+    if (exercise.passageType !== "chat" && exercise.passageType !== "dialogue") continue;
+    if (!exercise.passageText || !exercise.dialogueLines?.length) continue;
+
+    const expectedLines = exercise.passageText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => {
+        const sep = l.indexOf(": ");
+        return sep > -1 ? l.slice(sep + 2) : l;
+      });
+
+    const actualLines = exercise.dialogueLines.map((dl) => dl.text);
+
+    const mismatch = expectedLines.some((text, i) => actualLines[i] !== text) || expectedLines.length !== actualLines.length;
+    if (mismatch) {
+      violations.push({
+        rule: "dialogue_lines_mismatch_passage_text",
+        lessonId: exercise.lessonId,
+        exerciseId: exercise.id,
+        detail: `dialogueLines texts do not match passageText. Audio would play different content than what is displayed. passageText has ${expectedLines.length} lines, dialogueLines has ${actualLines.length}.`,
       });
     }
   }

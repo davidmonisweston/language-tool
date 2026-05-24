@@ -2,23 +2,18 @@ import { DEMO_USER_ID } from "@/lib/data";
 import { evaluateRubricWithAnthropic, RubricEvaluation } from "@/lib/anthropic";
 import { readState, writeState } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/azure/pronunciation";
-import { AppState, Attempt, CanDoStatement, CEFRBand, ErrorType, Exercise, FeedbackEvent, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, UserProfile } from "@/lib/types";
+import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
 
 export interface DashboardData {
   user: UserProfile;
   dueReviews: number;
+  dueItemTexts: string[];
   recentAttempts: Attempt[];
   completedLessons: number;
   skillBalance: { reading: number; listening: number; speaking: number; writing: number };
   canDoStatements: CanDoStatement[];
   activeSession: LessonSession | null;
 }
-
-const requiredLessonOrder = [
-  "retrieval", "input", "comprehension_task", "noticing",
-  "focus_on_form", "controlled_practice", "production",
-  "feedback", "transfer", "reflection"
-] as const;
 
 export function normalize(text: string) {
   return text
@@ -115,6 +110,9 @@ export function exerciseStrands(ex: Exercise): Strand[] {
       break;
     case "retrieval":
       strands.add("fluency");
+      break;
+    case "instruct":
+      strands.add("language_focused");
       break;
     case "feedback":
     case "reflection":
@@ -360,7 +358,6 @@ export const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives:
     { label: "hij heeft or zij is", alternatives: ["hij heeft", "zij is"] }
   ],
   "lesson-b1-origins-retrieval": [
-    { label: "ben opgegroeid", alternatives: ["ben opgegroeid"] },
     { label: "opgegroeid", alternatives: ["opgegroeid"] }
   ],
   "lesson-b1-future-retrieval": [
@@ -406,6 +403,8 @@ function evaluateRequiredTerms(input: string, exercise: Exercise): ExerciseEvalu
   if (!groups) return null;
 
   const value = normalize(input);
+  const inputWords = value.split(" ").filter(Boolean);
+
   const missing = groups.filter((group) =>
     !group.alternatives.some((alternative) => value.includes(normalize(alternative)))
   );
@@ -420,14 +419,44 @@ function evaluateRequiredTerms(input: string, exercise: Exercise): ExerciseEvalu
     };
   }
 
+  // Fuzzy pass: check if any "missing" group is a near-miss (spelling error, levenshtein ≤ 2 per word).
+  function fuzzyMatchesAlternative(alternative: string): boolean {
+    const altWords = normalize(alternative).split(" ").filter(Boolean);
+    return altWords.every((altWord) =>
+      inputWords.some((inputWord) => levenshtein(inputWord, altWord) <= 2)
+    );
+  }
+  const trulyMissing = missing.filter(
+    (group) => !group.alternatives.some((alt) => fuzzyMatchesAlternative(alt))
+  );
+  const nearMisses = missing.filter(
+    (group) => group.alternatives.some((alt) => fuzzyMatchesAlternative(alt))
+  );
+
+  if (trulyMissing.length === 0) {
+    const corrections = nearMisses.map((group) => group.alternatives[0]).join(", ");
+    return {
+      correctnessScore: 0.75,
+      communicativeSuccess: true,
+      targetError: "spelling",
+      gradingSource: "deterministic",
+      hint: `Almost right. Check the spelling: ${corrections}.`,
+      explanation: `You have all the required parts, but check the spelling of: ${nearMisses.map((g) => g.label).join(", ")}.`
+    };
+  }
+
   const presentCount = groups.length - missing.length;
+  const hintParts = [
+    trulyMissing.length > 0 ? `Add: ${trulyMissing.map((g) => g.label).join(", ")}.` : "",
+    nearMisses.length > 0 ? `Check spelling: ${nearMisses.map((g) => g.alternatives[0]).join(", ")}.` : "",
+  ].filter(Boolean).join(" ");
   return {
     correctnessScore: presentCount > 0 ? 0.55 : 0.2,
     communicativeSuccess: presentCount > 0,
     targetError: presentCount > 0 ? "vocabulary" : errorTypeForAttempt(input, exercise),
     gradingSource: "deterministic",
-    hint: `Add: ${missing.map((group) => group.label).join(", ")}.`,
-    explanation: `This task asks for multiple specific parts. Your answer is missing: ${missing.map((group) => group.label).join(", ")}.`
+    hint: hintParts,
+    explanation: `This task asks for multiple specific parts. Your answer is missing: ${trulyMissing.map((g) => g.label).join(", ")}.`
   };
 }
 
@@ -543,7 +572,7 @@ export function scoreVariantAttempt(
   return { correct: exact || variant };
 }
 
-function evaluateExerciseDeterministically(input: string, exercise: Exercise): ExerciseEvaluation {
+export function evaluateExerciseDeterministically(input: string, exercise: Exercise): ExerciseEvaluation {
   if (exercise.interactionMode === "matching" && exercise.matchingPairs) {
     const submittedMap = new Map<string, string>();
     input
@@ -603,8 +632,12 @@ function evaluateExerciseDeterministically(input: string, exercise: Exercise): E
           ? `Missed: ${missing.join(", ")}.`
           : `Extra: ${extras.join(", ")}.`,
       explanation: allMatch
-        ? "All words containing the target sound were selected."
-        : `Target words: ${exercise.correctTokens.join(", ")}.`,
+        ? exercise.soundCuePhonemeIpa
+          ? "All words containing the target sound were selected."
+          : `Goed — alle ${exercise.soundCueLabel ?? "doeluitdrukkingen"} herkend.`
+        : exercise.soundCuePhonemeIpa
+          ? `Target words: ${exercise.correctTokens.join(", ")}.`
+          : `De juiste uitdrukkingen: ${exercise.correctTokens.join(", ")}.`,
     };
   }
   const value = normalize(input);
@@ -682,31 +715,65 @@ async function evaluateExercise(input: string, exercise: Exercise): Promise<Exer
   return evaluateExerciseDeterministically(input, exercise);
 }
 
-function buildAnnotatedAnswer(_exercise: Exercise, result: ExerciseEvaluation, learnerInput: string, correctionNote?: string): FeedbackEvent["annotatedAnswer"] | undefined {
-  const original = learnerInput.trim();
-  if (!original || !correctionNote || result.targetError === "none") {
-    return undefined;
+/**
+ * Build spans from a structured errors array returned by the grader.
+ * Exported for unit testing.
+ */
+export function buildAnnotatedSpans(
+  original: string,
+  errors: Array<{ error: string; correction: string }>,
+): FeedbackEvent["annotatedAnswer"] | undefined {
+  type Match = { start: number; end: number; correction: string };
+  const matches: Match[] = [];
+  const lowerOriginal = original.toLowerCase();
+
+  for (const { error, correction } of errors) {
+    const lowerError = error.toLowerCase();
+    const idx = lowerOriginal.indexOf(lowerError);
+    if (idx === -1) continue;
+    const end = idx + error.length;
+    if (matches.some((m) => idx < m.end && end > m.start)) continue; // skip overlaps
+    matches.push({ start: idx, end, correction });
   }
 
+  if (matches.length === 0) return undefined;
+  matches.sort((a, b) => a.start - b.start);
+
+  type Span = NonNullable<FeedbackEvent["annotatedAnswer"]>["spans"][number];
+  const spans: Span[] = [];
+  let pos = 0;
+  for (const match of matches) {
+    if (match.start > pos) spans.push({ text: original.slice(pos, match.start), status: "ok" });
+    spans.push({ text: original.slice(match.start, match.end), status: "issue", suggestion: match.correction });
+    pos = match.end;
+  }
+  if (pos < original.length) spans.push({ text: original.slice(pos), status: "ok" });
+
+  return { original, spans };
+}
+
+function buildAnnotatedAnswer(_exercise: Exercise, result: ExerciseEvaluation, learnerInput: string, correctionNote?: string): FeedbackEvent["annotatedAnswer"] | undefined {
+  const original = learnerInput.trim();
+  if (!original || result.targetError === "none") return undefined;
+
+  // Prefer structured errors from the grader — no regex fragility
+  if (result.errors?.length) {
+    return buildAnnotatedSpans(original, result.errors);
+  }
+
+  // Fallback: extract from correctionNote text (listen_type spelling mismatches)
+  if (!correctionNote) return undefined;
   const quotedMismatch = correctionNote.match(/(?:wrote|You wrote) '([^']+)'.*'(?:correct form is |standard form is )?([^']+)'/i);
   const issueText = quotedMismatch?.[1];
   const suggestion = quotedMismatch?.[2];
+  if (!issueText) return undefined;
+
   const words = original.split(/(\s+)/);
-
-  if (!issueText) {
-    return undefined;
-  }
-
   let marked = false;
   const spans = words.map((word) => {
     if (!marked && normalize(word) === normalize(issueText)) {
       marked = true;
-      return {
-        text: word,
-        status: "issue" as const,
-        message: correctionNote,
-        suggestion
-      };
+      return { text: word, status: "issue" as const, suggestion };
     }
     return { text: word, status: "ok" as const };
   });
@@ -817,74 +884,8 @@ function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluation, lear
     explanation,
     correctionNote,
     annotatedAnswer: buildAnnotatedAnswer(exercise, { ...result, explanation }, learnerInput, correctionNote),
-    nextAction
-  };
-}
-function buildFeedbackLegacyUnused(exercise: Exercise, result: ExerciseEvaluation, learnerInput: string): Omit<FeedbackEvent, "id" | "attemptId"> {
-  // Feedback priority (plan §8.2):
-  // 1. meaning-blocking → clarification prompt
-  // 2. lesson-target form error → metalinguistic prompt
-  // 3. recurring profile error → recast
-  // 4. other → brief explanation
-  const retryRequested = result.targetError === "meaning"
-    ? true
-    : !result.communicativeSuccess || result.correctnessScore < 0.8;
-  const nextAction: NextAction = result.targetError === "meaning"
-    ? "mini_lesson"
-    : retryRequested
-      ? result.targetError === "vocabulary"
-        ? "mini_lesson"
-        : "retry"
-      : "advance";
-
-  const fallbackHint = result.targetError === "meaning"
-    ? "Try again - aim to complete the full communicative task."
-    : result.hint ?? exercise.hint ?? "Try again and focus on the target form from the prompt.";
-  const explanationMap: Record<ErrorType, string> = {
-    verb_form: "Check the verb form or auxiliary. This lesson is targeting accurate tense building.",
-    word_order: "Move the verb earlier in the clause after the opening phrase.",
-    article: "Recheck the noun phrase and article choice.",
-    spelling: exercise.interactionMode === "listen_type"
-      ? "You heard it correctly overall, but there is a small spelling mistake in the transcription."
-      : "The meaning is close, but the written form needs a small correction.",
-    register: "The message works, but the tone is less natural for the context.",
-    vocabulary: "You need a more precise target word from the lesson.",
-    meaning: "The message isn't clear enough to act on. Can you say the same thing in a different way, or add more detail?",
-    none: result.explanation ?? exercise.explanation ?? "You completed the task clearly. Carry the same pattern into the transfer step."
-  };
-
-  const correctionNote =
-    result.correctionNote
-      ? result.correctionNote
-      : result.targetError === "spelling" && exercise.interactionMode === "listen_type"
-      ? (() => {
-          const mismatch = firstMismatchSegment(learnerInput, exercise.expectedOutputs[0] ?? "");
-          if (!mismatch) return undefined;
-          if (!mismatch.inputWord) {
-            return `You missed word ${mismatch.position}. The correct word is '${mismatch.targetWord}'.`;
-          }
-          if (!mismatch.targetWord) {
-            return `You added an extra word at position ${mismatch.position}: '${mismatch.inputWord}'.`;
-          }
-          return `You wrote '${mismatch.inputWord}'. The correct form is '${mismatch.targetWord}'.`;
-        })()
-      : undefined;
-
-  const explanation = result.explanation ?? explanationMap[result.targetError];
-
-  return {
-    gradingSource: result.gradingSource,
-    hint: retryRequested
-      ? result.targetError === "spelling" && exercise.interactionMode === "listen_type"
-        ? "Almost right. Listen again and correct the spelling."
-        : fallbackHint
-      : "Good. Keep the same pattern in the next task.",
-    retryRequested,
-    modelAnswer: exercise.expectedOutputs[0] ?? "Model answer unavailable.",
-    explanation,
-    correctionNote,
-    annotatedAnswer: buildAnnotatedAnswer(exercise, { ...result, explanation }, learnerInput, correctionNote),
-    nextAction
+    nextAction,
+    confirmedTerms: result.confirmedTerms,
   };
 }
 
@@ -905,6 +906,66 @@ function upsertErrorProfile(state: AppState, userId: string, errorType: ErrorTyp
   });
 }
 
+// FSRS-5
+
+const FSRS_W = [
+  0.4072, 1.1829, 3.1262, 15.4722, // w[0-3]: initial S per grade 1-4
+  7.2102, 0.5316,                   // w[4-5]: initial difficulty
+  1.0651, 0.0589,                   // w[6-7]: difficulty update
+  1.5330, 0.1544, 1.0039,           // w[8-10]: recall stability
+  1.9417, 0.1100, 0.2900, 2.2700,   // w[11-14]: lapse stability
+  0.2500, 0.4100,                   // w[15-16]: mean reversion + hard penalty
+];
+
+export function initialStability(g: FSRSGrade): number {
+  return FSRS_W[g - 1];
+}
+
+export function initialDifficulty(g: FSRSGrade): number {
+  return Math.min(10, Math.max(1, FSRS_W[4] - Math.exp(FSRS_W[5] * (g - 1)) + 1));
+}
+
+export function retrievability(t: number, S: number): number {
+  return Math.pow(0.9, t / S);
+}
+
+export function stabilityAfterRecall(S: number, D: number, R: number, g: FSRSGrade): number {
+  // w[15] = hard_penalty multiplier, w[16] = easy_bonus multiplier (py-fsrs convention)
+  const hardPenalty = g === 2 ? FSRS_W[15] : 1;
+  const easyBonus = g === 4 ? FSRS_W[16] : 1;
+  const inner = Math.exp(FSRS_W[8]) * (11 - D) * Math.pow(S, -FSRS_W[9]) * (Math.exp(FSRS_W[10] * (1 - R)) - 1);
+  return Math.max(S * (inner * hardPenalty * easyBonus + 1), S + 0.1);
+}
+
+export function stabilityAfterLapse(S: number, D: number, R: number): number {
+  return Math.max(FSRS_W[11] * Math.pow(D, -FSRS_W[12]) * (Math.pow(S + 1, FSRS_W[13]) - 1) * Math.exp(FSRS_W[14] * (1 - R)), 0.1);
+}
+
+export function updateDifficulty(D: number, g: FSRSGrade): number {
+  const delta = -FSRS_W[6] * (g - 3);
+  return Math.min(10, Math.max(1, D + delta + FSRS_W[7] * (FSRS_W[4] - D + delta)));
+}
+
+export function nextFSRSInterval(S: number): number {
+  return Math.min(365, Math.max(1, Math.round(S)));
+}
+
+export function reviewStatusLabel(S: number): ReviewStatus {
+  if (S < 5) return "exposed";
+  if (S < 21) return "recalled_once";
+  if (S < 90) return "stable";
+  return "stable";
+}
+
+export function autoGrade(communicativeSuccess: boolean, score: number): FSRSGrade {
+  if (!communicativeSuccess) return 1;
+  if (score >= 0.9) return 3;
+  if (score >= 0.7) return 2;
+  return 1;
+}
+
+
+// Legacy band functions kept for any remaining internal callers during migration
 export function reviewBand(r: Pick<ReviewSchedule, "consecutiveSuccesses">): ReviewBand {
   if (r.consecutiveSuccesses >= 6) return "maintenance";
   if (r.consecutiveSuccesses >= 3) return "consolidation";
@@ -919,7 +980,6 @@ export const BAND_INTERVALS: Record<ReviewBand, number[]> = {
 
 export function nextInterval(r: Pick<ReviewSchedule, "consecutiveSuccesses" | "lapsesCount">, success: boolean): { intervalDays: number; band: ReviewBand; consecutiveSuccesses: number; lapsesCount: number } {
   if (!success) {
-    // Lapse: demote one band, reset to band start
     const lapsesCount = r.lapsesCount + 1;
     const consecutiveSuccesses = Math.max(0, r.consecutiveSuccesses - 3);
     const band = reviewBand({ ...r, consecutiveSuccesses });
@@ -928,36 +988,65 @@ export function nextInterval(r: Pick<ReviewSchedule, "consecutiveSuccesses" | "l
   const consecutiveSuccesses = r.consecutiveSuccesses + 1;
   const band = reviewBand({ ...r, consecutiveSuccesses });
   const intervals = BAND_INTERVALS[band];
-  // Pick interval based on position within band
   const posInBand = consecutiveSuccesses % intervals.length;
   return { intervalDays: intervals[posInBand], band, consecutiveSuccesses, lapsesCount: r.lapsesCount };
 }
 
-export function updateReviewForItem(state: AppState, itemId: string, success: boolean) {
+export function updateReviewForItem(state: AppState, itemId: string, grade: FSRSGrade) {
   const review = state.reviewSchedules.find((e) => e.itemId === itemId && e.userId === DEMO_USER_ID);
+  const success = grade >= 2;
+
   if (!review) {
+    const S = initialStability(grade);
+    const D = initialDifficulty(grade);
+    const intervalDays = nextFSRSInterval(S);
     state.reviewSchedules.push({
       id: `review-${itemId}-${Date.now()}`,
       itemId,
       userId: DEMO_USER_ID,
-      status: success ? "exposed" : "failed",
-      intervalDays: success ? 2 : 1,
-      dueAt: todayIso(success ? 2 : 1),
+      status: success ? reviewStatusLabel(S) : "failed",
+      intervalDays,
+      dueAt: todayIso(intervalDays),
       lastResult: success ? "success" : "failure",
       timesSeen: 1,
       consecutiveSuccesses: success ? 1 : 0,
       lapsesCount: success ? 0 : 1,
+      stability: S,
+      difficulty: D,
     });
     return;
   }
+
+  // Migration: derive FSRS fields from legacy band state
+  if (review.stability === undefined) {
+    review.stability = Math.max(1, review.intervalDays);
+    review.difficulty = Math.min(10, Math.max(1, 5 + review.lapsesCount * 0.5));
+  }
+
+  const S = review.stability;
+  const D = review.difficulty!;
+  const lastDue = new Date(review.dueAt).getTime() - review.intervalDays * 86400000;
+  const daysSince = Math.max(0, (Date.now() - lastDue) / 86400000);
+  const R = retrievability(daysSince, S);
+
+  let newS: number;
+  if (grade === 1) {
+    newS = stabilityAfterLapse(S, D, R);
+  } else {
+    newS = stabilityAfterRecall(S, D, R, grade);
+  }
+  const newD = updateDifficulty(D, grade);
+  const intervalDays = nextFSRSInterval(newS);
+
   review.timesSeen += 1;
   review.lastResult = success ? "success" : "failure";
-  const next = nextInterval(review, success);
-  review.intervalDays = next.intervalDays;
-  review.dueAt = todayIso(next.intervalDays);
-  review.consecutiveSuccesses = next.consecutiveSuccesses;
-  review.lapsesCount = next.lapsesCount;
-  review.status = success ? (next.band === "maintenance" ? "stable" : next.band === "consolidation" ? "recalled_once" : "exposed") : "failed";
+  review.stability = newS;
+  review.difficulty = newD;
+  review.intervalDays = intervalDays;
+  review.dueAt = todayIso(intervalDays);
+  review.consecutiveSuccesses = success ? review.consecutiveSuccesses + 1 : Math.max(0, review.consecutiveSuccesses - 3);
+  review.lapsesCount = success ? review.lapsesCount : review.lapsesCount + 1;
+  review.status = success ? reviewStatusLabel(newS) : "failed";
 }
 
 function getUser(state: AppState) {
@@ -1001,7 +1090,11 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error("User not found.");
   const done = completedLessonIds(state, userId);
-  const dueReviews = state.reviewSchedules.filter((item) => new Date(item.dueAt).getTime() <= Date.now()).length;
+  const dueSchedules = state.reviewSchedules.filter((item) => new Date(item.dueAt).getTime() <= Date.now());
+  const dueReviews = dueSchedules.length;
+  const dueItemTexts = dueSchedules
+    .slice(0, 3)
+    .map((r) => state.languageItems.find((i) => i.id === r.itemId)?.text ?? r.itemId);
   const recentAttempts = state.attempts.slice(-5);
   const completedLessons = state.lessonSessions.filter((session) => session.state === "completed").length;
   const skillBalance = {
@@ -1013,6 +1106,7 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
   return {
     user,
     dueReviews,
+    dueItemTexts,
     recentAttempts,
     completedLessons,
     skillBalance,
@@ -1076,11 +1170,7 @@ export function pickNextLesson(
         )
     : [];
 
-  const completedSessions = state.lessonSessions.filter(
-    (s) => s.userId === userId && s.state === "completed"
-  ).length;
-
-  const reviewDue = reviewCandidates.length > 0 && completedSessions > 0 && completedSessions % 3 === 2;
+  const reviewDue = reviewCandidates.length > 0;
 
   let selectedLesson: Lesson | undefined;
   let isReview = false;
@@ -1169,7 +1259,9 @@ export async function getSessionView(sessionId: string) {
     .map((exerciseId) => state.exercises.find((entry) => entry.id === exerciseId))
     .filter((entry): entry is Exercise => Boolean(entry));
   const currentExercise = exercises[session.currentStepIndex];
-  return { session, lesson, exercises, currentExercise, requiredOrder: requiredLessonOrder };
+  const targetItemIds = new Set(exercises.flatMap((e) => e.targetItemIds));
+  const languageItems = state.languageItems.filter((item) => targetItemIds.has(item.id));
+  return { session, lesson, exercises, currentExercise, requiredOrder: CANONICAL_LESSON_STEP_ORDER, languageItems };
 }
 
 export async function submitLessonAttempt(sessionId: string, payload: { exerciseId: string; inputText: string; inputAudioUrl?: string | null; audioBase64?: string | null; latencyMs?: number }) {
@@ -1243,9 +1335,6 @@ export async function submitLessonAttempt(sessionId: string, payload: { exercise
 
   if (!feedback.retryRequested && exercise.stepType !== "feedback") {
     session.completedStepIds = Array.from(new Set([...session.completedStepIds, exercise.id]));
-    exercise.targetItemIds.forEach((itemId) => updateReviewForItem(state, itemId, true));
-  } else if (feedback.retryRequested && exercise.stepType !== "feedback") {
-    exercise.targetItemIds.forEach((itemId) => updateReviewForItem(state, itemId, false));
   }
 
   await writeState(state);
@@ -1254,7 +1343,8 @@ export async function submitLessonAttempt(sessionId: string, payload: { exercise
 
 export function computeAdvance(
   state: AppState,
-  sessionId: string
+  sessionId: string,
+  grade?: FSRSGrade
 ): { state: AppState } & ({ completed: true; bandAdvanced: CEFRBand | null } | { completed: false; nextExerciseId: string }) {
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Session not found.");
@@ -1269,6 +1359,28 @@ export function computeAdvance(
 
   const nextExercise = exercises[nextIndex];
   const currentExercise = exercises[session.currentStepIndex];
+
+  // instruct steps have no attempt submission — mark complete on advance so
+  // jump-to-step navigation can reach them after they've been seen.
+  if (currentExercise?.stepType === "instruct") {
+    session.completedStepIds = Array.from(new Set([...session.completedStepIds, currentExercise.id]));
+  }
+
+  // Apply SRS update for the exercise being advanced past.
+  // User self-rating is only meaningful on recall steps where they are actively
+  // retrieving from memory. On reading/comprehension steps the user rates reading
+  // ease, not vocabulary recall, so we use autoGrade from attempt correctness instead.
+  if (currentExercise && currentExercise.stepType !== "feedback" && currentExercise.stepType !== "instruct" && currentExercise.targetItemIds.length > 0) {
+    const lastAttempt = state.attempts.filter((a) => a.exerciseId === currentExercise.id).slice(-1)[0];
+    const autoGradeValue: FSRSGrade = lastAttempt
+      ? autoGrade(lastAttempt.communicativeSuccess, lastAttempt.correctnessScore)
+      : 3;
+    const effectiveGrade: FSRSGrade = (grade !== undefined && SELF_RATING_STEP_TYPES.has(currentExercise.stepType))
+      ? grade
+      : autoGradeValue;
+    currentExercise.targetItemIds.forEach((itemId) => updateReviewForItem(state, itemId, effectiveGrade));
+  }
+
   if (
     nextExercise?.stepType === "feedback" &&
     currentExercise?.stepType === "production" &&
@@ -1281,7 +1393,11 @@ export function computeAdvance(
   if (nextIndex >= lesson.exerciseIds.length) {
     session.state = "completed";
     session.updatedAt = new Date().toISOString();
-    lesson.itemIds.forEach((itemId) => updateReviewForItem(state, itemId, true));
+    // On completion, update any lesson items not already scheduled via exercise advances
+    lesson.itemIds.forEach((itemId) => {
+      const existing = state.reviewSchedules.find((r) => r.itemId === itemId && r.userId === DEMO_USER_ID);
+      if (!existing) updateReviewForItem(state, itemId, grade ?? 3);
+    });
     const user = getUser(state);
     const done = completedLessonIds(state, user.id);
     done.add(lesson.id);
@@ -1298,9 +1414,9 @@ export function computeAdvance(
   return { state, completed: false, nextExerciseId: lesson.exerciseIds[nextIndex] };
 }
 
-export async function advanceLesson(sessionId: string) {
+export async function advanceLesson(sessionId: string, grade?: FSRSGrade) {
   const state = await readState();
-  const result = computeAdvance(state, sessionId);
+  const result = computeAdvance(state, sessionId, grade);
   await writeState(result.state);
   if (result.completed) {
     return { completed: true as const, bandAdvanced: result.bandAdvanced };
@@ -1339,33 +1455,42 @@ export async function getReviewsQueue() {
   }));
 }
 
-export async function submitReviewAttempt(itemId: string, inputText: string) {
+export async function submitReviewAttempt(itemId: string, inputText: string, grade?: FSRSGrade) {
   const state = await readState();
   const item = state.languageItems.find((entry) => entry.id === itemId);
   if (!item) throw new Error("Item not found.");
   const match = normalize(inputText).includes(normalize(item.text)) || normalize(inputText).includes(normalize(item.translation));
-  updateReviewForItem(state, itemId, match);
+  const effectiveGrade: FSRSGrade = grade ?? autoGrade(match, match ? 1.0 : 0.0);
+  updateReviewForItem(state, itemId, effectiveGrade);
   await writeState(state);
   return {
     success: match,
     nextAction: match ? "advance" : "retry",
-    hint: match ? "Stable. This can wait longer now." : `Reuse '${item.text}' in a full sentence before moving on.`
+    hint: match ? "Good. This item will appear less often now." : `Reuse '${item.text}' in a full sentence before moving on.`
   };
 }
 
 export async function getProgressMap() {
   const state = await readState();
   const user = getUser(state);
+  const completedLessonIdSet = completedLessonIds(state, user.id);
   return state.courseSections.map((section) => {
     const sectionLessons = state.lessons.filter((lesson) => lesson.sectionId === section.id);
-    const completedCount = state.lessonSessions.filter((session) => session.state === "completed" && sectionLessons.some((lesson) => lesson.id === session.lessonId)).length;
+    const completedCount = sectionLessons.filter((l) => completedLessonIdSet.has(l.id)).length;
     const canDos = state.canDoStatements.filter((statement) => statement.linkedSectionIds.includes(section.id));
+    const lessons = sectionLessons.map((l) => ({
+      id: l.id,
+      title: l.title,
+      targetSkills: l.targetSkills,
+      completed: completedLessonIdSet.has(l.id),
+    }));
     return {
       ...section,
       totalLessons: sectionLessons.length,
       completedLessons: completedCount,
       locked: section.cefrBand === "B1 Bridge" && !["A2 Consolidation", "B1 Bridge"].includes(user.currentBand) && !user.overrideB1,
-      canDos
+      canDos,
+      lessons,
     };
   });
 }

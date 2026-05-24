@@ -3,8 +3,17 @@
 import { useRouter } from "next/navigation";
 import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { convertToWav16kMono } from "@/lib/client/audio";
+import { recallTarget } from "@/lib/display";
 import { ConversationPlayer } from "@/components/conversation-player";
-import { Exercise, FeedbackEvent, Lesson, LessonSession, PronunciationResult } from "@/lib/types";
+import { Exercise, FeedbackEvent, FSRSGrade, getStepRatingConfig, GRADE_COLORS, InstructCard, LanguageItem, Lesson, LessonSession, matchesTerm, PronunciationResult } from "@/lib/types";
+import { TermChips } from "@/components/term-chips";
+
+function gradeButtonStyle(grade: FSRSGrade, active: boolean): React.CSSProperties {
+  const color = GRADE_COLORS[grade];
+  return active
+    ? { background: color, borderColor: color, color: "#fff" }
+    : { background: `${color}18`, borderColor: `${color}70` };
+}
 
 type SpeakableLine = {
   speaker: string;
@@ -16,6 +25,7 @@ interface Props {
   lesson: Lesson;
   session: LessonSession;
   exercises: Exercise[];
+  languageItems: LanguageItem[];
 }
 
 function UnitIntroCard({ lesson }: { lesson: Lesson }) {
@@ -185,6 +195,168 @@ function PassageBlock({ exercise }: { exercise: Exercise }) {
   );
 }
 
+function InstructCarousel({
+  cards,
+  cardIndex,
+  onNext,
+  onDone,
+  busy,
+}: {
+  cards: InstructCard[];
+  cardIndex: number;
+  onNext: () => void;
+  onDone: () => void;
+  busy: boolean;
+}) {
+  const [speaking, setSpeaking] = React.useState<"male" | "female" | "dialogue" | null>(null);
+
+  const card = cards[cardIndex];
+  const isLast = cardIndex >= cards.length - 1;
+
+  async function speakTts(text: string, voice: string) {
+    setSpeaking(voice === "nl-NL-MaartenNeural" ? "male" : "female");
+    try {
+      const params = new URLSearchParams({ text, voice });
+      const res = await fetch(`/api/tts?${params}`);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      await new Promise<void>((resolve) => {
+        const audio = new Audio(url);
+        const cleanup = () => { URL.revokeObjectURL(url); resolve(); };
+        audio.onended = cleanup;
+        audio.onerror = cleanup;
+        audio.play().catch(cleanup);
+      });
+    } finally {
+      setSpeaking(null);
+    }
+  }
+
+  async function speakDialogue(lines: NonNullable<InstructCard["dialogueLines"]>) {
+    setSpeaking("dialogue");
+    try {
+      for (const line of lines) {
+        const voice = line.voice === "male" ? "nl-NL-MaartenNeural" : "nl-NL-FennaNeural";
+        const params = new URLSearchParams({ text: line.text, voice });
+        const res = await fetch(`/api/tts?${params}`);
+        if (!res.ok) continue;
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(url);
+          const cleanup = () => { URL.revokeObjectURL(url); resolve(); };
+          audio.onended = cleanup;
+          audio.onerror = cleanup;
+          audio.play().catch(cleanup);
+        });
+      }
+    } finally {
+      setSpeaking(null);
+    }
+  }
+
+  // Reset speaking state when card changes
+  React.useEffect(() => { setSpeaking(null); }, [cardIndex]);
+
+  if (!card) return null;
+
+  return (
+    <div className="stack">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span className="small muted">Card {cardIndex + 1} of {cards.length}</span>
+        <div style={{ display: "flex", gap: 4 }}>
+          {cards.map((_, i) => (
+            <span key={i} style={{
+              width: 8, height: 8, borderRadius: "50%",
+              background: i === cardIndex ? "var(--primary)" : i < cardIndex ? "var(--success)" : "var(--border)",
+              display: "inline-block",
+            }} />
+          ))}
+        </div>
+      </div>
+
+      <div className="card stack" style={{ boxShadow: "none", background: "var(--panel-strong)", padding: "20px 24px", gap: 12 }}>
+        {card.title ? (
+          <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "var(--primary)" }}>{card.title}</div>
+        ) : null}
+        <p style={{ margin: 0, lineHeight: 1.6 }}>{card.body}</p>
+        {card.exampleText ? (
+          <p style={{ margin: 0, fontStyle: "italic", color: "var(--ink-2)", borderLeft: "3px solid var(--border)", paddingLeft: 12 }}>
+            {card.exampleText}
+          </p>
+        ) : null}
+        {card.pronunciationNote ? (
+          <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 10px" }}>
+            <span className="small muted">Pronunciation: </span>
+            <span className="small" style={{ fontFamily: "monospace" }}>{card.pronunciationNote}</span>
+          </div>
+        ) : null}
+        {(card.ttsTextMale || card.ttsTextFemale || card.audioUrlMale || card.audioUrlFemale) ? (
+          <div className="row wrap" style={{ gap: 8 }}>
+            {(card.ttsTextMale || card.audioUrlMale) ? (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={speaking !== null}
+                onClick={() => {
+                  if (card.audioUrlMale) { new Audio(card.audioUrlMale).play(); return; }
+                  if (card.ttsTextMale) speakTts(card.ttsTextMale, "nl-NL-MaartenNeural");
+                }}
+              >
+                {speaking === "male" ? "▶ Playing…" : "🔊 Male voice"}
+              </button>
+            ) : null}
+            {(card.ttsTextFemale || card.audioUrlFemale) ? (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={speaking !== null}
+                onClick={() => {
+                  if (card.audioUrlFemale) { new Audio(card.audioUrlFemale).play(); return; }
+                  if (card.ttsTextFemale) speakTts(card.ttsTextFemale, "nl-NL-FennaNeural");
+                }}
+              >
+                {speaking === "female" ? "▶ Playing…" : "🔊 Female voice"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {card.dialogueLines?.length ? (
+          <div className="stack" style={{ gap: 6 }}>
+            {card.dialogueLines.map((line, i) => (
+              <div key={i} style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
+                {line.speaker ? <strong style={{ minWidth: 72, flexShrink: 0, fontSize: "0.85rem" }}>{line.speaker}:</strong> : null}
+                <span style={{ fontSize: "0.9rem" }}>{line.text}</span>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="button secondary"
+              style={{ alignSelf: "flex-start" }}
+              disabled={speaking !== null}
+              onClick={() => speakDialogue(card.dialogueLines!)}
+            >
+              {speaking === "dialogue" ? "▶ Playing…" : "🔊 Play conversation"}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="row" style={{ justifyContent: "flex-end" }}>
+        <button
+          type="button"
+          className={`button${isLast ? " success" : ""}`}
+          onClick={isLast ? onDone : onNext}
+          disabled={busy || speaking !== null}
+        >
+          {busy ? "Loading…" : isLast ? "Done" : "Next →"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function seededShuffle<T>(items: T[], seed: string): T[] {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {
@@ -224,7 +396,27 @@ function ComprehensionPassageToggle({ exercise, onSpeak, isSpeaking, busy, canSp
   );
 }
 
-export function LessonPlayer({ lesson, session, exercises }: Props) {
+
+const INLINE_TOKEN = /(\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\+\+[^+]+\+\+)/g;
+
+function renderInline(text: string): React.ReactNode[] {
+  return text.split(INLINE_TOKEN).map((chunk, i) => {
+    if (chunk.startsWith("**") && chunk.endsWith("**")) return <strong key={i}>{chunk.slice(2, -2)}</strong>;
+    if (chunk.startsWith("*") && chunk.endsWith("*")) return <em key={i}>{chunk.slice(1, -1)}</em>;
+    if (chunk.startsWith("~~") && chunk.endsWith("~~")) return <span key={i} style={{ textDecoration: "underline wavy #FC8181" }}>{chunk.slice(2, -2)}</span>;
+    if (chunk.startsWith("++") && chunk.endsWith("++")) return <span key={i} style={{ textDecoration: "underline #48BB78", fontWeight: 500 }}>{chunk.slice(2, -2)}</span>;
+    return chunk.replace(/\n/g, " ");
+  });
+}
+
+function renderMarkdown(text: string): React.ReactNode {
+  return text.split(/\n{2,}/).map((para, pi) => (
+    <p key={pi} style={{ margin: pi === 0 ? 0 : "0.5em 0 0" }}>{renderInline(para)}</p>
+  ));
+}
+
+
+export function LessonPlayer({ lesson, session, exercises, languageItems }: Props) {
   const router = useRouter();
   const currentExercise = exercises[session.currentStepIndex];
   const previousInputExercise =
@@ -253,6 +445,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   const [busy, setBusy] = useState(false);
   const [answerMode, setAnswerMode] = useState<"text" | "audio">("text");
   const [inputText, setInputText] = useState("");
+  const [partValues, setPartValues] = useState<string[]>([]);
   const [clozeValues, setClozeValues] = useState<string[]>([]);
   const [selectedTokens, setSelectedTokens] = useState<string[]>([]);
   const [soundCuePlaying, setSoundCuePlaying] = useState(false);
@@ -267,7 +460,9 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   const [isRecording, setIsRecording] = useState(false);
   const [clientError, setClientError] = useState<string>("");
   const [transcriptVisible, setTranscriptVisible] = useState(false);
+  const [userGrade, setUserGrade] = useState<FSRSGrade | null>(null);
   const [isPromptSpeaking, setIsPromptSpeaking] = useState(false);
+  const [instructCardIndex, setInstructCardIndex] = useState(0);
   const promptSequenceRef = useRef<SpeechSynthesisUtterance[]>([]);
   const azurePlaybackAbortRef = useRef<(() => void) | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -332,6 +527,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   useEffect(() => {
     setBusy(false);
     setInputText("");
+    setPartValues([]);
     setClozeValues([]);
     setAnswerMode("text");
     setAudioTranscript(null);
@@ -362,6 +558,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
       sliceAudioRef.current.pause();
       sliceAudioRef.current = null;
     }
+    setInstructCardIndex(0);
   }, [currentExercise.id]);
 
   useEffect(() => {
@@ -512,11 +709,23 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   }
 
   async function handleStartRecording() {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      const isSecure = typeof window !== "undefined" && window.isSecureContext;
+      setClientError(
+        isSecure
+          ? "Microphone access is not available in this browser. Try Chrome, Edge, or Safari on a desktop."
+          : "Microphone access requires HTTPS or localhost. Open this page on http://localhost or via an HTTPS URL.",
+      );
+      clearAudioState();
+      return;
+    }
     try {
       clearAudioState();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      // iOS Safari only supports audio/mp4; webm is Chrome/Firefox only
+      const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4;codecs=mp4a.40.2", "audio/mp4"];
+      const mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) ?? "";
+      const mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       audioChunksRef.current = [];
       mediaStreamRef.current = stream;
       mediaRecorderRef.current = mediaRecorder;
@@ -526,13 +735,15 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
         }
       };
       mediaRecorder.onstop = () => {
-        const blob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType || "audio/webm" });
+        const blobType = mediaRecorder.mimeType || mimeType || "audio/mp4";
+        const blob = new Blob(audioChunksRef.current, { type: blobType });
         audioBlobRef.current = blob;
         setAudioPreviewUrl(URL.createObjectURL(blob));
-        setAudioSourceLabel("Recording ready");
+        setAudioSourceLabel(`Recording ready (${Math.round(blob.size / 1024)}kb, ${blobType})`);
         stopMediaTracks();
       };
-      mediaRecorder.start();
+      // timeslice ensures ondataavailable fires regularly (important on iOS)
+      mediaRecorder.start(100);
       setIsRecording(true);
       setClientError("");
     } catch {
@@ -563,6 +774,8 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
       ? selectedTokens.join(",")
       : isClozeExercise
       ? clozeTemplate.map((part, index) => `${part}${clozeValues[index] ?? ""}`).join("").trim()
+      : currentExercise.promptParts?.length
+      ? partValues.join("\n")
       : inputText;
 
     if (isMatching) {
@@ -630,6 +843,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
       }
       const data = await response.json();
       setFeedback(data.feedback);
+      setUserGrade(data.feedback?.retryRequested ? 1 : 3);
       setPronunciationResult(data.pronunciationResult ?? null);
       setPronunciationError(data.pronunciationError ?? null);
       setLastSubmittedInput(finalInputText);
@@ -648,7 +862,11 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     setBusy(true);
     setClientError("");
     try {
-      const response = await fetch(`/api/lessons/${session.id}/advance`, { method: "POST" });
+      const response = await fetch(`/api/lessons/${session.id}/advance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grade: userGrade ?? 3 }),
+      });
       if (!response.ok) {
         throw new Error("The lesson server could not move to the next step.");
       }
@@ -679,6 +897,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
     setFeedbackAnswer("");
     setFeedbackQuestion("");
     setInputText("");
+    setPartValues([]);
     setClozeValues([]);
     setSelectedTokens([]);
     setAudioTranscript(null);
@@ -698,7 +917,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
           exercise: currentExercise,
           learnerInput: lastSubmittedInput || inputText,
           feedback,
-          question: question?.trim() || feedbackQuestion.trim() || "Explain why this was marked wrong."
+          question: question?.trim() || feedbackQuestion.trim() || "Explain this feedback."
         })
       });
       const data = await response.json();
@@ -1002,22 +1221,43 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
   }
 
   function renderAnnotatedFeedback(feedbackEvent: FeedbackEvent) {
-    if (!feedbackEvent.annotatedAnswer) return null;
+    const ann = feedbackEvent.annotatedAnswer;
+    if (!ann) return null;
+    const hasIssues = ann.spans.some((s) => s.status === "issue");
+    if (!hasIssues) return null;
+
+    const correctedSpans = ann.spans.map((s) =>
+      s.status === "issue" && s.suggestion ? { ...s, _corrected: true } : s
+    );
+
+    const originalAriaLabel = ann.spans
+      .map((s) => s.status === "issue" ? `${s.text} (error${s.suggestion ? `, correction: ${s.suggestion}` : ""})` : s.text)
+      .join("");
+    const correctedAriaLabel = correctedSpans
+      .map((s) => ("_corrected" in s && s._corrected) ? `${s.suggestion} (corrected)` : s.text)
+      .join("");
+
     return (
-      <div className="inline-feedback">
-        <div className="small muted">Your sentence with feedback</div>
-        <p className="annotated-line">
-          {feedbackEvent.annotatedAnswer.spans.map((span, index) => (
-            <span key={`${span.text}-${index}`} className={span.status === "issue" ? "annotated-issue" : undefined}>
-              {span.text}
-              {span.status === "issue" ? (
-                <span className="annotation-pop">
-                  {span.message}
-                  {span.suggestion ? <strong> Try: {span.suggestion}</strong> : null}
-                </span>
-              ) : null}
-            </span>
-          ))}
+      <div className="inline-feedback" role="region" aria-label="Answer with corrections">
+        <p className="small muted" style={{ margin: "0 0 4px" }}>Your answer</p>
+        <p className="annotated-line" aria-label={originalAriaLabel}>
+          {ann.spans.map((span, i) =>
+            span.status === "issue" ? (
+              <span key={i} className="annotated-issue" aria-hidden="true">{span.text}</span>
+            ) : (
+              <span key={i} aria-hidden="true">{span.text}</span>
+            )
+          )}
+        </p>
+        <p className="small muted" style={{ margin: "10px 0 4px" }}>Corrected</p>
+        <p className="annotated-line" aria-label={correctedAriaLabel}>
+          {correctedSpans.map((span, i) =>
+            ("_corrected" in span && span._corrected) ? (
+              <span key={i} className="annotated-correction" aria-hidden="true">{span.suggestion}</span>
+            ) : (
+              <span key={i} aria-hidden="true">{span.text}</span>
+            )
+          )}
         </p>
       </div>
     );
@@ -1207,6 +1447,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
               focus_on_form: "Form focus",
               controlled_practice: "Practice",
               retrieval: "Recall",
+              instruct: "Learn",
             } as Record<string, string>)[currentExercise.stepType] ?? currentExercise.stepType.replace(/_/g, " ")}
           </h2>
           {currentExercise.interactionMode === "listen_type" ? <span className="pill">Listen and type</span> : null}
@@ -1260,7 +1501,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
         {currentExercise.stepType === "comprehension_task" && previousInputExercise ? (
           <ComprehensionPassageToggle exercise={previousInputExercise} onSpeak={() => handleSpeakPrompt(previousInputExercise)} isSpeaking={isPromptSpeaking} busy={busy} canSpeak={canSpeakExercise(previousInputExercise)} />
         ) : null}
-        {currentExercise.stepType === "noticing" && previousInputExercise && !isTapSoundMatch ? (
+        {currentExercise.stepType === "noticing" && previousInputExercise ? (
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
             <div className="stack">
               <div className="row wrap">
@@ -1318,15 +1559,23 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
           </div>
         ) : null}
         {currentExercise.interactionMode === "listen_type" && currentExercise.transcript && transcriptVisible ? <p className="muted small">Transcript: {currentExercise.transcript}</p> : null}
+        {currentExercise.stepType === "instruct" ? (
+          <InstructCarousel
+            cards={currentExercise.instructCards ?? []}
+            cardIndex={instructCardIndex}
+            onNext={() => setInstructCardIndex((i) => i + 1)}
+            onDone={handleAdvance}
+            busy={busy}
+          />
+        ) : null}
         {currentExercise.stepType === "conversation" ? (
           <ConversationPlayer
             exercise={currentExercise}
-            lesson={lesson}
             session={session}
             onFeedback={(f) => { setFeedback(f); }}
           />
         ) : null}
-        <form className="stack" onSubmit={handleAttempt} style={currentExercise.stepType === "conversation" ? { display: "none" } : undefined}>
+        <form className="stack" onSubmit={handleAttempt} style={currentExercise.stepType === "conversation" || currentExercise.stepType === "instruct" ? { display: "none" } : undefined}>
           {currentExercise.interactionMode === "speak_response" ? (
             <div className="row wrap" role="tablist" aria-label="Answer mode">
               <button type="button" className={`button${answerMode === "text" ? "" : " secondary"}`} onClick={() => setAnswerMode("text")} aria-pressed={answerMode === "text"}>
@@ -1347,20 +1596,50 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
               {renderClozeInput()}
             </div>
           ) : currentExercise.interactionMode !== "speak_response" || answerMode === "text" ? (
-            <label className="field">
-              Your answer
-              <textarea
-                name="inputText"
-                rows={4}
-                required
-                value={inputText}
-                onChange={(event) => setInputText(event.target.value)}
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                suppressHydrationWarning
-              />
-            </label>
+            <>
+            {currentExercise.requiredTerms?.length ? (
+              <div style={{ marginBottom: "0.5rem" }}>
+                <TermChips
+                  terms={currentExercise.requiredTerms}
+                  inputText={feedback ? undefined : inputText}
+                  confirmedTerms={feedback?.confirmedTerms}
+                />
+              </div>
+            ) : null}
+            {currentExercise.promptParts?.length ? (
+              currentExercise.promptParts.map((part, i) => (
+                <label key={i} className="field">
+                  {part.label}
+                  <textarea
+                    rows={2}
+                    required
+                    value={partValues[i] ?? ""}
+                    onChange={(e) => setPartValues((prev) => { const next = [...prev]; next[i] = e.target.value; return next; })}
+                    placeholder={part.placeholder}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    suppressHydrationWarning
+                  />
+                </label>
+              ))
+            ) : (
+              <label className="field">
+                Your answer
+                <textarea
+                  name="inputText"
+                  rows={4}
+                  required
+                  value={inputText}
+                  onChange={(event) => setInputText(event.target.value)}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  suppressHydrationWarning
+                />
+              </label>
+            )}
+            </>
           ) : (
             <div className="stack">
               <div className="row wrap">
@@ -1384,10 +1663,7 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
               }
               {audioSourceLabel ? <p className="small">Audio ready: {audioSourceLabel}</p> : null}
               {audioPreviewUrl ? (
-                <audio controls preload="none">
-                  <source src={audioPreviewUrl} />
-                  Your browser does not support audio playback.
-                </audio>
+                <audio controls preload="metadata" src={audioPreviewUrl} />
               ) : null}
             </div>
           )}
@@ -1429,33 +1705,62 @@ export function LessonPlayer({ lesson, session, exercises }: Props) {
             </div>
           ) : null}
           {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">Model: {feedback.modelAnswer}</p> : null}
-          {feedback.correctionNote ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.correctionNote}</p> : null}
+          {feedback.correctionNote && !feedback.annotatedAnswer ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.correctionNote}</p> : null}
           {feedback.explanation ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.explanation.replace(/\\n/g, "\n")}</p> : null}
-          {feedback.retryRequested ? (
-            <div className="feedback-help stack">
+          <div className="feedback-help stack">
+            {feedback.retryRequested ? (
               <div className="row wrap">
                 <button type="button" className="button secondary" onClick={() => handleExplainFeedback("Explain why this was marked wrong.")} disabled={feedbackHelpBusy}>
                   {feedbackHelpBusy ? "Explaining..." : "Explain this"}
                 </button>
               </div>
-              <form
-                className="row wrap"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void handleExplainFeedback();
-                }}
-              >
-                <input
-                  value={feedbackQuestion}
-                  onChange={(event) => setFeedbackQuestion(event.target.value)}
-                  placeholder="Ask one question about this feedback"
-                  style={{ flex: 1, minWidth: 220, padding: "12px 14px", borderRadius: 14, border: "1px solid var(--border)" }}
-                />
-                <button type="submit" className="button secondary" disabled={feedbackHelpBusy || !feedbackQuestion.trim()}>
-                  Ask
-                </button>
-              </form>
-              {feedbackAnswer ? <p className="small feedback-answer">{feedbackAnswer}</p> : null}
+            ) : null}
+            <form
+              className="row wrap"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleExplainFeedback();
+              }}
+            >
+              <input
+                value={feedbackQuestion}
+                onChange={(event) => setFeedbackQuestion(event.target.value)}
+                placeholder="Ask a follow-up question"
+                style={{ flex: 1, minWidth: 220, padding: "12px 14px", borderRadius: 14, border: "1px solid var(--border)" }}
+              />
+              <button type="submit" className="button secondary" disabled={feedbackHelpBusy || !feedbackQuestion.trim()}>
+                Ask
+              </button>
+            </form>
+            {feedbackAnswer ? <div className="small feedback-answer">{renderMarkdown(feedbackAnswer)}</div> : null}
+          </div>
+          {!feedback.retryRequested && !isTapSoundMatch && !isMatching && currentExercise.stepType !== "feedback" && currentExercise.stepType !== "reflection" ? (
+            <div className="rating-row">
+              {(() => {
+                const ratingConfig = getStepRatingConfig(currentExercise.stepType);
+                let questionNode: React.ReactNode;
+                if (ratingConfig.mode === "recall") {
+                  const target = recallTarget(currentExercise.targetItemIds, languageItems);
+                  questionNode = <>How well did you recall {target ? <strong>{target}</strong> : "it"}?</>;
+                } else {
+                  questionNode = ratingConfig.questionTemplate;
+                }
+                return <span className="muted small">{questionNode}</span>;
+              })()}
+              <div className="row wrap" style={{ gap: "0.5rem", marginTop: "0.25rem" }}>
+                {getStepRatingConfig(currentExercise.stepType).buttons.map(({ grade, label, tip }) => (
+                  <button
+                    key={grade}
+                    className={`button small${userGrade === grade ? " active" : " secondary"}`}
+                    style={gradeButtonStyle(grade, userGrade === grade)}
+                    onClick={() => setUserGrade(grade as FSRSGrade)}
+                    title={tip}
+                    disabled={busy}
+                  >
+                    {label}{userGrade === grade ? " ✓" : ""}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : null}
           <div className="row wrap">

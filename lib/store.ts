@@ -27,7 +27,7 @@ export async function writeState(state: AppState) {
   await fs.writeFile(statePath, JSON.stringify(state, null, 2), "utf8");
 }
 
-function migrateState(state: AppState): AppState {
+export function migrateState(state: AppState): AppState {
   const exerciseDefaults = new Map(
     initialState.exercises.map((exercise) => [exercise.id, exercise])
   );
@@ -54,14 +54,10 @@ function migrateState(state: AppState): AppState {
   const patchedExercises = state.exercises.map((exercise) => {
     const fallback = exerciseDefaults.get(exercise.id);
     if (!fallback) return exercise;
-    // initialState is the source of truth for all content fields.
-    // Only runtime state that the app writes (ttsText, transcript, dialogueLines) is kept from the persisted JSON.
-    return {
-      ...fallback,
-      ttsText: exercise.ttsText ?? fallback.ttsText,
-      transcript: exercise.transcript ?? fallback.transcript,
-      dialogueLines: exercise.dialogueLines ?? fallback.dialogueLines,
-    };
+    // initialState is the source of truth for all content fields including
+    // ttsText, transcript, and dialogueLines. These are never written at runtime;
+    // preserving them from stored state would cause stale audio when lessons change.
+    return { ...fallback };
   });
 
   // Merge new entities from initialState that aren't in persisted state

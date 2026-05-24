@@ -1,6 +1,7 @@
 export type CEFRBand = "Intro" | "A1 Review" | "A2 Consolidation" | "B1 Bridge";
 export type CoursePhase = "phase_1" | "phase_2";
 export type ReviewBand = "acquisition" | "consolidation" | "maintenance";
+export type FSRSGrade = 1 | 2 | 3 | 4;
 export type LessonStepType =
   | "retrieval"
   | "input"
@@ -12,8 +13,104 @@ export type LessonStepType =
   | "feedback"
   | "transfer"
   | "reflection"
-  | "conversation";
+  | "conversation"
+  | "instruct";
+
+// Ordered list of canonical lesson steps. "instruct" is optional and always
+// comes first when present. "conversation" is optional and always placed before
+// "reflection". Both are excluded from the strict ordering check but must not
+// appear out of position relative to other steps.
+export const CANONICAL_LESSON_STEP_ORDER: LessonStepType[] = [
+  "instruct", "retrieval", "input", "comprehension_task", "noticing",
+  "focus_on_form", "controlled_practice", "production",
+  "feedback", "transfer", "reflection",
+];
+
+// Suggested step order for classroom_language genre lessons.
+// The validator does not enforce strict ordering here — only that at least one
+// "instruct" step is present. Other steps are optional and can vary by lesson.
+export const CLASSROOM_LANGUAGE_STEP_ORDER: LessonStepType[] = [
+  "instruct", "noticing", "controlled_practice", "feedback", "reflection",
+];
+
+export type LessonGenre = "standard" | "classroom_language";
 export type PassageType = "email" | "chat" | "dialogue" | "sign" | "article" | "social_post" | "menu";
+
+// ---------------------------------------------------------------------------
+// Step rating config — shared between lib/logic.ts (grade routing) and
+// components (UI rendering). Lives here per architecture rule 4.
+// ---------------------------------------------------------------------------
+
+export type StepRatingMode = "reading" | "recall" | "freeProduction" | "general";
+
+export interface RatingButton {
+  grade: FSRSGrade;
+  label: string;
+  tip: string;
+}
+
+export interface StepRatingConfig {
+  mode: StepRatingMode;
+  /** Use "{target}" as placeholder for item name in recall mode. */
+  questionTemplate: string;
+  buttons: readonly RatingButton[];
+}
+
+/** Step types where the user's self-rating reflects memory retrieval effort
+ *  and should override autoGrade for SRS scheduling. */
+export const SELF_RATING_STEP_TYPES = new Set<LessonStepType>([
+  "retrieval", "controlled_practice", "production", "transfer",
+]);
+
+export const STEP_RATING_CONFIGS: Record<StepRatingMode, StepRatingConfig> = {
+  freeProduction: {
+    mode: "freeProduction",
+    questionTemplate: "How freely did you express yourself?",
+    buttons: [
+      { grade: 1, label: "Barely managed",   tip: "I couldn't express this or needed to look things up" },
+      { grade: 2, label: "With effort",      tip: "I got the meaning across but it felt forced or unnatural" },
+      { grade: 3, label: "Fairly fluently",  tip: "I expressed myself clearly with only minor hesitation" },
+      { grade: 4, label: "Very fluently",    tip: "I expressed myself naturally and confidently" },
+    ],
+  },
+  reading: {
+    mode: "reading",
+    questionTemplate: "How easily did you read and understand the passage?",
+    buttons: [
+      { grade: 1, label: "Very difficult",     tip: "I had to work hard to follow the text" },
+      { grade: 2, label: "Somewhat difficult", tip: "Got the gist but missed some details" },
+      { grade: 3, label: "Fairly easily",      tip: "Understood it well with minor effort" },
+      { grade: 4, label: "Very easily",        tip: "Read and understood without difficulty" },
+    ],
+  },
+  recall: {
+    mode: "recall",
+    questionTemplate: "How well did you recall {target}?",
+    buttons: [
+      { grade: 1, label: "Had to check",         tip: "I blanked, peeked at the hint, or needed help" },
+      { grade: 2, label: "Recalled with effort", tip: "I got it but had to work hard or made a slip" },
+      { grade: 3, label: "Recalled correctly",   tip: "I recalled it correctly with normal effort" },
+      { grade: 4, label: "Recalled instantly",   tip: "I knew this immediately — barely any effort" },
+    ],
+  },
+  general: {
+    mode: "general",
+    questionTemplate: "How well did you handle this?",
+    buttons: [
+      { grade: 1, label: "Had to check", tip: "I needed to look it up or get help" },
+      { grade: 2, label: "With effort",  tip: "I got there but it took work" },
+      { grade: 3, label: "Got it",       tip: "I handled it correctly" },
+      { grade: 4, label: "Very easily",  tip: "No difficulty at all" },
+    ],
+  },
+};
+
+export function getStepRatingConfig(stepType: string): StepRatingConfig {
+  if (stepType === "input" || stepType === "comprehension_task") return STEP_RATING_CONFIGS.reading;
+  if (stepType === "transfer" || stepType === "production") return STEP_RATING_CONFIGS.freeProduction;
+  if (SELF_RATING_STEP_TYPES.has(stepType as LessonStepType)) return STEP_RATING_CONFIGS.recall;
+  return STEP_RATING_CONFIGS.general;
+}
 export type ErrorType =
   | "verb_form"
   | "word_order"
@@ -90,6 +187,7 @@ export interface Exercise {
   }[];
   hint?: string;
   explanation?: string;
+  promptParts?: { label: string; placeholder?: string }[];
   passageType?: PassageType;
   passageText?: string;
   passageMeta?: Record<string, string>;
@@ -106,6 +204,9 @@ export interface Exercise {
     leftPhonemeIpa?: string;
     rightText: string;
   }>;
+  requiredTerms?: string[];
+  // instruct step type only — array of mini-cards the learner advances through
+  instructCards?: InstructCard[];
 }
 
 export interface ConversationConfig {
@@ -113,7 +214,36 @@ export interface ConversationConfig {
   scenario: string;
   suggestedResponses?: string[];
   targetGrammarNote?: string;
-  requiredWords?: string[];
+}
+
+// One card in an instruct step. The learner advances through cards with "Next".
+// All fields except body are optional — a card can be as simple as a term + gloss,
+// or as rich as audio + dialogue + pronunciation note.
+export interface InstructCard {
+  title?: string;           // short label shown as a heading, e.g. "schrijven"
+  body: string;             // main text: gloss, explanation, or usage note (required)
+  exampleText?: string;     // example sentence or usage in context
+  // Audio: TTS text for male/female voice playback. audioUrl* for pre-recorded files.
+  // Actual TTS generation is a future concern; fields are present for content authoring.
+  ttsTextMale?: string;
+  ttsTextFemale?: string;
+  audioUrlMale?: string;
+  audioUrlFemale?: string;
+  // Structured dialogue audio (same shape as Exercise.dialogueLines)
+  dialogueLines?: { speaker: string; text: string; voice?: "female" | "male" | "child" | "neutral" }[];
+  pronunciationNote?: string; // IPA or plain-English pronunciation tip
+  // Future: imageUrl?: string; videoUrl?: string;
+}
+
+export const GRADE_COLORS: Record<FSRSGrade, string> = { 1: "#FC8181", 2: "#ED8936", 3: "#68D391", 4: "#48BB78" };
+
+export function termToRegex(term: string): RegExp {
+  const parts = term.split("...").map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(parts.join(".+"), "i");
+}
+
+export function matchesTerm(term: string, input: string): boolean {
+  return termToRegex(term).test(input);
 }
 
 export type PronunciationErrorType = "None" | "Omission" | "Insertion" | "Mispronunciation";
@@ -169,6 +299,7 @@ export interface Lesson {
   sectionId: string;
   title: string;
   cefrBand: CEFRBand;
+  lessonGenre?: LessonGenre; // defaults to "standard" when absent
   unitIntro?: LessonIntro;
   targetSkills: string[];
   prerequisiteTags: string[];
@@ -228,6 +359,7 @@ export interface FeedbackEvent {
     }[];
   };
   nextAction: NextAction;
+  confirmedTerms?: string[];
 }
 
 export interface ReviewSchedule {
@@ -241,6 +373,8 @@ export interface ReviewSchedule {
   timesSeen: number;
   consecutiveSuccesses: number;
   lapsesCount: number;
+  stability?: number;
+  difficulty?: number;
 }
 
 export interface ErrorProfile {

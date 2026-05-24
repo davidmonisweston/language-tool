@@ -29,7 +29,7 @@ const CHECKS: Check[] = [
     description: "serviceClient() may only be imported in lib/store.ts, lib/auth/*, and scripts/ (ADR-009)",
     pattern: "serviceClient",
     glob: "{lib,app,components}/**/*.{ts,tsx}",
-    allowList: ["lib/supabase.ts", "lib/auth/profile.ts"],
+    allowList: ["lib/supabase.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts"],
   },
   {
     id: "no_grade_colors_redefinition",

@@ -155,6 +155,64 @@ img { max-width: 100%; }
   border: 1px solid var(--danger);
 }
 
+/* ── Settings page ──────────────────────────────── */
+
+.settings-page {
+  max-width: 560px;
+  padding: 32px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.settings-page h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.settings-form h2,
+.settings-danger-zone h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.settings-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0;
+}
+
+.settings-danger-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.settings-danger-zone p {
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.auth-btn.danger {
+  background: var(--danger);
+  box-shadow: 0 4px 14px rgba(197, 48, 48, 0.28);
+}
+
+.auth-btn.danger:hover { background: #9B2C2C; }
+
+/* ── App shell ──────────────────────────────────── */
+
 .app-shell {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);

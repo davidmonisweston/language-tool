@@ -124,6 +124,20 @@ export type NextAction = "retry" | "advance" | "compare_model" | "mini_lesson";
 export type ReviewStatus = "unseen" | "exposed" | "recalled_once" | "stable" | "overdue" | "failed";
 export type SessionState = "active" | "completed";
 
+// Supabase-backed profile row (Phase A). Replaces UserProfile as source of
+// truth once the Supabase store path is active (A6).
+export interface Profile {
+  id: string;
+  email: string;
+  display_name: string | null;
+  timezone: string;
+  ui_locale: string;
+  native_language_code: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
 export interface UserProfile {
   id: string;
   email: string;

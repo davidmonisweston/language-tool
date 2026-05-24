@@ -15,7 +15,9 @@ Where to find things:
 | `lib/logic.ts` | Domain logic: scoring, SRS scheduling, lesson sequencing, session management. No I/O. |
 | `lib/anthropic.ts` | Claude API integration for rubric-based grading and feedback generation. |
 | `lib/azure/` | Azure Pronunciation Assessment integration. |
-| `lib/store.ts` | Supabase read/write adapter. All database access goes through here. |
+| `lib/supabase.ts` | Supabase client factory. **Only file** that imports `@supabase/supabase-js`. Exports `supabase` (anon client) and `serviceClient()` (service-role, server-only). |
+| `lib/auth/` | Server-only auth helpers. `profile.ts` — read/write `profiles` table. Never import in client components or `lib/logic.ts`. |
+| `lib/store.ts` | Application state read/write adapter. Imports from `lib/supabase.ts`. All learner-state DB access goes through here. |
 | `app/api/` | Thin API route handlers. Validate input, call `lib/logic.ts`, return responses. No business logic. |
 | `app/` (pages) | Next.js pages and layouts. No business logic or direct data access. |
 | `components/` | UI components. Receive data as props. No API calls or business logic. |
@@ -94,7 +96,7 @@ Lesson content is loaded once from `lib/data.ts` into the in-memory `AppState` o
 | Anthropic (Claude Haiku) | Rubric grading, feedback explanation | `lib/anthropic.ts` |
 | Azure Cognitive Services | Pronunciation assessment | `lib/azure/pronunciation.ts` |
 
-All vendor calls are wrapped behind a single module. Business logic does not import from `@supabase/supabase-js`, `anthropic`, or Azure SDKs directly — it calls the adapter.
+All vendor calls are wrapped behind a single module. Business logic does not import from `@supabase/supabase-js`, `anthropic`, or Azure SDKs directly — it calls the adapter. The Supabase client is created only in `lib/supabase.ts`; `lib/store.ts` and `lib/auth/*` import from there.
 
 ---
 

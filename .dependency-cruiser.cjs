@@ -8,11 +8,12 @@
 module.exports = {
   forbidden: [
     {
-      // ARCHITECTURE.md: "Only lib/store.ts may import @supabase/supabase-js"
-      // Prevents routes and logic from bypassing the store adapter.
-      name: "no-supabase-outside-store",
+      // ARCHITECTURE.md: "Only lib/supabase.ts may import @supabase/supabase-js"
+      // lib/supabase.ts is the single Supabase adapter. All other modules import
+      // from lib/supabase.ts, never from @supabase/supabase-js directly.
+      name: "no-supabase-outside-adapter",
       severity: "error",
-      from: { pathNot: "^lib/store\\.ts$" },
+      from: { pathNot: "^lib/supabase\\.ts$" },
       to: { path: "^@supabase/supabase-js" },
     },
     {

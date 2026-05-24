@@ -25,6 +25,13 @@ interface Check {
 
 const CHECKS: Check[] = [
   {
+    id: "no_service_client_outside_allowed",
+    description: "serviceClient() may only be imported in lib/store.ts, lib/auth/*, and scripts/ (ADR-009)",
+    pattern: "serviceClient",
+    glob: "{lib,app,components}/**/*.{ts,tsx}",
+    allowList: ["lib/supabase.ts", "lib/auth/profile.ts"],
+  },
+  {
     id: "no_grade_colors_redefinition",
     description: "GRADE_COLORS must only be defined in lib/types.ts (ADR-002)",
     pattern: "GRADE_COLORS\\s*[:=]",

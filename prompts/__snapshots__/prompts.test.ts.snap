@@ -1,0 +1,7 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`prompt template stability > nl-conversation-grade:1 template hash is stable 1`] = `"bc9b23b417cb1b89f7fc02db949473244adb0b0c0f3b9e97a0c417a4d372dd15"`;
+
+exports[`prompt template stability > nl-feedback-explain:1 template hash is stable 1`] = `"ef7eb4476a4df1611aab177450c01a04692f8b1167ec855a829c5ca33a334116"`;
+
+exports[`prompt template stability > nl-rubric-grading:1 template hash is stable 1`] = `"644d669332747cfd4d8db73132a0af34348b29e2dc1134b92c6cbaf966b42d6e"`;

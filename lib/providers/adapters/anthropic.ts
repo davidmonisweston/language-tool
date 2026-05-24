@@ -1,4 +1,10 @@
 import { ErrorType, Exercise, FeedbackEvent } from "@/lib/types";
+import { getPrompt } from "@/prompts/index";
+
+export const RUBRIC_PROMPT_ID = "nl-rubric-grading";
+export const RUBRIC_PROMPT_VERSION = 1;
+export const FEEDBACK_EXPLAIN_PROMPT_ID = "nl-feedback-explain";
+export const FEEDBACK_EXPLAIN_PROMPT_VERSION = 1;
 
 type RubricEvaluation = {
   correctnessScore: number;
@@ -85,30 +91,7 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     return null;
   }
 
-  const system = [
-    "You grade short Dutch learner answers for a language-tutoring app.",
-    "Call the submit_rubric_grade tool — never reply with plain text.",
-    "",
-    "Follow these steps in order:",
-    "",
-    "STEP 1 — SPELL-CHECK every content word against standard Dutch orthography.",
-    "A word is a spelling error if it is not a correctly spelled Dutch word, even if it resembles a word in German or another language (e.g. 'vorzichtig' is wrong — the Dutch word is 'voorzichtig'; 'freund' is German — the Dutch word is 'vriend').",
-    "Also flag English words used in place of Dutch (e.g. 'friend' instead of 'vriend').",
-    "Add EVERY spelling error to the errors array. Copy the exact wrong text from the learner's answer. This step is required even when the overall answer is communicatively successful.",
-    "",
-    "STEP 2 — GRAMMAR-CHECK: verb conjugation (e.g. 'ik vindt' → 'ik vind'), word order, articles, tense.",
-    "Add every grammar error to the errors array in the same way.",
-    "",
-    "STEP 3 — SCORE: set communicativeSuccess=true if the message is understandable and achieves the communicative goal despite any errors found above.",
-    "Do not penalise minor spelling errors in the score — but they must still be in errors from Step 1.",
-    "expectedOutputs shows the target form; if the prompt is open-ended, accept any correct Dutch that achieves the goal.",
-    "",
-    "STEP 4 — REQUIRED TERMS: if requiredTerms is provided, check whether the learner used each term (or a close morphological variant, e.g. 'inchecken'/'incheckt') correctly in context.",
-    "Set confirmedTerms to the subset of requiredTerms the learner used. Use the exact string from requiredTerms for each confirmed entry.",
-    "",
-    "errors must list every issue found in Steps 1 and 2. Leave it empty only if every word is correctly spelled Dutch and all grammar is perfect.",
-    "hint: ≤10 words, actionable. explanation: 1–2 sentences in English naming the learner's actual Dutch words and the specific error or what they did well."
-  ].join(" ");
+  const system = getPrompt(RUBRIC_PROMPT_ID, RUBRIC_PROMPT_VERSION).template;
 
   const user = JSON.stringify({
     prompt: exercise.prompt,
@@ -206,19 +189,7 @@ export async function answerFeedbackQuestionWithAnthropic(payload: {
     return fallback;
   }
 
-  const system = [
-    "You are a concise Dutch tutor answering one learner question about feedback on their Dutch answer.",
-    "Be specific, reference their actual words, and give one corrected model if useful.",
-    "Do not introduce unrelated grammar.",
-    "Format rules — follow exactly:",
-    "• Write in plain paragraphs separated by a blank line.",
-    "• No bullet lists, no headers, no markdown except the four markers below.",
-    "• **word** = bold (for key grammatical terms or concepts).",
-    "• *word* = italic (for emphasis or Dutch words in isolation).",
-    "• ~~faulty Dutch~~ = marks a faulty word or phrase from the learner's answer (shown with red underline).",
-    "• ++corrected Dutch++ = marks the correct replacement (shown with green underline).",
-    "Use ~~...~~ and ++...++ only around Dutch text, not around English explanations.",
-  ].join(" ");
+  const system = getPrompt(FEEDBACK_EXPLAIN_PROMPT_ID, FEEDBACK_EXPLAIN_PROMPT_VERSION).template;
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",

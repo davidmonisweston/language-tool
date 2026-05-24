@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { gradeConversation, ConversationMessage } from "@/lib/openai/conversation";
-import { readState, writeState } from "@/lib/store";
+import { readState, writeState, recordStepAttempt } from "@/lib/store";
+import { getCurrentUserId } from "@/lib/auth/session";
 import { DEMO_USER_ID } from "@/lib/data";
 import { Attempt, FeedbackEvent } from "@/lib/types";
 
@@ -56,6 +57,15 @@ export async function POST(request: NextRequest) {
     state.attempts.push(attempt);
     state.feedbackEvents.push(feedback);
     await writeState(state);
+
+    // Dual-write step attempt to Supabase for authenticated users.
+    const userId = await getCurrentUserId();
+    if (userId) {
+      await recordStepAttempt(
+        { ...attempt, id: crypto.randomUUID(), userId },
+        { lessonAttemptId: sessionId, stepType: "conversation" }
+      );
+    }
 
     return NextResponse.json({ attempt, feedback });
   } catch (error) {

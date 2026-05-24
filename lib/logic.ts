@@ -1195,7 +1195,7 @@ export function pickNextLesson(
   return { lessonId: selectedLesson.id, isReview };
 }
 
-export async function startLesson(lessonId: string | null = null) {
+export async function startLesson(lessonId: string | null = null, opts: { sessionId?: string } = {}) {
   const state = await readState();
   const user = getUser(state);
   const active = state.lessonSessions.find((session) => session.userId === DEMO_USER_ID && session.state === "active");
@@ -1215,7 +1215,7 @@ export async function startLesson(lessonId: string | null = null) {
     const pinned = state.lessons.find((l) => l.id === picked.lessonId);
     if (!pinned) throw new Error(`Lesson not found: ${lessonId}`);
     const session: LessonSession = {
-      id: `session-${Date.now()}`,
+      id: opts.sessionId ?? `session-${Date.now()}`,
       userId: DEMO_USER_ID,
       lessonId: pinned.id,
       currentStepIndex: 0,
@@ -1233,7 +1233,7 @@ export async function startLesson(lessonId: string | null = null) {
   const { lessonId: selectedLessonId, isReview } = picked;
 
   const session: LessonSession = {
-    id: `session-${Date.now()}`,
+    id: opts.sessionId ?? `session-${Date.now()}`,
     userId: DEMO_USER_ID,
     lessonId: selectedLessonId,
     currentStepIndex: 0,

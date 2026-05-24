@@ -18,7 +18,9 @@
     "check": "npm run typecheck && npm run lint && npm run validate && npm run arch-check && npm run struct-check && npm run test",
     "db:push": "supabase db push",
     "db:reset": "supabase db reset",
-    "db:dump": "supabase db dump --schema public -f supabase/schema.sql"
+    "db:dump": "supabase db dump --schema public -f supabase/schema.sql",
+    "content:publish": "tsx scripts/publish-content-bundle.ts",
+    "content:publish:dry": "tsx scripts/publish-content-bundle.ts --dry-run"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

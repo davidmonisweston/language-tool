@@ -4,6 +4,8 @@ import { saveLessonSession } from "@/lib/store";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { getActiveCohortContext } from "@/lib/auth/context";
 import { initialState } from "@/lib/data";
+import { emit } from "@/lib/analytics/events";
+import { getRequestContext } from "@/app/_lib/withRequestContext";
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
@@ -34,6 +36,13 @@ export async function POST(request: NextRequest) {
         },
         { ...cohortCtx, languageId: lesson?.languageId ?? "nl" }
       );
+
+      const ctx = await getRequestContext(request);
+      await emit("lesson_started", ctx, {
+        lessonId: result.lessonId,
+        sessionId: result.sessionId,
+        isReview: result.isReview ?? false,
+      });
     }
   }
 

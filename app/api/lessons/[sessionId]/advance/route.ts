@@ -5,6 +5,8 @@ import { getCurrentUserId } from "@/lib/auth/session";
 import { getActiveCohortContext } from "@/lib/auth/context";
 import { initialState } from "@/lib/data";
 import { FSRSGrade } from "@/lib/types";
+import { emit } from "@/lib/analytics/events";
+import { getRequestContext } from "@/app/_lib/withRequestContext";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
@@ -53,6 +55,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (result.completed && session) {
       const cohortCtx = await getActiveCohortContext(userId);
       await saveLessonSession({ ...session, userId }, cohortCtx);
+
+      const ctx = await getRequestContext(request);
+      await emit("lesson_completed", ctx, {
+        sessionId,
+        lessonId: preLessonId,
+        totalSteps: session.completedStepIds.length,
+      });
     }
   }
 

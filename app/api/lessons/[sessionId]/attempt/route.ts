@@ -11,6 +11,8 @@ import { getCurrentUserId } from "@/lib/auth/session";
 import { getDefaultLocale } from "@/lib/languages";
 import { initialState } from "@/lib/data";
 import { CapExceededError, WRITING_MAX_CHARS, AUDIO_MAX_BASE64_BYTES } from "@/lib/limits";
+import { emit } from "@/lib/analytics/events";
+import { getRequestContext } from "@/app/_lib/withRequestContext";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   try {
@@ -40,6 +42,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     // Dual-write to Supabase for authenticated users.
     if (userId) {
+      const ctx = await getRequestContext(request);
       const exercise = initialState.exercises.find((e) => e.id === exerciseId);
       const lesson = exercise ? initialState.lessons.find((l) => l.id === exercise.lessonId) : null;
       const stepAttemptId = crypto.randomUUID();
@@ -53,6 +56,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       // 2. writing_submissions + ai_feedback for AI-graded exercises
       if (result.feedback.gradingSource === "anthropic" && exercise) {
         const languageId = exercise.languageId ?? "nl";
+
+        await emit("writing_submitted", ctx, {
+          exerciseId, sessionId, languageId, charCount: (inputText ?? "").length,
+        });
+
         const wsId = await recordWritingSubmission({
           stepAttemptId,
           userId,
@@ -75,11 +83,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             },
             feedbackText: result.feedback.explanation,
           });
+          await emit("ai_feedback_received", ctx, {
+            exerciseId, sessionId, score: result.attempt.correctnessScore,
+          });
         }
       }
 
       // 3. speaking_attempts + pronunciation_assessments for pronunciation exercises
       if (result.pronunciationResult && exercise?.pronunciationRef) {
+        await emit("pronunciation_submitted", ctx, { exerciseId, sessionId });
+
         const locale = await getDefaultLocale(exercise.languageId ?? "nl");
         const saId = await recordSpeakingAttempt({
           stepAttemptId,
@@ -100,13 +113,30 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             wordScores: pr.words,
             rawProviderJson: pr,
           });
+          await emit("pronunciation_feedback_received", ctx, {
+            exerciseId, sessionId, accuracy: pr.scores.accuracy,
+          });
         }
       }
+
+      // 4. step_completed event
+      await emit("step_completed", ctx, {
+        exerciseId,
+        sessionId,
+        score: result.attempt.correctnessScore,
+        gradingSource: result.feedback.gradingSource,
+      });
     }
 
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof CapExceededError) {
+      // Emit cap_hit event (best-effort — userId may be available even in error path)
+      const userId = await getCurrentUserId().catch(() => null);
+      if (userId) {
+        const ctx = await getRequestContext(request).catch(() => ({ userId, requestId: undefined, organisationId: null, cohortId: null }));
+        await emit("cap_hit", ctx, { errorCode: error.errorCode });
+      }
       return NextResponse.json(
         { error: error.learnerMessage, errorCode: error.errorCode, resetsAt: error.resetsAt?.toISOString() },
         { status: 429 }

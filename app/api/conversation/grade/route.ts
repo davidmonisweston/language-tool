@@ -5,6 +5,8 @@ import { getCurrentUserId } from "@/lib/auth/session";
 import { DEMO_USER_ID } from "@/lib/data";
 import { Attempt, FeedbackEvent } from "@/lib/types";
 import { CapExceededError } from "@/lib/limits";
+import { emit } from "@/lib/analytics/events";
+import { getRequestContext } from "@/app/_lib/withRequestContext";
 
 export async function POST(request: NextRequest) {
   try {
@@ -72,6 +74,13 @@ export async function POST(request: NextRequest) {
         { ...attempt, id: crypto.randomUUID(), userId },
         { lessonAttemptId: sessionId, stepType: "conversation" }
       );
+    }
+
+    if (userId) {
+      const ctx = await getRequestContext(request);
+      await emit("conversation_graded", ctx, {
+        sessionId, exerciseId, score: grade.score, communicativeSuccess: grade.communicativeSuccess,
+      });
     }
 
     return NextResponse.json({ attempt, feedback });

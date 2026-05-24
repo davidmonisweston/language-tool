@@ -2,6 +2,7 @@
 
 import { writeUserConsents, type ConsentRow } from "@/lib/store";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { emit } from "@/lib/analytics/events";
 import { redirect } from "next/navigation";
 
 const CONSENT_VERSIONS: Record<ConsentRow["type"], number> = {
@@ -38,6 +39,9 @@ export async function recordConsents(
   ];
 
   await writeUserConsents(userId, consents);
+  await emit("onboarding_complete", { userId }, {
+    consented: consents.filter(c => c.granted).map(c => c.type),
+  });
 
   redirect("/dashboard");
 }

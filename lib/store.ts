@@ -539,6 +539,34 @@ export async function writeUserConsents(userId: string, consents: ConsentRow[]):
   }
 }
 
+// ── A13: Analytics event persistence ─────────────────────────────────────────
+
+export type UsageEventData = {
+  userId?: string;
+  organisationId?: string | null;
+  cohortId?: string | null;
+  eventName: string;
+  context?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+};
+
+/** Insert one row into usage_events. Best-effort — never throws. */
+export async function writeUsageEvent(data: UsageEventData): Promise<void> {
+  try {
+    const db = serviceClient();
+    await db.from("usage_events").insert({
+      user_id: data.userId ?? null,
+      organisation_id: data.organisationId ?? null,
+      cohort_id: data.cohortId ?? null,
+      event_name: data.eventName,
+      context: data.context ?? {},
+      metadata: data.metadata ?? {},
+    });
+  } catch {
+    // Intentionally swallowed.
+  }
+}
+
 // ── A10: Billing + usage tracking ────────────────────────────────────────────
 
 export type BillableUsageData = {

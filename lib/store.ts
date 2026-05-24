@@ -579,6 +579,7 @@ export type BillableUsageData = {
   inputUnits?: number;
   outputUnits?: number;
   costEstimateGbp: number;
+  latencyMs?: number;
   relatedTable?: string;
   relatedId?: string;
 };
@@ -600,6 +601,7 @@ export async function writeBillableUsage(data: BillableUsageData): Promise<void>
       input_units: data.inputUnits ?? null,
       output_units: data.outputUnits ?? null,
       cost_estimate_gbp: data.costEstimateGbp,
+      latency_ms: data.latencyMs ?? null,
       related_table: data.relatedTable ?? null,
       related_id: data.relatedId ?? null,
     });

@@ -34,7 +34,9 @@ export async function assessPronunciation(
     }
   }
 
+  const t0 = Date.now();
   const result = await assessPronunciationAzure(audioBase64, referenceText, languageId);
+  const latencyMs = Date.now() - t0;
 
   if (opts?.userId) {
     const estimatedSeconds = estimateAudioSeconds(referenceText);
@@ -46,6 +48,7 @@ export async function assessPronunciation(
       operation: "pronunciation",
       inputUnits: estimatedSeconds,
       costEstimateGbp: computeAzurePronunciationCost(estimatedSeconds),
+      latencyMs,
     });
   }
 

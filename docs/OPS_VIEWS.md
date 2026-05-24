@@ -48,6 +48,55 @@ order by tablename;
 
 ---
 
-## Ops views (migration 0091 — A17.3, forthcoming)
+## Ops views (migration 0091 — A17)
 
-Will include: DAU, WAU, AI grading p50/p95 latency, pronunciation error rate, cost per active learner, cap-hit rate.
+### `v_dau`
+
+Distinct active users per calendar day.
+
+```sql
+select * from v_dau limit 30;
+```
+
+### `v_wau`
+
+Distinct active users per ISO week.
+
+### `v_ai_grading_latency`
+
+p50 and p95 latency for Anthropic grading calls, with slow-call percentage (>10 s).
+
+```sql
+select * from v_ai_grading_latency limit 14;
+```
+
+### `v_pronunciation_metrics`
+
+Pronunciation call volume and latency by day.
+
+### `v_cost_per_learner`
+
+Cumulative AI call cost per user, ordered by highest cost. Useful for flagging outliers.
+
+```sql
+select * from v_cost_per_learner limit 50;
+```
+
+### `v_cap_hit_rate`
+
+Daily cap-hit event count, affected users, and breakdown by cap type.
+
+```sql
+select day, cap_hit_events, affected_users, by_cap_type
+from v_cap_hit_rate
+where day >= now() - interval '7 days';
+```
+
+---
+
+## Latency tracking
+
+`billable_usage.latency_ms` records wall-clock milliseconds for each provider call.
+Provider wrappers (`lib/providers/grading.ts`, `lib/providers/pronunciation.ts`) time
+the underlying SDK call and persist the value. If `latency_ms` is null the call
+pre-dates migration 0091 or came from a code path that hasn't been wired yet.

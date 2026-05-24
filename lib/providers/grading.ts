@@ -53,7 +53,9 @@ export async function gradeWithRubric(
     }
   }
 
+  const t0 = Date.now();
   const result = await evaluateRubricWithAnthropic(exercise, learnerInput);
+  const latencyMs = Date.now() - t0;
 
   if (opts?.userId) {
     const system = getPrompt(RUBRIC_PROMPT_ID, RUBRIC_PROMPT_VERSION).template;
@@ -71,10 +73,11 @@ export async function gradeWithRubric(
       cohortId: opts.cohortId,
       service: "anthropic",
       model,
-      operation: "rubric_grading",
+      operation: "grading",
       inputUnits: inputTokens,
       outputUnits: outputTokens,
       costEstimateGbp: computeAnthropicCost(model, inputTokens, outputTokens),
+      latencyMs,
     });
   }
 
@@ -92,7 +95,9 @@ export async function explainFeedback(
 ): Promise<string> {
   if (isMockEnabled()) return "[MOCK] Explanation not available in mock mode.";
 
+  const t0 = Date.now();
   const result = await answerFeedbackQuestionWithAnthropic(payload);
+  const latencyMs = Date.now() - t0;
 
   if (opts?.userId) {
     const system = getPrompt(FEEDBACK_EXPLAIN_PROMPT_ID, FEEDBACK_EXPLAIN_PROMPT_VERSION).template;
@@ -109,6 +114,7 @@ export async function explainFeedback(
       inputUnits: inputTokens,
       outputUnits: outputTokens,
       costEstimateGbp: computeAnthropicCost(model, inputTokens, outputTokens),
+      latencyMs,
     });
   }
 

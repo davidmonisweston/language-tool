@@ -1,6 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+function ensureRequestId(request: NextRequest, response: NextResponse): NextResponse {
+  if (!request.headers.get("x-request-id")) {
+    const requestId = crypto.randomUUID();
+    // Forward the ID upstream (so route handlers can read it from the request)
+    request.headers.set("x-request-id", requestId);
+    // Echo it back on the response so clients can correlate
+    response.headers.set("x-request-id", requestId);
+  } else {
+    response.headers.set("x-request-id", request.headers.get("x-request-id")!);
+  }
+  return response;
+}
+
 // Public paths that do not require authentication.
 const PUBLIC_PATHS = ["/sign-in", "/sign-up", "/callback"];
 
@@ -41,7 +54,7 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/sign-in";
     // Preserve the original destination so we can redirect back after login.
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    return ensureRequestId(request, NextResponse.redirect(url));
   }
 
   // If already signed in, redirect away from auth pages to dashboard.
@@ -49,10 +62,10 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
-    return NextResponse.redirect(url);
+    return ensureRequestId(request, NextResponse.redirect(url));
   }
 
-  return supabaseResponse;
+  return ensureRequestId(request, supabaseResponse);
 }
 
 export const config = {

@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 
 // Handles the magic-link redirect from Supabase Auth.
 // Exchanges the one-time code for a session, then redirects into the app.
+// New users (no terms consent) are sent to /onboarding first.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
@@ -13,6 +14,23 @@ export async function GET(request: NextRequest) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      // Check whether this user has already accepted terms.
+      // If not (new user or first login after consent tables were added), send to onboarding.
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: consent } = await supabase
+          .from("user_consents")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("consent_type", "terms")
+          .eq("granted", true)
+          .maybeSingle();
+
+        if (!consent) {
+          return NextResponse.redirect(`${origin}/onboarding`);
+        }
+      }
+
       return NextResponse.redirect(`${origin}${next}`);
     }
   }

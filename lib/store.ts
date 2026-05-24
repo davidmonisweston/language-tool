@@ -278,3 +278,105 @@ export async function recordStepAttempt(
     created_at: attempt.createdAt,
   });
 }
+
+// ── A6.4: AI grading + pronunciation persistence ─────────────────────────────
+
+export type WritingSubmissionData = {
+  stepAttemptId: string;
+  userId: string;
+  languageId: string;
+  prompt: string;
+  submissionText: string;
+  cefrTarget?: string;
+};
+
+/** Insert a writing_submissions row; returns the new row id. No-op when flag is off. */
+export async function recordWritingSubmission(data: WritingSubmissionData): Promise<string | null> {
+  if (!USE_SUPABASE) return null;
+  const db = serviceClient();
+  const id = crypto.randomUUID();
+  await db.from("writing_submissions").insert({
+    id,
+    step_attempt_id: data.stepAttemptId,
+    user_id: data.userId,
+    language_id: data.languageId,
+    prompt: data.prompt,
+    submission_text: data.submissionText,
+    cefr_target: data.cefrTarget ?? null,
+  });
+  return id;
+}
+
+export type AiFeedbackData = {
+  writingSubmissionId: string;
+  model: string;
+  score: number;
+  feedbackJson: Record<string, unknown>;
+  feedbackText?: string;
+};
+
+/** Insert an ai_feedback row. No-op when flag is off. */
+export async function recordAiFeedback(data: AiFeedbackData): Promise<void> {
+  if (!USE_SUPABASE) return;
+  const db = serviceClient();
+  await db.from("ai_feedback").insert({
+    writing_submission_id: data.writingSubmissionId,
+    provider: "anthropic",
+    model: data.model,
+    score: data.score,
+    feedback_json: data.feedbackJson,
+    feedback_text: data.feedbackText ?? null,
+  });
+}
+
+export type SpeakingAttemptData = {
+  stepAttemptId: string;
+  userId: string;
+  languageId: string;
+  promptText: string;
+  expectedText?: string;
+};
+
+/** Insert a speaking_attempts row; returns the new row id. No-op when flag is off. */
+export async function recordSpeakingAttempt(data: SpeakingAttemptData): Promise<string | null> {
+  if (!USE_SUPABASE) return null;
+  const db = serviceClient();
+  const id = crypto.randomUUID();
+  await db.from("speaking_attempts").insert({
+    id,
+    step_attempt_id: data.stepAttemptId,
+    user_id: data.userId,
+    language_id: data.languageId,
+    prompt_text: data.promptText,
+    expected_text: data.expectedText ?? null,
+  });
+  return id;
+}
+
+export type PronunciationAssessmentData = {
+  speakingAttemptId: string;
+  locale: string;
+  overallAccuracy?: number;
+  fluencyScore?: number;
+  completenessScore?: number;
+  prosodyScore?: number;
+  wordScores?: unknown;
+  rawProviderJson?: unknown;
+};
+
+/** Insert a pronunciation_assessments row. No-op when flag is off. */
+export async function recordPronunciationAssessment(data: PronunciationAssessmentData): Promise<void> {
+  if (!USE_SUPABASE) return;
+  const db = serviceClient();
+  await db.from("pronunciation_assessments").insert({
+    speaking_attempt_id: data.speakingAttemptId,
+    provider: "azure",
+    locale: data.locale,
+    overall_accuracy: data.overallAccuracy ?? null,
+    fluency_score: data.fluencyScore ?? null,
+    completeness_score: data.completenessScore ?? null,
+    prosody_score: data.prosodyScore ?? null,
+    word_scores: data.wordScores ?? null,
+    raw_provider_json: data.rawProviderJson ?? null,
+  });
+}

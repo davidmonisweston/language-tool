@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { submitLessonAttempt } from "@/lib/logic";
-import { recordStepAttempt } from "@/lib/store";
+import {
+  recordStepAttempt,
+  recordWritingSubmission,
+  recordAiFeedback,
+  recordSpeakingAttempt,
+  recordPronunciationAssessment,
+} from "@/lib/store";
 import { getCurrentUserId } from "@/lib/auth/session";
+import { getDefaultLocale } from "@/lib/languages";
 import { initialState } from "@/lib/data";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
@@ -11,14 +18,71 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const result = await submitLessonAttempt(sessionId, { exerciseId, inputText, inputAudioUrl, audioBase64, latencyMs });
 
-    // Dual-write step attempt to Supabase for authenticated users.
+    // Dual-write to Supabase for authenticated users.
     const userId = await getCurrentUserId();
     if (userId) {
       const exercise = initialState.exercises.find((e) => e.id === exerciseId);
+      const lesson = exercise ? initialState.lessons.find((l) => l.id === exercise.lessonId) : null;
+      const stepAttemptId = crypto.randomUUID();
+
+      // 1. step_attempts row
       await recordStepAttempt(
-        { ...result.attempt, id: crypto.randomUUID(), userId },
+        { ...result.attempt, id: stepAttemptId, userId },
         { lessonAttemptId: sessionId, stepType: exercise?.stepType ?? "unknown" }
       );
+
+      // 2. writing_submissions + ai_feedback for AI-graded exercises
+      if (result.feedback.gradingSource === "anthropic" && exercise) {
+        const languageId = exercise.languageId ?? "nl";
+        const wsId = await recordWritingSubmission({
+          stepAttemptId,
+          userId,
+          languageId,
+          prompt: exercise.prompt,
+          submissionText: inputText ?? "",
+          cefrTarget: lesson?.cefrBand,
+        });
+        if (wsId) {
+          await recordAiFeedback({
+            writingSubmissionId: wsId,
+            model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001",
+            score: result.attempt.correctnessScore,
+            feedbackJson: {
+              hint: result.feedback.hint,
+              explanation: result.feedback.explanation,
+              correctionNote: result.feedback.correctionNote,
+              errors: (result.feedback as unknown as Record<string, unknown>).errors,
+              confirmedTerms: result.feedback.confirmedTerms,
+            },
+            feedbackText: result.feedback.explanation,
+          });
+        }
+      }
+
+      // 3. speaking_attempts + pronunciation_assessments for pronunciation exercises
+      if (result.pronunciationResult && exercise?.pronunciationRef) {
+        const locale = await getDefaultLocale(exercise.languageId ?? "nl");
+        const saId = await recordSpeakingAttempt({
+          stepAttemptId,
+          userId,
+          languageId: exercise.languageId ?? "nl",
+          promptText: exercise.prompt,
+          expectedText: exercise.pronunciationRef,
+        });
+        if (saId) {
+          const pr = result.pronunciationResult;
+          await recordPronunciationAssessment({
+            speakingAttemptId: saId,
+            locale,
+            overallAccuracy: pr.scores.accuracy,
+            fluencyScore: pr.scores.fluency,
+            completenessScore: pr.scores.completeness,
+            prosodyScore: pr.scores.prosody,
+            wordScores: pr.words,
+            rawProviderJson: pr,
+          });
+        }
+      }
     }
 
     return NextResponse.json(result);

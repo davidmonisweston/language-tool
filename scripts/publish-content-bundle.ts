@@ -106,6 +106,42 @@ function collectItems(): ContentRow[] {
   return rows;
 }
 
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+async function upsertVocabItems() {
+  const { languageItems } = initialState;
+  const rows = languageItems.map((item) => ({
+    id: `nl-vocab-${slugify(item.lemma || item.text)}`,
+    language_id: item.languageId ?? "nl",
+    lemma: item.lemma,
+    display_form: item.text,
+    part_of_speech: item.pos || null,
+    translation_en: item.translation || null,
+    audio_url: item.audioUrl || null,
+    tags: item.tags.length ? item.tags : null,
+  }));
+
+  const BATCH = 100;
+  let upserted = 0;
+  for (let i = 0; i < rows.length; i += BATCH) {
+    const batch = rows.slice(i, i + BATCH);
+    const { error } = await db
+      .from("vocab_items")
+      .upsert(batch, { onConflict: "id" });
+    if (error) {
+      console.error("Failed to upsert vocab_items:", error.message);
+      process.exit(1);
+    }
+    upserted += batch.length;
+  }
+  console.log(`✓ Upserted ${upserted} vocab_items`);
+}
+
 async function main() {
   const gitSha = gitShortSha();
   const bundleKey = `nl-core-${gitSha}`;
@@ -118,6 +154,9 @@ async function main() {
     console.log("[dry-run] No changes written.");
     return;
   }
+
+  // Seed vocab_items first (content_items may reference them)
+  await upsertVocabItems();
 
   // Upsert the bundle row
   const { data: bundle, error: bundleErr } = await db

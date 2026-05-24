@@ -279,6 +279,135 @@ export async function recordStepAttempt(
   });
 }
 
+// ── A7.3: FSRS card persistence ──────────────────────────────────────────────
+
+function slugify(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+function reviewStatusToCardState(status: string): string {
+  if (status === "unseen") return "new";
+  if (status === "stable") return "review";
+  if (status === "overdue" || status === "failed") return "relearning";
+  return "learning"; // exposed, recalled_once
+}
+
+export type VocabCardData = {
+  userId: string;
+  vocabItemId: string;  // text ID from vocab_items, e.g. 'nl-vocab-gemeente'
+  languageId: string;
+  stability?: number;
+  difficulty?: number;
+  dueAt?: string;
+  status: string;
+  reviewCount: number;
+  lapseCount: number;
+};
+
+export type ReviewLogData = {
+  userVocabCardId: string;
+  userId: string;
+  grade: number;
+  stabilityBefore?: number;
+  stabilityAfter?: number;
+  difficultyBefore?: number;
+  difficultyAfter?: number;
+  dueBefore?: string;
+  dueAfter?: string;
+};
+
+/**
+ * Upsert a user_vocab_cards row and append a vocab_review_logs entry.
+ * No-op when USE_SUPABASE_STORE is off.
+ * `lemma` is used to derive the vocab_item_id from the naming convention.
+ */
+export async function upsertVocabCard(
+  data: VocabCardData,
+  logData: Omit<ReviewLogData, "userVocabCardId">
+): Promise<void> {
+  if (!USE_SUPABASE) return;
+
+  const db = serviceClient();
+  const now = new Date().toISOString();
+
+  const { data: card, error } = await db
+    .from("user_vocab_cards")
+    .upsert(
+      {
+        user_id: data.userId,
+        language_id: data.languageId,
+        vocab_item_id: data.vocabItemId,
+        state: reviewStatusToCardState(data.status),
+        stability: data.stability ?? null,
+        difficulty: data.difficulty ?? null,
+        due_at: data.dueAt ? new Date(data.dueAt).toISOString() : null,
+        last_reviewed_at: now,
+        review_count: data.reviewCount,
+        lapse_count: data.lapseCount,
+        updated_at: now,
+      },
+      { onConflict: "user_id,vocab_item_id" }
+    )
+    .select("id")
+    .single();
+
+  if (error || !card) return; // best-effort; card may not exist in vocab_items yet
+
+  await db.from("vocab_review_logs").insert({
+    user_vocab_card_id: (card as { id: string }).id,
+    user_id: data.userId,
+    grade: logData.grade,
+    stability_before: logData.stabilityBefore ?? null,
+    stability_after: logData.stabilityAfter ?? null,
+    difficulty_before: logData.difficultyBefore ?? null,
+    difficulty_after: logData.difficultyAfter ?? null,
+    due_before: logData.dueBefore ? new Date(logData.dueBefore).toISOString() : null,
+    due_after: logData.dueAfter ? new Date(logData.dueAfter).toISOString() : null,
+    reviewed_at: now,
+  });
+}
+
+/**
+ * After a lesson step advance, sync changed review schedules for the given
+ * item IDs to user_vocab_cards + append log rows.
+ */
+export async function syncReviewSchedules(
+  userId: string,
+  itemIds: string[],
+  schedules: ReviewSchedule[],
+  grade: number
+): Promise<void> {
+  if (!USE_SUPABASE || itemIds.length === 0) return;
+
+  await Promise.all(
+    itemIds.flatMap((itemId) => {
+      const r = schedules.find((s) => s.itemId === itemId);
+      if (!r) return [];
+      const vocabItemId = `nl-vocab-${slugify(itemId)}`;
+      return upsertVocabCard(
+        {
+          userId,
+          vocabItemId,
+          languageId: "nl",
+          stability: r.stability,
+          difficulty: r.difficulty,
+          dueAt: r.dueAt,
+          status: r.status,
+          reviewCount: r.timesSeen,
+          lapseCount: r.lapsesCount,
+        },
+        {
+          userId,
+          grade,
+          stabilityAfter: r.stability,
+          difficultyAfter: r.difficulty,
+          dueAfter: r.dueAt,
+        }
+      );
+    })
+  );
+}
+
 // ── A6.4: AI grading + pronunciation persistence ─────────────────────────────
 
 export type WritingSubmissionData = {

@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { initialState } from "@/lib/data";
 import { serviceClient } from "@/lib/supabase";
+import type { DailyUsage } from "@/lib/limits";
 import type {
   AppState,
   Attempt,
@@ -508,4 +509,86 @@ export async function recordPronunciationAssessment(data: PronunciationAssessmen
     word_scores: data.wordScores ?? null,
     raw_provider_json: data.rawProviderJson ?? null,
   });
+}
+
+// ── A10: Billing + usage tracking ────────────────────────────────────────────
+
+export type BillableUsageData = {
+  userId?: string;
+  organisationId?: string | null;
+  cohortId?: string | null;
+  service: "anthropic" | "azure" | "openai";
+  model?: string;
+  operation: string;
+  inputUnits?: number;
+  outputUnits?: number;
+  costEstimateGbp: number;
+  relatedTable?: string;
+  relatedId?: string;
+};
+
+/**
+ * Insert one row into billable_usage. Best-effort — never throws;
+ * a billing write failure must not block the learning experience.
+ */
+export async function writeBillableUsage(data: BillableUsageData): Promise<void> {
+  try {
+    const db = serviceClient();
+    await db.from("billable_usage").insert({
+      user_id: data.userId ?? null,
+      organisation_id: data.organisationId ?? null,
+      cohort_id: data.cohortId ?? null,
+      service: data.service,
+      model: data.model ?? null,
+      operation: data.operation,
+      input_units: data.inputUnits ?? null,
+      output_units: data.outputUnits ?? null,
+      cost_estimate_gbp: data.costEstimateGbp,
+      related_table: data.relatedTable ?? null,
+      related_id: data.relatedId ?? null,
+    });
+  } catch {
+    // Intentionally swallowed — see above.
+  }
+}
+
+/**
+ * Query today's and this month's billable_usage counts for cap enforcement.
+ * Returns zero counts on any error (e.g. Supabase not configured locally).
+ */
+export async function getUserDailyUsage(userId: string): Promise<DailyUsage> {
+  const zero: DailyUsage = {
+    gradingCalls: 0,
+    pronunciationCalls: 0,
+    conversationCalls: 0,
+    costGbpToday: 0,
+    costGbpThisMonth: 0,
+  };
+
+  try {
+    const db = serviceClient();
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+
+    const { data } = await db
+      .from("billable_usage")
+      .select("operation, cost_estimate_gbp, occurred_at")
+      .eq("user_id", userId)
+      .gte("occurred_at", monthStart);
+
+    if (!data) return zero;
+
+    const todayRows = data.filter((r: { occurred_at: string }) => r.occurred_at >= todayStart);
+
+    return {
+      gradingCalls: todayRows.filter((r: { operation: string }) => r.operation === "rubric_grading").length,
+      pronunciationCalls: todayRows.filter((r: { operation: string }) => r.operation === "pronunciation").length,
+      conversationCalls: todayRows.filter((r: { operation: string }) => r.operation === "conversation_grading").length,
+      costGbpToday: todayRows.reduce((sum: number, r: { cost_estimate_gbp: number }) => sum + (r.cost_estimate_gbp ?? 0), 0),
+      costGbpThisMonth: data.reduce((sum: number, r: { cost_estimate_gbp: number }) => sum + (r.cost_estimate_gbp ?? 0), 0),
+    };
+  } catch {
+    return zero;
+  }
 }

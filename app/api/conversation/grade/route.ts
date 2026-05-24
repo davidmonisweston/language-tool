@@ -4,6 +4,7 @@ import { readState, writeState, recordStepAttempt } from "@/lib/store";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { DEMO_USER_ID } from "@/lib/data";
 import { Attempt, FeedbackEvent } from "@/lib/types";
+import { CapExceededError } from "@/lib/limits";
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,7 +17,14 @@ export async function POST(request: NextRequest) {
       requiredWords?: string[];
     };
 
-    const grade = await gradeConversation(transcript, scenario, targetGrammarNote, requiredWords);
+    const userId = await getCurrentUserId();
+    const grade = await gradeConversation(
+      transcript,
+      scenario,
+      targetGrammarNote,
+      requiredWords,
+      userId ? { userId } : undefined
+    );
 
     const state = await readState();
     const learnerText = transcript.filter(m => m.role === "learner").map(m => m.text).join(" | ");
@@ -59,7 +67,6 @@ export async function POST(request: NextRequest) {
     await writeState(state);
 
     // Dual-write step attempt to Supabase for authenticated users.
-    const userId = await getCurrentUserId();
     if (userId) {
       await recordStepAttempt(
         { ...attempt, id: crypto.randomUUID(), userId },
@@ -69,6 +76,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ attempt, feedback });
   } catch (error) {
+    if (error instanceof CapExceededError) {
+      return NextResponse.json(
+        { error: error.learnerMessage, errorCode: error.errorCode, resetsAt: error.resetsAt?.toISOString() },
+        { status: 429 }
+      );
+    }
     const message = error instanceof Error ? error.message : "Grading failed";
     return NextResponse.json({ error: message }, { status: 500 });
   }

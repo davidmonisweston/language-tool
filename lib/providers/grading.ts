@@ -7,9 +7,17 @@ import {
   hasAnthropicRubricSupport,
   answerFeedbackQuestionWithAnthropic,
   parseRubricToolResponse,
+  RUBRIC_PROMPT_ID,
+  RUBRIC_PROMPT_VERSION,
+  FEEDBACK_EXPLAIN_PROMPT_ID,
+  FEEDBACK_EXPLAIN_PROMPT_VERSION,
 } from "@/lib/providers/adapters/anthropic";
 import { gradeConversation as gradeConversationOpenAI } from "@/lib/providers/adapters/openai";
 import { isMockEnabled, mockRubricGrade, mockConversationGrade } from "@/lib/providers/adapters/mock";
+import { getPrompt } from "@/prompts/index";
+import { computeAnthropicCost, estimateTokens } from "@/lib/providers/pricing";
+import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
+import { checkUserCap, CapExceededError } from "@/lib/limits";
 
 export type { RubricEvaluation } from "@/lib/providers/adapters/anthropic";
 export type { ConversationMessage } from "@/lib/providers/adapters/openai";
@@ -17,30 +25,99 @@ export type { ConversationMessage } from "@/lib/providers/adapters/openai";
 // Re-export pure helpers consumed by tests and routes.
 export { hasAnthropicRubricSupport, parseRubricToolResponse };
 
+type GradingOpts = { userId?: string; organisationId?: string | null; cohortId?: string | null };
+
 export async function gradeWithRubric(
   exercise: Exercise,
-  learnerInput: string
+  learnerInput: string,
+  opts?: GradingOpts
 ): Promise<ReturnType<typeof evaluateRubricWithAnthropic>> {
   if (isMockEnabled()) return mockRubricGrade(exercise, learnerInput);
-  // TODO A10: write billable_usage row here before returning
-  return evaluateRubricWithAnthropic(exercise, learnerInput);
+
+  if (opts?.userId) {
+    const usage = await getUserDailyUsage(opts.userId);
+    const cap = checkUserCap(usage, "grading_daily");
+    if (!cap.allowed) {
+      throw new CapExceededError(
+        "cap_grading_daily",
+        "You have reached your daily limit for writing feedback. Your limit resets tomorrow.",
+        cap.resetsAt
+      );
+    }
+    const costCap = checkUserCap(usage, "cost_monthly");
+    if (!costCap.allowed) {
+      throw new CapExceededError(
+        "cap_cost_monthly",
+        "You have reached your monthly usage limit. Please contact support."
+      );
+    }
+  }
+
+  const result = await evaluateRubricWithAnthropic(exercise, learnerInput);
+
+  if (opts?.userId) {
+    const system = getPrompt(RUBRIC_PROMPT_ID, RUBRIC_PROMPT_VERSION).template;
+    const userPayload = JSON.stringify({
+      prompt: exercise.prompt,
+      expectedOutputs: exercise.expectedOutputs,
+      learnerInput,
+    });
+    const inputTokens = estimateTokens(system + userPayload);
+    const outputTokens = 200; // conservative estimate; max_tokens is 400
+    const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
+    await writeBillableUsage({
+      userId: opts.userId,
+      organisationId: opts.organisationId,
+      cohortId: opts.cohortId,
+      service: "anthropic",
+      model,
+      operation: "rubric_grading",
+      inputUnits: inputTokens,
+      outputUnits: outputTokens,
+      costEstimateGbp: computeAnthropicCost(model, inputTokens, outputTokens),
+    });
+  }
+
+  return result;
 }
 
-export async function explainFeedback(payload: {
-  exercise: Exercise;
-  learnerInput: string;
-  feedback: FeedbackEvent;
-  question: string;
-}): Promise<string> {
+export async function explainFeedback(
+  payload: {
+    exercise: Exercise;
+    learnerInput: string;
+    feedback: FeedbackEvent;
+    question: string;
+  },
+  opts?: GradingOpts
+): Promise<string> {
   if (isMockEnabled()) return "[MOCK] Explanation not available in mock mode.";
-  // TODO A10: write billable_usage row here before returning
-  return answerFeedbackQuestionWithAnthropic(payload);
+
+  const result = await answerFeedbackQuestionWithAnthropic(payload);
+
+  if (opts?.userId) {
+    const system = getPrompt(FEEDBACK_EXPLAIN_PROMPT_ID, FEEDBACK_EXPLAIN_PROMPT_VERSION).template;
+    const inputTokens = estimateTokens(system + payload.question + payload.learnerInput);
+    const outputTokens = 150;
+    const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
+    await writeBillableUsage({
+      userId: opts.userId,
+      organisationId: opts.organisationId,
+      cohortId: opts.cohortId,
+      service: "anthropic",
+      model,
+      operation: "feedback_explain",
+      inputUnits: inputTokens,
+      outputUnits: outputTokens,
+      costEstimateGbp: computeAnthropicCost(model, inputTokens, outputTokens),
+    });
+  }
+
+  return result;
 }
 
 export async function gradeConversation(
   ...args: Parameters<typeof gradeConversationOpenAI>
 ): ReturnType<typeof gradeConversationOpenAI> {
   if (isMockEnabled()) return mockConversationGrade();
-  // TODO A10: write billable_usage row here before returning
   return gradeConversationOpenAI(...args);
 }

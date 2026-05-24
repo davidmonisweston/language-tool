@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getConversationOpening as getOpeningLine, submitConversationTurn as submitLearnerTurn, ConversationMessage } from "@/lib/providers/conversation";
+import { CONVERSATION_MAX_TURNS } from "@/lib/limits";
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,6 +11,14 @@ export async function POST(request: NextRequest) {
       targetGrammarNote?: string;
       isOpening: boolean;
     };
+
+    // A10.4 — Reject sessions that have exceeded the turn limit.
+    if (!isOpening && Array.isArray(history) && history.length >= CONVERSATION_MAX_TURNS) {
+      return NextResponse.json(
+        { error: `Conversation sessions are limited to ${CONVERSATION_MAX_TURNS} turns. Please start a new session.` },
+        { status: 400 }
+      );
+    }
 
     if (isOpening) {
       const result = await getOpeningLine(scenario, "Start the conversation with a natural Dutch greeting and opening question.", targetGrammarNote);

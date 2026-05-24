@@ -695,13 +695,13 @@ export function evaluateExerciseDeterministically(input: string, exercise: Exerc
   return evaluateRubricDeterministically(input, exercise);
 }
 
-async function evaluateExercise(input: string, exercise: Exercise): Promise<ExerciseEvaluation> {
+async function evaluateExercise(input: string, exercise: Exercise, opts?: { userId?: string }): Promise<ExerciseEvaluation> {
   if (exercise.interactionMode === "tap_sound_match" || exercise.interactionMode === "matching") {
     return evaluateExerciseDeterministically(input, exercise);
   }
   if (exercise.scoringMode === "rubric" && exercise.stepType !== "feedback") {
     try {
-      const rubricResult = await evaluateRubricWithAnthropic(exercise, input);
+      const rubricResult = await evaluateRubricWithAnthropic(exercise, input, opts?.userId ? { userId: opts.userId } : undefined);
       if (rubricResult) {
         return rubricResult;
       }
@@ -1264,7 +1264,11 @@ export async function getSessionView(sessionId: string) {
   return { session, lesson, exercises, currentExercise, requiredOrder: CANONICAL_LESSON_STEP_ORDER, languageItems };
 }
 
-export async function submitLessonAttempt(sessionId: string, payload: { exerciseId: string; inputText: string; inputAudioUrl?: string | null; audioBase64?: string | null; latencyMs?: number }) {
+export async function submitLessonAttempt(
+  sessionId: string,
+  payload: { exerciseId: string; inputText: string; inputAudioUrl?: string | null; audioBase64?: string | null; latencyMs?: number },
+  opts?: { userId?: string }
+) {
   const state = await readState();
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Session not found.");
@@ -1276,7 +1280,12 @@ export async function submitLessonAttempt(sessionId: string, payload: { exercise
   let inputTextForGrading = payload.inputText;
 
   if (exercise.pronunciationRef && payload.audioBase64) {
-    const outcome = await assessPronunciation(payload.audioBase64, exercise.pronunciationRef);
+    const outcome = await assessPronunciation(
+      payload.audioBase64,
+      exercise.pronunciationRef,
+      exercise.languageId ?? "nl",
+      opts?.userId ? { userId: opts.userId } : undefined
+    );
     if (outcome.ok) {
       pronunciationResult = outcome.result;
       if (outcome.result.transcript) {
@@ -1287,7 +1296,7 @@ export async function submitLessonAttempt(sessionId: string, payload: { exercise
     }
   }
 
-  const result = await evaluateExercise(inputTextForGrading, exercise);
+  const result = await evaluateExercise(inputTextForGrading, exercise, opts);
 
   if (pronunciationResult && exercise.pronunciationRef) {
     const { passes, weakWords } = scorePronunciationAttempt(pronunciationResult);

@@ -10,16 +10,35 @@ import {
 import { getCurrentUserId } from "@/lib/auth/session";
 import { getDefaultLocale } from "@/lib/languages";
 import { initialState } from "@/lib/data";
+import { CapExceededError, WRITING_MAX_CHARS, AUDIO_MAX_BASE64_BYTES } from "@/lib/limits";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   try {
     const { exerciseId, inputText, inputAudioUrl, audioBase64, latencyMs } = await request.json();
     const { sessionId } = await params;
 
-    const result = await submitLessonAttempt(sessionId, { exerciseId, inputText, inputAudioUrl, audioBase64, latencyMs });
+    // A10.4 — Server-side input size caps
+    if (inputText && inputText.length > WRITING_MAX_CHARS) {
+      return NextResponse.json(
+        { error: `Writing submission exceeds the ${WRITING_MAX_CHARS}-character limit.` },
+        { status: 400 }
+      );
+    }
+    if (audioBase64 && audioBase64.length > AUDIO_MAX_BASE64_BYTES) {
+      return NextResponse.json(
+        { error: "Audio submission is too long. Please record a shorter clip." },
+        { status: 400 }
+      );
+    }
+
+    const userId = await getCurrentUserId();
+    const result = await submitLessonAttempt(
+      sessionId,
+      { exerciseId, inputText, inputAudioUrl, audioBase64, latencyMs },
+      userId ? { userId } : undefined
+    );
 
     // Dual-write to Supabase for authenticated users.
-    const userId = await getCurrentUserId();
     if (userId) {
       const exercise = initialState.exercises.find((e) => e.id === exerciseId);
       const lesson = exercise ? initialState.lessons.find((l) => l.id === exercise.lessonId) : null;
@@ -87,6 +106,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof CapExceededError) {
+      return NextResponse.json(
+        { error: error.learnerMessage, errorCode: error.errorCode, resetsAt: error.resetsAt?.toISOString() },
+        { status: 429 }
+      );
+    }
     const message = error instanceof Error ? error.message : "The lesson server could not grade that answer.";
     const status = message.includes("Session not found") || message.includes("Exercise not found") ? 404 : 500;
     return NextResponse.json({ error: message }, { status });

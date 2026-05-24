@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { synthesizeSpeech as synthesizeDutch } from "@/lib/providers/tts";
+import { getCurrentUserId } from "@/lib/auth/session";
 
 export async function GET(request: NextRequest) {
   const text = request.nextUrl.searchParams.get("text")?.trim();
@@ -14,7 +15,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Phoneme too long" }, { status: 400 });
   }
   const voice = request.nextUrl.searchParams.get("voice") ?? undefined;
-  const result = await synthesizeDutch({ text, phonemeIpa, voice });
+  const userId = await getCurrentUserId();
+  const result = await synthesizeDutch(
+    { text, phonemeIpa, voice },
+    userId ? { userId } : undefined
+  );
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 502 });
   }

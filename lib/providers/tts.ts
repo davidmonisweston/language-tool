@@ -6,13 +6,33 @@ import {
   type TtsOutcome,
 } from "@/lib/providers/adapters/azure-speech";
 import { isMockEnabled, mockTts } from "@/lib/providers/adapters/mock";
+import { computeAzureTtsCost } from "@/lib/providers/pricing";
+import { writeBillableUsage } from "@/lib/store";
 
 export type { TtsOutcome };
 
+type TtsOpts = { userId?: string; organisationId?: string | null; cohortId?: string | null };
+
 export async function synthesizeSpeech(
-  options: Parameters<typeof synthesizeSpeechAzure>[0]
+  options: Parameters<typeof synthesizeSpeechAzure>[0],
+  opts?: TtsOpts
 ): Promise<TtsOutcome> {
   if (isMockEnabled()) return mockTts();
-  // TODO A10: write billable_usage row here before returning
-  return synthesizeSpeechAzure(options);
+
+  const result = await synthesizeSpeechAzure(options);
+
+  if (opts?.userId && result.ok) {
+    const charCount = options.text?.length ?? options.phonemeIpa?.length ?? 0;
+    await writeBillableUsage({
+      userId: opts.userId,
+      organisationId: opts.organisationId,
+      cohortId: opts.cohortId,
+      service: "azure",
+      operation: "tts",
+      inputUnits: charCount,
+      costEstimateGbp: computeAzureTtsCost(charCount),
+    });
+  }
+
+  return result;
 }

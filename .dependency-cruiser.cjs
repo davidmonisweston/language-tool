@@ -17,6 +17,15 @@ module.exports = {
       to: { path: "^@supabase/supabase-js" },
     },
     {
+      // Only lib/supabase-server.ts may import @supabase/ssr.
+      // middleware.ts is exempt (not scanned by depcruise).
+      // All server components and route handlers use lib/supabase-server.ts.
+      name: "no-supabase-ssr-outside-server-adapter",
+      severity: "error",
+      from: { pathNot: "^lib/supabase-server\\.ts$" },
+      to: { path: "^@supabase/ssr" },
+    },
+    {
       // ARCHITECTURE.md: "Components receive data as props — no lib/logic.ts imports"
       // Domain logic must not run inside UI components.
       name: "no-logic-in-components",

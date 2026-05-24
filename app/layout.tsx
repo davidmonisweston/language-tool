@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
 import "@/app/globals.css";
-import { AppShell } from "@/components/app-shell";
 
 const nunito = Nunito({
   subsets: ["latin"],
@@ -11,16 +10,14 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: "Dutch Tutor",
-  description: "Your personal Dutch A1–B1 learning companion.",
+  title: "Dutch Practice Lab",
+  description: "Turn passive Dutch into usable Dutch.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={nunito.variable} suppressHydrationWarning>
-      <body>
-        <AppShell>{children}</AppShell>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

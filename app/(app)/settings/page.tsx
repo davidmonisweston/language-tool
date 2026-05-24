@@ -3,8 +3,9 @@ import { getProfile } from "@/lib/auth/profile";
 import { getActiveDeletionRequest } from "@/lib/auth/deletion";
 import { redirect } from "next/navigation";
 import { ProfileForm, DeletionForm } from "./settings-form";
+import { DEFAULT_BRAND } from "@/lib/config/brand";
 
-export const metadata = { title: "Settings — Dutch Practice Lab" };
+export const metadata = { title: `Settings — ${DEFAULT_BRAND.productName}` };
 
 export default async function SettingsPage() {
   const supabase = await createSupabaseServerClient();

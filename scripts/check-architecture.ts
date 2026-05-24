@@ -29,7 +29,7 @@ const CHECKS: Check[] = [
     description: "serviceClient() may only be imported in lib/supabase.ts (definition), lib/store.ts, lib/auth/*, lib/languages.ts, and scripts/ — not in app/ routes or components (A12.3)",
     pattern: "serviceClient",
     glob: "{lib,app,components}/**/*.{ts,tsx}",
-    allowList: ["lib/supabase.ts", "lib/store.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts", "lib/auth/context.ts", "lib/languages.ts"],
+    allowList: ["lib/supabase.ts", "lib/store.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts", "lib/auth/context.ts", "lib/languages.ts", "lib/config/brand.server.ts", "lib/config/features.server.ts"],
   },
   {
     id: "no_hardcoded_nl_nl_locale",
@@ -79,6 +79,13 @@ const CHECKS: Check[] = [
     pattern: "from \"@/lib/openai/conversation\"",
     glob: "{lib,app,components}/**/*.{ts,tsx}",
     allowList: ["lib/providers/adapters/openai.ts"],
+  },
+  {
+    id: "no_hardcoded_brand_string",
+    description: "\"Dutch Practice Lab\" must only appear in lib/config/brand.ts — use DEFAULT_BRAND.productName or getBrand() everywhere else (A14)",
+    pattern: "Dutch Practice Lab",
+    glob: "{lib,app,components,scripts}/**/*.{ts,tsx}",
+    allowList: ["lib/config/brand.ts"],
   },
   {
     id: "no_matchtarget_outside_types",

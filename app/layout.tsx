@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
 import "@/app/globals.css";
+import { DEFAULT_BRAND } from "@/lib/config/brand";
 
 const nunito = Nunito({
   subsets: ["latin"],
@@ -10,7 +11,7 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: "Dutch Practice Lab",
+  title: DEFAULT_BRAND.productName,
   description: "Turn passive Dutch into usable Dutch.",
 };
 

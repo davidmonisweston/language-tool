@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { signInWithEmail, type AuthFormState } from "@/app/(auth)/actions";
+import { DEFAULT_BRAND } from "@/lib/config/brand";
 
 const initialState: AuthFormState = {};
 
@@ -11,7 +12,7 @@ export default function SignInPage() {
 
   return (
     <div className="auth-card">
-      <h1>Dutch Practice Lab</h1> {/* i18n: brand.productName */}
+      <h1>{DEFAULT_BRAND.productName}</h1>
       <p>Sign in to continue your practice.</p> {/* i18n: */}
 
       {state.sent ? (

@@ -15,7 +15,10 @@
     "validate": "tsx scripts/validate-lessons.ts",
     "arch-check": "depcruise --config .dependency-cruiser.cjs --output-type err lib app components",
     "struct-check": "tsx scripts/check-architecture.ts",
-    "check": "npm run typecheck && npm run lint && npm run validate && npm run arch-check && npm run struct-check && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run validate && npm run arch-check && npm run struct-check && npm run test",
+    "db:push": "supabase db push",
+    "db:reset": "supabase db reset",
+    "db:dump": "supabase db dump --schema public -f supabase/schema.sql"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

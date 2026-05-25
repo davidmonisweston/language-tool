@@ -649,6 +649,44 @@ export function checkViolations(
   }
 
   // -----------------------------------------------------------------
+  // Rule retrieval-1: retrieval prompts containing ___ must name the recall target.
+  //
+  // A prompt like "Complete: 'Ik ben naar de winkel ___.' " tells the learner to
+  // fill a blank but gives no cue about WHAT knowledge to retrieve. Learners need
+  // to know whether they are recalling a past participle, a modal verb, a pronoun, etc.
+  //
+  // A prompt is considered well-specified if it:
+  //   (a) contains a question mark (the question itself frames the recall target), OR
+  //   (b) starts with a concept-naming instruction verb (Schrijf, Vertaal, Noem,
+  //       Hoe, Welk, Wat, Gebruik, Vul, Geef, Beschrijf, Recall …), OR
+  //   (c) contains an explicit grammatical concept word in the prompt text.
+  //
+  // Prompts that start with "Complete:" or "Fill" and contain ___ but satisfy none
+  // of the above are flagged.
+  // -----------------------------------------------------------------
+  const RETRIEVAL_GOOD_OPENER_RE =
+    /^(schrijf|vertaal|noem|hoe|welk|wat|gebruik|vul|geef|beschrijf|recall|type the dutch|translate|give|name|write|which)\b/i;
+  const RETRIEVAL_CONCEPT_WORD_RE =
+    /voltooid|perfectum|deelwoord|hulpwerkwoord|bijvoeglijk|voornaamwoord|infinitief|stam|vervoeging|werkwoord|substantief|lidwoord|bijwoord|modal|form\b|forme\b|past participle|conjugat/i;
+
+  for (const exercise of exercises) {
+    if (exercise.stepType !== "retrieval") continue;
+    const prompt = exercise.prompt;
+    if (!prompt.includes("___")) continue;
+    const hasQuestion = prompt.includes("?");
+    const hasGoodOpener = RETRIEVAL_GOOD_OPENER_RE.test(prompt.trimStart());
+    const hasConceptWord = RETRIEVAL_CONCEPT_WORD_RE.test(prompt);
+    if (!hasQuestion && !hasGoodOpener && !hasConceptWord) {
+      violations.push({
+        rule: "retrieval_prompt_missing_recall_target",
+        lessonId: exercise.lessonId,
+        exerciseId: exercise.id,
+        detail: `Retrieval prompt with fill-in-blank (___) does not name the recall target. Add a question ("Which auxiliary verb...?") or concept label ("Recall the past participle: ..."). Got: "${prompt}"`,
+      });
+    }
+  }
+
+  // -----------------------------------------------------------------
   // v1 rule 6: Multi-word retrieval variant exercises must be in REQUIRED_TERM_GROUPS
   // -----------------------------------------------------------------
   for (const exercise of exercises) {

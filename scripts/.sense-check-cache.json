@@ -1,0 +1,969 @@
+{
+  "lesson-a2-perfect": {
+    "hash": "b8679933995fe092",
+    "checkedAt": "2026-05-25T11:09:02.295Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-a1-home": {
+    "hash": "31ec3820415dcd56",
+    "checkedAt": "2026-05-25T11:08:43.268Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-b1-identity": {
+    "hash": "6e6adf4b92844904",
+    "checkedAt": "2026-05-25T11:09:15.834Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "noticing",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt is in English ('Which connectors help the writer contrast past and present in the article?'), but this is a noticing exercise for Dutch learners. The prompt should be in Dutch to match the lesson context and the rest of the exercises. This inconsistency may confuse learners about the target language.",
+        "suggestion": "Rewrite in Dutch: 'Welke connectoren helpen de schrijver om verleden en heden te contrasteren in het artikel?'"
+      },
+      {
+        "stepType": "production",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt is in English, inconsistent with the lesson which is taught in Dutch (as evidenced by all other prompts). For an A1–B1 learner, the prompt should be in Dutch.",
+        "suggestion": "Rewrite in Dutch: 'Schrijf 3-4 zinnen waarin je jezelf voorstelt en je huidige dagelijkse routine beschrijft.'"
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer prompt ('Write a short self-introduction for a class forum in a friendly but complete tone') is very similar in scope and structure to the production step immediately before it ('Write 3-4 sentences introducing your background and current routine'). Both ask for self-introduction combining background and present situation. The transfer step does not meaningfully extend or apply the skill to a genuinely new context—it is essentially a repeat of the production task with a slightly different framing.",
+        "suggestion": "Make the transfer step require a distinctly different application: e.g., ask learners to write an introduction for a specific real scenario (job interview, dating app, volunteer form) where the tone or focus differs from the generic forum introduction. This would show genuine transfer of the contrast structure to a new communicative context."
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs is an empty string array. Reflection prompts should have at least a minimal guidance for what constitutes an acceptable response, even if it's open-ended. An empty array may confuse the grading system.",
+        "suggestion": "Add a placeholder like ['moeilijk', 'lastig', 'moeilijkheid'] or a note indicating this is open-ended, so the system knows reflection responses should be accepted if they attempt the task."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-a1-family": {
+    "hash": "d960fc1550b81201",
+    "checkedAt": "2026-05-25T11:09:23.245Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "input",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The step type is 'input', which should present a reading/listening/dialogue passage and ask a comprehension question. However, no input text is provided—the prompt only asks a question about Jana. Learners cannot answer without seeing the passage first.",
+        "suggestion": "Provide the dialogue or text passage about Jana's family before asking 'Hoeveel broers en zussen heeft Jana?'"
+      },
+      {
+        "stepType": "comprehension_task",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The step type 'comprehension_task' is non-standard in this app. Based on the context, this should be 'input' (a reading passage with a comprehension question) or 'noticing' (asking learners to notice information in prior input). No input text is visible here either.",
+        "suggestion": "Either change to 'input' and provide the passage, or confirm that 'comprehension_task' is a valid step type in your system and provide the source text."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt uses '__' as a blank, but the instruction '(jouw bezittelijk voornaamwoord voor ik)' is somewhat awkward phrasing. 'Jouw bezittelijk voornaamwoord voor ik' is understandable but not natural Dutch. More natural would be 'het bezittelijk voornaamwoord voor de eerste persoon' or simply 'voor ik'.",
+        "suggestion": "Simplify to: 'Vul in: '___ broer, ___ moeder, ___ vader' (bezittelijk voornaamwoord voor ik).'"
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs include only the pronouns ('mijn', 'zijn', 'haar'), but the prompt asks for full sentences like 'Mijn/Zijn/Haar [familielid] woont in [stad].' The outputs should reflect complete sentences or at minimum include the full phrase as an example.",
+        "suggestion": "Expand expectedOutputs to include sentence examples: ['Mijn broer woont in Amsterdam.', 'Haar moeder woont in Utrecht.', 'Zijn vader woont in Rotterdam.'] or clarify that keyword matching is acceptable."
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs is an empty string [''], which provides no guidance on what constitutes an acceptable answer. This step asks for open-ended reflection ('Welk familiewoord wil je het meest oefenen?'), but without example outputs, it's unclear how the system will score it.",
+        "suggestion": "Either provide example outputs (e.g., ['broer', 'zus', 'moeder']) or clarify that this is a freeform reflection with no automated scoring."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-a1-home-description": {
+    "hash": "d23383a9d7178add",
+    "checkedAt": "2026-05-25T11:09:33.777Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-a1-modals": {
+    "hash": "eb42f0b2e7c4c562",
+    "checkedAt": "2026-05-25T11:09:48.476Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-a1-word-order": {
+    "hash": "3da2ffe8fa400cfb",
+    "checkedAt": "2026-05-25T11:09:58.638Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-a2-hebben": {
+    "hash": "0a4eee183532bc91",
+    "checkedAt": "2026-05-25T11:10:05.611Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "comprehension_task",
+        "field": "stepType",
+        "severity": "error",
+        "description": "Step type 'comprehension_task' is not a standard step type in this app. Should use 'input' instead (which presents passage + comprehension question).",
+        "suggestion": "Change stepType to 'input'."
+      },
+      {
+        "stepType": "input",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt references 'Roos' and a 'chat', but the input passage itself is not provided in the exercise data. Learners cannot answer without seeing what Roos did. This step needs the reading/listening passage embedded or clearly referenced.",
+        "suggestion": "Include the passage showing Roos's weekend activities, or confirm it appears in the lesson materials immediately before this exercise."
+      },
+      {
+        "stepType": "comprehension_task",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "Same issue: the prompt references Tom and 'the chat', but the input passage is not provided. Learners cannot retrieve information they haven't been shown.",
+        "suggestion": "Include the passage or dialogue where Tom describes his weekend."
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs list ['heb', 'heeft'] doesn't match the prompt fully. The prompt asks for 'één zin' (one sentence about something you did yesterday). The outputs should include at least one complete or near-complete sentence fragment, not just the auxiliary verbs. For consistency with other production tasks, consider what a minimal acceptable answer would be.",
+        "suggestion": "Expand expectedOutputs to include example fragments like ['heb gekocht', 'heb gezien', 'heb gewerkt'] or clarify that just the auxiliary verb is acceptable at this level."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-a2-conditional": {
+    "hash": "fdfc11ba7aa2a8e5",
+    "checkedAt": "2026-05-25T11:10:16.147Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "input",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to recall content from an input passage ('Wat zou Yasmin doen als ze meer tijd had?'), but no input text is provided in the exercise. Learners cannot answer without seeing Yasmin's post or dialogue.",
+        "suggestion": "Include the input text (Yasmin's post or dialogue) before this step, or restructure as a true 'input' step with the passage embedded."
+      },
+      {
+        "stepType": "noticing",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to notice 'twee constructies' (two constructions), but the expected outputs list only two items that appear to be single words/fragments ('zou', 'zou graag'). This is ambiguous. The prompt suggests finding two *different* structures, but it's unclear whether 'zou' and 'zou graag' are meant to be presented as the two constructions, or if the learner should identify them from context. Additionally, without the input text visible in this exercise set, the learner cannot identify these constructions.",
+        "suggestion": "Clarify: are 'zou' and 'zou graag' the answers, or should learners identify other constructions? Ensure the input passage is available so learners can actually notice."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt says 'Hypothetische zin: als ... zou ...' in the hint, but the sentence structure shown ('Als ik meer geld had, ___ ik een reis maken') uses the conditional 'had' (subjunctive), not 'als ... zou ...'. The hint describes a different structure than the one being practiced. This may confuse learners about the exact construction.",
+        "suggestion": "Either align the hint with the sentence ('In een hypothetische zin met als + hadde, gebruik je zou in de hoofdzin'), or adjust the sentence to match the hint."
+      },
+      {
+        "stepType": "production",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expected outputs are very minimal ['zou', 'graag'] for a 2–3 sentence production task. While keyword lists are appropriate, these two fragments don't strongly define acceptable responses. A learner could produce 'Ik zou graag pizza eten en naar de film gaan' (which has zou and graag once) or other valid variations that might not be fully captured. Consider whether additional keyword variants (e.g., 'zou graag', 'zou ... -en') would better define the expected output.",
+        "suggestion": "Optionally expand expectedOutputs to include 'zou graag' and other natural combinations, or accept that the current list is sufficient for scoring."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step asks learners to 'reageer op Yasmins post' (react to Yasmin's post), but no input text has been provided in this exercise set. Learners cannot meaningfully complete a transfer task that depends on comprehending a specific person's original post. Additionally, the transfer asks for a direct response to Yasmin, which is a genuinely different context from the production step (which is personal reflection). However, without the input, this cannot be evaluated properly.",
+        "suggestion": "Ensure the input passage (Yasmin's post) is visible at the beginning of the lesson or referenced clearly in this step."
+      },
+      {
+        "stepType": "reflection",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The reflection prompt is appropriate in tone and task design, but the expectedOutputs ['zou graag'] is very minimal. A true reflection task expects a complete or near-complete personal statement, not just keyword fragments. This may result in incomplete responses being accepted.",
+        "suggestion": "Consider clarifying that full sentences are expected, or accept that keyword-based scoring will be used here."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-a2-mediation": {
+    "hash": "e3a3dce65592f618",
+    "checkedAt": "2026-05-25T11:10:27.676Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-bridge-register": {
+    "hash": "4d0b32d8bab14cd7",
+    "checkedAt": "2026-05-25T11:10:42.982Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "comprehension_task",
+        "field": "stepType",
+        "severity": "error",
+        "description": "comprehension_task is not a standard step type in this codebase. Standard types are: retrieval, input, noticing, focus_on_form, controlled_practice, production, transfer, feedback, reflection, conversation. Use 'input' or 'noticing' instead.",
+        "suggestion": "Change stepType to 'input' (if asking learners to extract information from a passage) or 'noticing' (if asking them to identify patterns in the text)."
+      },
+      {
+        "stepType": "input",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt 'Wat vraagt Sanne in beide berichten? Is het hetzelfde verzoek?' assumes learners have already seen the input text (both messages from Sanne), but no passage is provided in the step itself. If this is meant to follow a previous input, it should be clearer or the passage should be included here.",
+        "suggestion": "Either include the two messages in this step's prompt, or ensure the previous step's input text is explicitly referenced."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The expectedOutputs show matching pairs (e.g., 'Hé / Hoi>Geachte heer/mevrouw,'), but the prompt says 'Koppel elke informele uitdrukking aan het formele equivalent.' The format suggests a matching/pairing task, but this is usually presented with a UI component (two columns, radio buttons, etc.). The prompt should clarify the interaction format or the expectedOutputs should reflect individual keywords rather than pairs.",
+        "suggestion": "Clarify the task format: are learners dragging items, selecting from dropdowns, or typing pairs? Or simplify to ask for individual translations without the arrow notation in expectedOutputs."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step ('Spreek of schrijf nu hetzelfde verzoek als een informeel bericht aan een vriend') is meant to flip the formal email (production step) into an informal message. However, without explicit reference to the actual formal email written in the production step, learners may not understand which verzoek to convert. The prompt assumes continuity that may not be clear.",
+        "suggestion": "Add clarification like 'Take the request from your formal email above and rewrite it informally to a friend:' to make the connection explicit."
+      },
+      {
+        "stepType": "reflection",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The expectedOutputs ['u', 'jij'] are keywords from the rule itself, not learner-produced content. This is a low-confidence scoring pattern for a reflection task. A learner's answer might be 'Je gebruikt u met volwassenen/vreemden en jij met vrienden' — which captures the concept but doesn't match these keywords directly.",
+        "suggestion": "Either accept that keyword scoring is approximate here and include more concept-related keywords ('volwassenen', 'vrienden', 'formeel', 'informeel'), or clarify what form the answer should take."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-bridge-opinion": {
+    "hash": "d381f9de67cf2d87",
+    "checkedAt": "2026-05-25T11:10:48.959Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "controlled_practice",
+        "field": "expectedOutputs",
+        "severity": "error",
+        "description": "The expectedOutputs include incomplete/incorrect responses like 'volgens mij zijn scholen' and 'volgens mij' alone. These are fragments that don't fulfill the task requirement to 'frame the statement as an opinion.' Only the first output ('volgens mij moeten scholen gratis zijn') is a complete, correct answer.",
+        "suggestion": "Keep only complete, correct responses: ['volgens mij moeten scholen gratis zijn']. If you want to accept variations, include full sentences like 'volgens mij, scholen moeten gratis zijn' (with comma variant)."
+      },
+      {
+        "stepType": "production",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs are keyword fragments (opiniephrases and connectors), not sample complete sentences. While fragments are acceptable for scoring, the learner may be unclear about what a 'complete' response looks like. Consider whether a model answer or structural example would help clarify the expectation.",
+        "suggestion": "Add a brief note in the prompt or hint showing a structural example: 'Bijvoorbeeld: Ik vind dat fietsen gezond is, want het is goed voor je lichaam.'"
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs are only opiniephrases, not a full sentence structure. Unlike production (which explicitly asks for 'two connected opinion sentences'), this task asks for 'one opinion about something in your life' but the outputs don't show completeness. It's unclear if a bare phrase like 'ik vind' alone would be accepted or if a full sentence is required.",
+        "suggestion": "Clarify the expectation: either expand expectedOutputs to show a complete sample sentence structure, or make the prompt explicit about length ('Write one complete sentence with an opinion phrase')."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-professional": {
+    "hash": "324c52504f2d798a",
+    "checkedAt": "2026-05-25T11:10:58.090Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-b1-future": {
+    "hash": "cd760d578d6ddff1",
+    "checkedAt": "2026-05-25T11:11:14.638Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-b1-mediation": {
+    "hash": "1281aeb8dc4e2b7f",
+    "checkedAt": "2026-05-25T11:11:25.521Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-b1-work": {
+    "hash": "dd7fcf73bc88bff7",
+    "checkedAt": "2026-05-25T11:11:44.285Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The retrieval prompt does not clearly name the specific concept to recall. It says 'Recall how to write about your work schedule' but then immediately gives the structure template, which turns this into a fill-in-the-blanks task rather than a true retrieval step. The learner is not being asked to retrieve a concept from memory; they are being guided through a structural exercise.",
+        "suggestion": "Reframe as a genuine retrieval question, e.g., 'Recall: Which auxiliary verb do you use when stating a location on a particular day (e.g., 'Op maandag ben ik/werk ik...')? What is the pattern?' Then let the learner retrieve it before providing the template."
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt says 'Vul in' (fill in) and provides the infinitive 'werken' in parentheses, which is good scaffolding. However, the verb form needed is 'werk' (1st person singular present), and the hint says 'Schrijf een complete zin' (write a complete sentence) — but the task is a single-blank fill-in, not a sentence composition. The hint's instruction does not match the task type.",
+        "suggestion": "Either adjust the hint to match the fill-in-the-blank task ('Conjugate the verb to match the subject 'ik''), or expand the prompt to ask for a full sentence composition."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step ('write a message to your manager about a day you want to work from home') is very similar in structure and content to the production step ('write a short email to a colleague about your work schedule'). Both ask for email/message production about location/day and reasons. The main difference is the recipient (manager vs. colleague) and the addition of 'would like' (conditional). This is a minor variation rather than a genuine extension of the skill into a new context.",
+        "suggestion": "Increase the cognitive demand by asking the learner to apply the structure to a genuinely different scenario — for example, writing a formal request with conditional mood, or explaining a recurring weekly pattern with reasons, rather than a near-duplicate of the production task."
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs for the reflection step is an empty string (''), which suggests no specific content is expected. While reflection is open-ended, the absence of any keyword or criterion makes scoring ambiguous. This may cause inconsistency in grading.",
+        "suggestion": "Provide at least minimal keywords or criteria (e.g., ['geleerd', 'oefenen'] or leave expectedOutputs as an empty array [] if truly open-ended), and clarify in scoring logic whether any substantive response counts or if specific vocabulary is expected."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-services": {
+    "hash": "d8a523794feba951",
+    "checkedAt": "2026-05-25T11:11:52.506Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The retrieval prompt does not clearly name what the learner should recall. 'Recall what 'de balie' means' is vague — it asks for a definition OR a sentence, leaving it ambiguous what concept is being targeted. The expectedOutputs suggest only the word itself or a fragment.",
+        "suggestion": "Reframe as: 'Recall the meaning of de balie. What is it? (Hint: think of where you register or receive service.)' or more directly: 'What does de balie mean in a gemeente building?'"
+      },
+      {
+        "stepType": "input",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The step type is labeled 'input', but 'input' is typically a passage-presentation step (reading/listening). Here it appears to be a direct comprehension question about a text that is assumed to have been presented earlier. If this is meant to be a comprehension question tied to an input passage, the step should clarify that or its type may be misnamed. If 'input' is indeed the correct label in this codebase for passage-based comprehension, this is acceptable.",
+        "suggestion": "Verify that the passage is presented before this question. If this is standalone, consider renaming to 'comprehension_task' for consistency with step 3."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "hint",
+        "severity": "warning",
+        "description": "The hint references 'het gemarkeerde B1-woord' (the marked B1 word), but there is no visible marking or indication in the prompt itself of which word should be marked. This risks confusing the learner.",
+        "suggestion": "Either remove the reference to marking, or explicitly highlight the word in the prompt: 'Schrijf de formele aanspreekvorm: \"Heeft ___ een afspraak?\" Gebruik het formele voornaamwoord **u**.'"
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The transfer step does not meaningfully extend beyond the production step. Step 7 (production) already asks the learner to describe a problem and explain what help they need from the gemeente. Step 9 (transfer) asks to write a note with opening times and address — this is a different content task, but it does not apply or extend the *skill* from production in a genuinely new way. Both are writing tasks about municipal services with similar vocabulary requirements.",
+        "suggestion": "Refocus the transfer step to require application of a learned skill (e.g., formal address, requesting help, or understanding service types) in a distinctly new context. For example: 'You are at the municipality counter. Write a short dialogue asking for help with your housing problem using formal address (u).'"
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-health": {
+    "hash": "a7960cbd38db65f1",
+    "checkedAt": "2026-05-25T11:12:00.866Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt does not clearly name the recall target. It asks 'Hoe vraag je in het Nederlands om een afspraak te verzetten?' but then says 'Begin met: Ik moet mijn afspraak...' — the learner must infer they should recall the verb 'verzetten'. A retrieval prompt should explicitly state what concept to recall.",
+        "suggestion": "Rewrite as: 'Herken het werkwoord: welk werkwoord gebruiken we om een afspraak te verplaatsen? Begin met: \"Ik moet mijn afspraak...\"'"
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "error",
+        "description": "This step claims to focus on form but actually asks the learner to identify and list words ('Schrijf beide: ...'). This is more of a matching/identification task, not a form-focused exercise that explains or analyses the grammatical distinction. The prompt doesn't explain what structural difference to focus on.",
+        "suggestion": "Clarify the form focus: 'Verschil in modale hulpwerkwoorden: vergelijk \"Ik wil een afspraak\" (voorkeur/wens) met \"Ik moet mijn afspraak verzetten\" (noodzaak). Welk hulpwerkwoord gebruik je voor welke betekenis?'"
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step ('schrijf nu een bericht om een afspraak bij de tandarts te annuleren') is very similar in structure and context to the production step ('schrijf een kort bericht aan uw huisarts om een afspraak te verzetten'). Both ask for messages about appointment changes; only the professional type (dentist vs GP) and the action (annuleren vs verzetten) differ. This does not constitute genuine transfer to a new context or skill application.",
+        "suggestion": "Create a transfer step that applies the skill in a materially different context, e.g., 'Schrijf nu een telefoongesprek (dialoog) waarbij je mondeling aan de receptionist vraagt om je afspraak te verzetten en je voorkeur uitlegt.' This would transfer the production skill to a new medium (dialogue) or mode (spoken)."
+      },
+      {
+        "stepType": "noticing",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The noticing prompt asks learners to find 'beleefde formuleringen' (polite formulations) in the text, but the expectedOutputs include words like 'goedemiddag' which is a greeting, not a politeness strategy for making a request. The outputs are not clearly aligned with the prompt's stated aim of noticing how politeness is conveyed at the beginning and end of a request.",
+        "suggestion": "Align outputs with the prompt by either (a) refining the prompt to ask for greetings and closings separately, or (b) revising outputs to focus on softening words/phrases like 'kan dat', 'prima', 'liefst' — which better show politeness in the request itself."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-transport": {
+    "hash": "bf25f24d546cb8d3",
+    "checkedAt": "2026-05-25T11:12:11.458Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-b1-learning": {
+    "hash": "286cfd68ed26e771",
+    "checkedAt": "2026-05-25T11:12:18.298Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks the learner to write a Dutch definition, but the expectedOutputs are single words or short phrases ('opleiding', 'studie', 'cursus', 'hogeschool') — not definitions. This mismatch between what is asked and what is accepted creates confusion about the actual retrieval target.",
+        "suggestion": "Either ask learners to 'name what een opleiding is' and accept single words, or ask for a definition and provide full-sentence outputs like 'een studie om een beroep te leren'."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt 'Gebruik 'naast' in een zin: 'Ik doe X naast mijn ___'' is unclear about what form the learner should retrieve or produce. The blank suggests filling in a noun, but the expectedOutputs include 'naast mijn werk' (a full phrase) and 'naast' (the preposition). The retrieval target is ambiguous.",
+        "suggestion": "Clarify: either ask 'What noun follows naast in the phrase from the text?' or 'Recall the preposition and phrase used with work: ___' to make clear what concept is being tested."
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The hint says 'Schrijf een complete zin' but the task only requires filling in a number, not writing a complete sentence. The hint and task don't align, which may confuse learners about the scope of the task.",
+        "suggestion": "Either remove the 'complete zin' instruction from the hint, or explicitly ask for a full sentence in the prompt."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer task is asking learners to write a LinkedIn post, which is a genuine new context. However, the expectedOutputs list ('diploma', 'afgerond', 'bedankt', 'trots', 'hashtag', 'opleiding') are keywords, not a complete model. The hint ('Bedank iemand die je heeft geholpen en gebruik één hashtag') adds specific constraints that narrow the task significantly — this is more like guided production than free transfer.",
+        "suggestion": "Consider whether the hint's prescriptions ('thank someone', 'use one hashtag') are necessary for the transfer task, or if they over-constrain it. If the goal is genuine transfer, allow more freedom in the response structure."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-media": {
+    "hash": "8ae5a6e94beb3eb6",
+    "checkedAt": "2026-05-25T11:12:28.212Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks 'Wat is een 'bron' bij nieuws?' but does not clearly name what concept the learner should recall. It asks for a definition and example, but the retrieval target is unclear — is the learner retrieving the definition of 'bron,' examples of reliable sources, or the concept of source credibility?",
+        "suggestion": "Rename to clarify the recall target: 'Recall: What does 'bron' mean in the context of news? Give one example of a reliable source.'"
+      },
+      {
+        "stepType": "input",
+        "field": "stepType",
+        "severity": "warning",
+        "description": "This step is labeled 'input' but the prompt asks a direct comprehension question ('Wat is het advies...?'). The 'input' step type is meant to present a reading/listening passage and ask a comprehension question about it. The prompt itself does not contain the passage — it assumes the passage has already been presented. If this is intentional (passage was in a prior step), the label is correct, but the exercise sheet does not show the input text itself."
+      },
+      {
+        "stepType": "comprehension_task",
+        "field": "stepType",
+        "severity": "warning",
+        "description": "'comprehension_task' is not a standard step type in the codebase (standard types are: retrieval, input, noticing, focus_on_form, controlled_practice, production, feedback, transfer, reflection). This should be replaced with a standard type, likely 'input' (comprehension question on a passage) or 'noticing' (identifying details in the text)."
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt provides the infinitive form in parentheses ('noemen') and asks the learner to conjugate it. While this is valid controlled practice, the hint ('Schrijf een complete zin') does not scaffold the learner toward the correct form — it just restates what they should do. A better hint would guide the subject-verb agreement or tense required."
+      },
+      {
+        "stepType": "production",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs list contains fragments like 'betrouwbaar,' 'omdat,' 'bron,' etc., which are keywords rather than a model answer. While fragments are acceptable for scoring, the list is very broad and may not effectively constrain scoring. A learner might write 'Dit is een nep-bron omdat er geen naam is' and miss all the keywords. Consider whether this keyword list is precise enough for the task."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer prompt asks the learner to write advice to a friend about recognizing fake news — which is very similar to the production step ('Beoordeel of een nieuwsbron betrouwbaar lijkt en leg uit waarom'). Both ask the learner to apply the same concept (recognizing/assessing news credibility) with minimal contextual difference. A stronger transfer would apply the skill to a genuinely new context (e.g., 'You see a viral social media post. Explain how you would check if it's true')."
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs for the reflection step is an empty string ['']. Reflection steps should have meaningful expected outputs (even if open-ended), such as keywords that might appear in a self-assessment ('geleerd', 'oefenen', 'moeilijk', etc.). An empty list may confuse the scoring system or indicate the step is not fully configured."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-conflict": {
+    "hash": "24ad68a16f97d518",
+    "checkedAt": "2026-05-25T11:12:37.406Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to 'recall the diplomatic opening' but does not clearly name what concept or structure they should retrieve. It assumes they know what 'aanhef' and 'softening phrase' mean without explicitly stating: 'Recall how to write a polite greeting and opening sentence when addressing a problem diplomatically.'",
+        "suggestion": "Rewrite as: 'Recall the polite greeting (aanhef) and opening structure for an email about a problem. Use a softening phrase like \"ik denk dat\" or \"het lijkt erop dat\". What would you write?'"
+      },
+      {
+        "stepType": "retrieval",
+        "field": "hint",
+        "severity": "warning",
+        "description": "The hint 'Gebruik de tekst en uw eigen kennis' (Use the text and your own knowledge) is too vague and generic. It does not guide the learner toward the specific recall target (polite greeting structures and softening phrases).",
+        "suggestion": "Make the hint more specific: 'Think of formal greetings (Dag, Geachte) and softening words (ik denk, het lijkt erop) you've seen in the text.'"
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs list contains only ['ik had begrepen dat'] when the prompt asks learners to 'write a diplomatic sentence with \"ik had begrepen dat...\"'. A sentence should be longer than just the opening phrase — the outputs should include a complete example or at least show what follows the phrase.",
+        "suggestion": "Expand expectedOutputs to include a complete diplomatic sentence, e.g., ['ik had begrepen dat jij de presentatie zou doen', 'ik had begrepen dat je de taak zou overnemen']."
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The prompt asks learners to rewrite a sentence using 'het lijkt erop dat...' as a complete diplomatic sentence, but expectedOutputs contains only fragments ['het lijkt erop dat', 'misschien', 'het lijkt erop']. These fragments don't show the full sentence structure the learner is expected to produce.",
+        "suggestion": "Expand expectedOutputs to include complete sentences, e.g., ['het lijkt erop dat je de presentatie vergeten bent', 'het lijkt erop dat er een misverstand is over de presentatie']."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step asks to 'write a short message to a colleague to clarify a misunderstanding' — which is very similar in context and structure to the production step ('describe a small disagreement at work or home and suggest a solution'). The transfer task should apply the diplomatic language skill to a genuinely different scenario or communication format, not just repeat the same task.",
+        "suggestion": "Differentiate the transfer step: e.g., 'Write a diplomatic response to a colleague's criticism of your work, using softening phrases to clarify your perspective without being defensive' or 'Write a message to a friend (informal) using diplomatic language about a personal conflict.'"
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs for the reflection step is an empty string ['']. Reflection steps should have open-ended outputs that accept varied learner responses, not empty arrays.",
+        "suggestion": "Change expectedOutputs to something like ['geleerd', 'oefenen', 'herhaald'] to indicate the types of content expected without overly constraining the answer."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-opinion": {
+    "hash": "86bfb41498f5e73d",
+    "checkedAt": "2026-05-25T11:12:45.313Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "hint",
+        "severity": "warning",
+        "description": "The hint 'Gebruik de tekst en uw eigen kennis' is vague and doesn't guide the learner toward the specific concept (opinion-expression phrases). It could be more targeted.",
+        "suggestion": "Change to: 'Denk aan manieren om 'ik denk' of 'ik vind' in het Nederlands uit te drukken. Welke inleidingsfrases ken je?'"
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks the learner to write one sentence with 'volgens mij' and one with 'ik vind dat' about the same subject, but the expectedOutputs only list the phrases themselves, not evidence that two full sentences were produced. This creates ambiguity about what constitutes a correct response.",
+        "suggestion": "Either clarify the expectedOutputs to include example sentence structures (e.g., 'volgens mij is X beter omdat Y. Ik vind dat Z omdat W.'), or reframe the prompt to be clearer about the sentence-level requirement."
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt contains a blank ('___') but it's not immediately clear that only the first word should be filled in. The phrasing could be slightly more explicit.",
+        "suggestion": "Change to: 'Vul in: \"___ mij is fietsen beter dan autorijden in de stad.\" (Gebruik het opiniewood uit de tekst.)'"
+      },
+      {
+        "stepType": "production",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs list keywords ('ik vind', 'volgens mij', 'want', 'omdat', 'reden', 'mening') but 'reden' and 'mening' are nouns, not specific phrases to look for. This makes the scoring criteria somewhat loose.",
+        "suggestion": "Consider tightening the outputs to concrete phrases the learner should produce, or add a note that the app should look for evidence of a reason/justification rather than the word 'reden' appearing literally."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer task ('Reageer op Jeroen's post...') is very similar in scope to the production task ('Schrijf twee samenhangende opiniezinnen...'). Both require expressing an opinion with a reason, and the topic (vervoer/stad) may be too close to the earlier context to constitute genuine transfer to a new context.",
+        "suggestion": "Either change the transfer prompt to require application to a genuinely different domain (e.g., food, work, hobbies) or require a different communicative goal (e.g., disagreeing with an opinion, supporting someone else's view, or negotiating)."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-institutions": {
+    "hash": "26cb9471a2d89142",
+    "checkedAt": "2026-05-25T11:12:54.278Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt does not clearly name the recall target. It asks the learner to 'name one service', but doesn't specify WHAT concept they should retrieve (e.g., 'Recall the types of municipal services' or 'Name a municipal service from the lesson').",
+        "suggestion": "Rewrite as: 'Noem één dienst die de gemeente levert. Welke diensten worden in de tekst genoemd?' or 'Hernoem gemeentelijke diensten: paspoort aanvragen, verblijfsvergunning verlengen, of DigiD ophalen. Welke andere diensten ken je?'"
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to fill in a blank with the imperative form of 'meenemen', but the expected output is only ['Neem'], which is incomplete. A fill-in-the-blank task expects a full word or phrase to complete the sentence. 'Neem' alone does not complete '___ uw paspoort mee naar de balie.' — it needs the object or full phrase.",
+        "suggestion": "Either rewrite the prompt to ask 'Welk werkwoord gebruik je in deze opdracht?' (noticing task) or clarify that learners should write 'Neem uw paspoort mee naar de balie' as a complete imperative sentence. Update expectedOutputs to match."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt is vague about what form to produce. It says 'Use 'u moet ... vóór ...' in a sentence about a deadline' but the expectedOutputs only include fragments ['u moet', 'vóór']. It's unclear whether learners should produce a complete sentence or just demonstrate the construction with these keywords.",
+        "suggestion": "Clarify the task: 'Maak een volledige zin met 'u moet ... vóór ...' over een deadline' and ensure expectedOutputs reflect either a full sentence example or clearer fragment guidance (e.g., ['u moet', 'vóór', 'deadline'])."
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs for the reflection step is an empty string array [''], which suggests no specific output is being scored. If this is a free-response reflection, that's appropriate, but the field should clarify that any thoughtful response is acceptable.",
+        "suggestion": "Either leave expectedOutputs empty or add a note like 'any meaningful reflection' to clarify expectations."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-rights": {
+    "hash": "610186b067b77ba0",
+    "checkedAt": "2026-05-25T11:13:05.391Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-b1-culture": {
+    "hash": "3555903fdc7bd6d2",
+    "checkedAt": "2026-05-25T11:13:15.215Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The retrieval prompt does not clearly name the recall target. 'Wat is erfgoed?' asks for a definition, but the learner is not explicitly told WHAT concept or piece of knowledge to retrieve. The follow-up request for an example adds confusion about what the primary recall task is.",
+        "suggestion": "Reframe as: 'Recall the definition of erfgoed (cultural heritage) and give one example from the input text or your own knowledge.' This makes it clear the learner should retrieve both the concept and an example."
+      },
+      {
+        "stepType": "input",
+        "field": "stepType",
+        "severity": "warning",
+        "description": "'input' step type should present a passage and ask a comprehension question about it. This step assumes the passage has already been provided earlier. If this is the first time the grachtengordel UNESCO date appears, the input text should be included in the prompt or it should reference a prior passage explicitly."
+      },
+      {
+        "stepType": "comprehension_task",
+        "field": "stepType",
+        "severity": "warning",
+        "description": "'comprehension_task' is not a standard step type in the codebase (standard types are: retrieval, input, noticing, focus_on_form, controlled_practice, production, transfer, feedback, reflection). If this is meant to be a retrieval or noticing task, the step type should be clarified or changed to a standard type."
+      },
+      {
+        "stepType": "noticing",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The noticing step asks 'In welk jaar en onder welke naam...?' which is a direct factual recall question, not a noticing task. Noticing steps should ask learners to identify or observe something in the input text (e.g., 'Notice the verb form used when UNESCO added the canal belt to the list. What tense is it?'). This step should either be changed to retrieval/input or the prompt should ask what to notice about the language or structure.",
+        "suggestion": "Either change to 'input' step type, or reframe as: 'Notice the date and organization name in the text. What form is used to express when this happened?' to align with the noticing task purpose."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "hint",
+        "severity": "warning",
+        "description": "The hint 'Gebruik het gemarkeerde B1-woord of de constructie uit de tekst' is vague. It doesn't point toward the passive voice construction or the auxiliary verb 'zijn' + past participle structure that the learner needs to retrieve. A clearer hint would directly signal the passive voice rule.",
+        "suggestion": "Revise to: 'Voor passief verleden tijd: zijn + voltooid deelwoord. Wat is het voltooid deelwoord van bouwen?'"
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step is very similar to the production step (both ask to describe a cultural/historical place with similar content requirements: when built, why special). Transfer should require the learner to apply the skill in a genuinely new context or for a new purpose. Describing to a friend is a slight change in audience but does not materially extend the skill beyond the production step.",
+        "suggestion": "Make transfer more distinct: ask learners to write a museum placard, a travel blog post, or an explanation to a non-Dutch speaker (requiring simplified language)—something that requires adaptation of the skill, not just repetition with a different prompt."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-environment": {
+    "hash": "61e29fb6f852d93e",
+    "checkedAt": "2026-05-25T11:13:24.804Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "noticing",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to 'Schrijf de drie eisen...' (write the three demands), which is a production/recall task, not a noticing task. Noticing steps should ask learners to identify or highlight something in the input text (e.g., 'Onderline the three demands in the text' or 'Welke drie eisen vind je in de tekst?'). This step conflates noticing with writing.",
+        "suggestion": "Reframe as: 'Welke drie eisen vind je in de tekst? Onderline ze.' or convert to a different step type like 'input' or 'comprehension_task'."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to write a comparative sentence using 'meer ... dan', but it does not make clear what concept they should recall or understand about this structure. A focus_on_form step should target a specific grammatical form with a clear structural focus, not just ask for an open production task that happens to use that form.",
+        "suggestion": "Reframe as: 'Vul in met 'meer ... dan': Een duurzame buurt is ___ voor het milieu ___ een normale buurt.' or 'Maak een zin met de vergelijkende constructie 'meer ... dan' over duurzaamheid.' to make the structural target explicit."
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "hint",
+        "severity": "warning",
+        "description": "The hint says 'Schrijf een complete zin' (write a complete sentence), but the prompt only asks to fill in one word ('duurzaam, juiste vorm'). This creates confusion: the hint contradicts the task scope.",
+        "suggestion": "Either adjust the prompt to ask for a complete sentence, or adjust the hint to focus on the specific word-form choice: 'Welke vorm van 'duurzaam' past hier: duurzaam, duurzame, duurzamen?'"
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step asks learners to write a reaction to the petition with supporting or opposing views. However, this is not a genuine extension of the production step (which asks for a sustainable idea for the neighborhood with one advantage). Both require open-ended production about sustainability with reasoning. The transfer should apply the skill to a new, clearly distinct context (e.g., responding to a public debate, writing to an authority, or evaluating a different sustainability proposal).",
+        "suggestion": "To create true transfer, ask learners to apply their reasoning skills to a new scenario: e.g., 'Een bedrijf wil zonnepanelen op het dak installeren, maar sommige buurtbewoners zijn tegen. Schrijf een e-mail naar het bedrijf met jouw mening en twee redenen.' This requires applying argumentation skills to a novel, stakeholder-relevant context."
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs for the reflection step are empty (['']). Reflection steps should have meaningful output expectations (even if flexible) to guide what learners should include, such as ['geleerd', 'oefenen'] or similar keywords that indicate scope.",
+        "suggestion": "Add realistic output expectations: ['geleerd', 'oefenen', 'woord', 'grammatica', 'spreken'] or similar to guide what a valid reflection looks like."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-integration": {
+    "hash": "fd55cd7a4b2c9865",
+    "checkedAt": "2026-05-25T11:13:35.872Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [],
+    "status": "clean"
+  },
+  "lesson-pronunciation-sounds": {
+    "hash": "7c97f83cfd5647f1",
+    "checkedAt": "2026-05-25T11:13:45.288Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt does not clearly name what concept to retrieve. It asks learners to 'recall a time-of-day greeting' and 'combine it with Hoe gaat het?' but doesn't explicitly state what they should recall or produce. The learner must infer they should output both the greeting AND the question together, which is ambiguous.",
+        "suggestion": "Revise to: 'Recall the Dutch time-of-day greeting for morning (goedemorgen) and the polite greeting 'Hoe gaat het?' Say them together as a greeting sequence.' Or be more explicit: 'What do you say when greeting someone in the morning in Dutch, followed by asking how they are?'"
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt says 'pair it with the word on the right' but this is an interaction instruction, not a clear explanation of what form/structure is being targeted. The prompt also uses '>' notation (muis>huis) in expectedOutputs without explaining this format to the learner. It's unclear whether the learner should type 'muis huis' or 'muis>huis' or select pairs.",
+        "suggestion": "Clarify the interaction and the format: 'Listen to each sound on the left, then select or type the word on the right that contains the same diphthong (vowel pair). For example: muis and huis both contain 'ui'.'"
+      },
+      {
+        "stepType": "feedback",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt is in Dutch ('Herzie je vorige antwoord...') but the learner has not been instructed in Dutch well enough at this point to understand a complex instruction in Dutch. This is also a generic instruction that doesn't relate to the specific sound lesson. Additionally, 'feedback' is not a standard step type for production practice — this should likely be an 'input' (reading a model) or part of the app's built-in review flow, not a separate exercise step.",
+        "suggestion": "Either remove this step and let the app handle feedback automatically, or replace it with a standard step type. If you want learners to self-review, use English: 'Review your previous answer. Did you focus on the Dutch 'g' sound? Listen again if needed.'"
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The expectedOutputs include words like 'mijn', 'huis', 'goedemorgen', 'nieuw' — these are the same vocabulary used in production and controlled_practice steps above. A genuine transfer task should ask the learner to create sentences with *different* vocabulary or in a *different context*, not just re-use the same words. The transfer does ask for 'your own words', but the expectedOutputs suggest the app still expects the same words.",
+        "suggestion": "Either: (1) remove the word-list expectedOutputs and accept any sentence with at least one 'g' word and one 'ij'/'ui' word, or (2) reframe the transfer to a genuinely new context — e.g., 'Describe your favourite food, hobby, or place using at least one 'g' word and one 'ij'/'ui' word' — and update expectedOutputs to reflect diversity."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-conversation-greetings": {
+    "hash": "5a05d3cd01423387",
+    "checkedAt": "2026-05-25T11:13:49.527Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "conversation",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt asks the learner to 'say where you are going' but doesn't specify whether they should use a real or invented destination. This could lead to varied outputs that don't match the expectedOutputs pattern, which focuses on 'ik ga naar' / 'naar'.",
+        "suggestion": "Consider adding specificity: 'Chat with a Dutch person at the train station. Greet them and say you are going to Amsterdam.' This ensures responses align with the expectedOutputs scoring."
+      },
+      {
+        "stepType": "conversation",
+        "field": "hint",
+        "severity": "warning",
+        "description": "The hint in the first exercise adds 'ask a question back' but this instruction doesn't appear in the original prompt and isn't reflected in the expectedOutputs (which contain no question words). This could confuse the learner about what is actually required.",
+        "suggestion": "Either add 'ask a question back' to the original prompt and add question-related keywords to expectedOutputs, or remove it from the hint to keep it aligned."
+      },
+      {
+        "stepType": "conversation",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The second exercise's expectedOutputs include 'aangenaam' (pleasant/nice), but the prompt doesn't explicitly ask the learner to say this. While 'aangenaam' or 'aangenaam kennis te maken' is a natural formal greeting response, the expectedOutputs should match what the prompt actually requests.",
+        "suggestion": "Either add 'Use the phrase \"aangenaam\" in your introduction' to the prompt, or remove it from expectedOutputs if it's optional."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-origins": {
+    "hash": "cae8b90f02caa2f6",
+    "checkedAt": "2026-05-25T11:22:50.958Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to 'Gebruik 'opgegroeid' in een zin met een tijdsindicator: 'Ik ben [wanneer/waar] opgegroeid.'' This is essentially the same task as the retrieval step (which also asks to produce a sentence with opgegroeid in perfectum). A focus_on_form step should isolate and explicitly target the grammatical structure (perfectum with zijn), not just repeat the retrieval task. The distinction between retrieval and focus_on_form is blurred here.",
+        "suggestion": "Reframe this as a true focus_on_form task that isolates the perfectum structure. For example: 'Conjugeer het werkwoord opgroeien in de perfectum met zijn. Vervolledig: \"Ik ___ in Amsterdam ___.\"' This makes the grammatical form itself the explicit target, not just the sentence production."
+      },
+      {
+        "stepType": "reflection",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The reflection step includes expectedOutputs ['thuis', 'voel me'], but reflection is designed to be open-ended. Having keyword-based scoring for a personal meaning question ('Wat betekent 'thuis' voor jou?') may inadvertently constrain authentic reflection. Learners might feel they need to include those exact words rather than expressing their own understanding.",
+        "suggestion": "Consider removing or minimizing expectedOutputs for reflection steps, or use them only as soft indicators of topic coverage rather than strict requirements. Allow for diverse, genuine answers ('voor mij betekent thuis rust', 'thuis is waar mijn familie is', etc.)."
+      },
+      {
+        "stepType": "production",
+        "field": "hint",
+        "severity": "warning",
+        "description": "The hint suggests using 'maar' or 'toch' to connect past and present, but the prompt does not explicitly ask for this. While the hint is supportive, it introduces a requirement that isn't stated in the prompt itself, which could confuse learners about what is actually required.",
+        "suggestion": "Either add 'Gebruik ook een verbindingswoord zoals maar of toch' to the prompt, or simplify the hint to something more focused like 'Perfectum voor het verleden (ben opgegroeid) en present voor het heden (voel me thuis).'"
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-intro-greetings": {
+    "hash": "fef1ef041b60e3b3",
+    "checkedAt": "2026-05-25T11:27:04.463Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt mixes English and Dutch inconsistently. It starts with a Dutch label but uses English 'vul in' phrasing ('Fill in' would be clearer in English context, or 'Vul in' consistently in Dutch). Minor clarity issue.",
+        "suggestion": "Use consistent language: either 'Begroetingsformule: vul in de vervolgvraag...' or 'Greeting formula: fill in the follow-up question...' (though Dutch is preferable for this level)."
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt is entirely in English, which is inconsistent with the rest of the lesson (which uses Dutch prompts). For an 'Essential greetings' lesson at beginner level, the prompt should be in Dutch to model the target language.",
+        "suggestion": "Rewrite in Dutch: 'Vul in: \"_____, hoe gaat het met jou?\" (gebruik de ochtendgroet)'"
+      },
+      {
+        "stepType": "production",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt is in English, which breaks the Dutch immersion pattern of the lesson. A beginner lesson on greetings should present prompts in Dutch.",
+        "suggestion": "Rewrite in Dutch: 'Schrijf een twee-regelige groetuitwisseling met een buurman. Zeg een groet en stel een vraag.'"
+      },
+      {
+        "stepType": "conversation",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The English prompt in a Dutch lesson (after mostly Dutch prompts) is inconsistent. Additionally, the prompt could be more specific about the context or format expected (e.g., 'in Dutch', 'in a natural tone').",
+        "suggestion": "Rewrite in Dutch: 'Begroet je Nederlandse docent op de eerste ochtend van de les en vraag hoe het met hem/haar gaat.'"
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-b1-ipa": {
+    "hash": "11751d4d8cc2ed89",
+    "checkedAt": "2026-05-25T11:27:14.907Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "retrieval",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The retrieval prompt asks learners to 'recall' and 'write one sentence combining three structures', but it doesn't clearly name WHAT to recall or what the recall target is. The prompt mixes the recall request with a production task (writing a combined sentence). It's unclear whether learners should first recall the three Dutch phrases separately, or whether they're meant to produce a combined sentence directly.",
+        "suggestion": "Restructure as: 'Recall the three Dutch phrases for \"I live in [city]\", \"I work as [job]\", and \"I love [hobby]\". What are they?' Then follow with a separate production or controlled_practice step that asks for the combined sentence."
+      },
+      {
+        "stepType": "noticing",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The noticing prompt asks learners to 'find the sentence in the text that starts with \"Mijn droom is om...\" and note the structure', then also specifies what to look for ('te'). This is overly prescriptive for a noticing step — it tells learners exactly what structure to find rather than asking them to notice the feature themselves. The hint also duplicates the prompt verbatim.",
+        "suggestion": "Revise to a more open noticing prompt: 'Look at the sentence where Nina describes her dream. What structure does she use after \"Mijn droom is om\"? Notice how the infinitive is constructed.' This lets learners notice the feature rather than just locate it."
+      },
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt says 'Gebruik \"dol op zijn\" in een zin over jezelf' but the expectedOutputs only include 'ben dol op' and 'dol op', not 'zijn'. The prompt references the infinitive 'zijn', but the expected output is the conjugated form 'ben'. This mismatch could confuse learners about what form they're meant to produce.",
+        "suggestion": "Clarify the prompt: 'Gebruik \"dol op\" in een zin over jezelf: \"Ik ben dol op ___\"' to align with the expectedOutputs."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step asks learners to 'write your own introduction following Nina's structure' with the same four elements (herkomst → werk/studie → hobby's → droom). While the context (klassenwebsite vs. chat/dialogue) is slightly different, the task structure is almost identical to the production step (which also asks for an introduction with personal details). Transfer should apply the skill in a meaningfully new context or with greater complexity. Here, both steps use the same template and similar length requirements.",
+        "suggestion": "Make the transfer step genuinely extend the production task — for example, ask learners to adapt their introduction for a different audience (e.g., a formal job application, a dating profile, a podcast script) or to add more elaboration and connecting phrases, rather than repeating the same introduction for a different platform."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-bridge-connectors": {
+    "hash": "fdb2bf5fe91eabca",
+    "checkedAt": "2026-05-25T11:27:22.988Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to write two sentences but the expectedOutputs only list the connectors themselves (\"omdat\", \"want\"), not the actual sentences. This mismatch makes it unclear what a complete/correct answer looks like. The learner might produce full sentences but scoring will only match isolated words.",
+        "suggestion": "Either: (1) adjust expectedOutputs to include example sentence structures, or (2) clarify in the prompt that you're only checking for the correct use of the connectors, not full sentence production. Example: 'Schrijf twee zinnen... Zorg dat je beide verbindingswoorden correct gebruikt.'"
+      },
+      {
+        "stepType": "comprehension_task",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs list is quite diverse (\"maar\", \"winter\", \"niet altijd prettig\", \"regent\", \"want het regent\") without clear weighting. It's unclear if learners must mention all of these or if any subset is acceptable. The prompt asks for 'het nadeel' (singular) and the verbindingswoord, but expectedOutputs suggest multiple valid answer formats.",
+        "suggestion": "Clarify which outputs are essential (e.g., the connector 'maar' + the disadvantage concept) versus optional variations. Or revise expectedOutputs to group them: essential keywords vs. acceptable variations."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step asks learners to write about public transport (\"openbaar vervoer in de stad\"), which is thematically different from the lesson input (about cycling). While this is legitimately new context, the task structure (write pros/cons using three connectors) mirrors the production step almost exactly. The cognitive demand and task type are not meaningfully extended.",
+        "suggestion": "Make the transfer task genuinely more demanding: e.g., ask learners to argue a position (not just list pros/cons), or add a secondary constraint like audience awareness ('convince a skeptical friend') or complexity ('use at least one 'hoewel' clause with a subordinate clause inside it')."
+      }
+    ],
+    "status": "flagged"
+  },
+  "lesson-a1-routines": {
+    "hash": "7ec7d7018c6e19c7",
+    "checkedAt": "2026-05-25T11:27:31.856Z",
+    "model": "claude-haiku-4-5-20251001",
+    "issues": [
+      {
+        "stepType": "focus_on_form",
+        "field": "prompt",
+        "severity": "error",
+        "description": "The prompt asks learners to 'schrijf twee zinnen met heeft' but does not clearly specify what linguistic form or structure they should focus on. The instruction 'één over een persoon en één over een ding' gives topic guidance but not form-focused guidance. A focus_on_form step should explicitly target a specific grammatical structure (e.g., 'the third-person singular present tense of hebben').",
+        "suggestion": "Revise to: 'Schrijf twee zinnen waarin je de derde persoon enkelvoud van hebben gebruikt (heeft): één zin over een persoon en één zin over een ding.' This makes the grammatical focus explicit."
+      },
+      {
+        "stepType": "controlled_practice",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The prompt includes parenthetical guidance '(gebruik heeft)' which reduces the cognitive load of the task. While not strictly wrong, it undermines the point of controlled practice, which should require learners to retrieve and apply the form without being told the answer first.",
+        "suggestion": "Remove the parenthetical hint and let learners retrieve the form themselves: 'Vul in: \"De directeur ___ vandaag drie afspraken.\"'"
+      },
+      {
+        "stepType": "production",
+        "field": "expectedOutputs",
+        "severity": "warning",
+        "description": "The expectedOutputs list only ['heeft'], but the prompt asks for 'twee zinnen' (two sentences) in present tense about a busy day. The scoring should capture that learners are expected to produce at least two sentences and multiple instances of the target form, not just a single occurrence of 'heeft'.",
+        "suggestion": "Expand expectedOutputs to reflect the full task: ['heeft', 'twee zinnen'] or provide keyword examples of what a complete response might contain."
+      },
+      {
+        "stepType": "transfer",
+        "field": "prompt",
+        "severity": "warning",
+        "description": "The transfer step asks learners to write a message to a friend explaining why they cannot meet today, mentioning what a family member has. While this is a genuine extension beyond the production task (moving from 'a busy day of a person' to a social context with a reason), the hint almost fully scaffolds the answer ('\"[naam] heeft [afspraak/vergadering/sport].\"'), which reduces the cognitive stretch of transfer.",
+        "suggestion": "Simplify the hint to point toward the concept without scaffolding the sentence structure: 'Gebruik het werkwoord hebben om uit te leggen wat je familielid moet doen.'"
+      }
+    ],
+    "status": "flagged"
+  }
+}

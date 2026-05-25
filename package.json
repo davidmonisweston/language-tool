@@ -26,7 +26,8 @@
     "test:store": "cross-env RUN_INTEGRATION_TESTS=true USE_SUPABASE_STORE=true vitest run tests/store/store.test.ts",
     "test:integration": "cross-env RUN_INTEGRATION_TESTS=true USE_SUPABASE_STORE=true vitest run tests/rls tests/store scripts/check-schema.test.ts",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "validate:ai": "tsx scripts/sense-check-exercises.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

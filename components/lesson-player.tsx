@@ -843,6 +843,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       }
       const data = await response.json();
       setFeedback(data.feedback);
+      setFeedbackAnswer("");
+      setFeedbackQuestion("");
       setUserGrade(data.feedback?.retryRequested ? 1 : 3);
       setPronunciationResult(data.pronunciationResult ?? null);
       setPronunciationError(data.pronunciationError ?? null);

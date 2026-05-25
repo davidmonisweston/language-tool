@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { StartLessonButton } from "@/components/start-lesson-button";
-import { QuickStartButton } from "@/components/quick-start-button";
 import { getDashboard } from "@/lib/logic";
 import { requireAuth } from "@/lib/auth/session";
 
@@ -48,10 +47,7 @@ export default async function DashboardPage({
           </div>
           <StartLessonButton />
         </div>
-        <div className="row wrap" style={{ marginTop: 16, gap: 10 }}>
-          <QuickStartButton lessonId="lesson-pronunciation-sounds" label="🎤 Pronunciation practice" />
-          <QuickStartButton lessonId="lesson-conversation-greetings" label="💬 Live conversation" />
-        </div>
+
       </section>
 
       {dashboard.activeSession && (

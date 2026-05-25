@@ -410,6 +410,8 @@ export default async function AdminDashboardPage() {
 
   const totalDeletionRequests = Object.values(stats.deletionRequests).reduce((s, n) => s + n, 0);
 
+  const pendingDeletions = stats.deletionRequests["requested"] ?? 0;
+
   return (
     <div className="page" style={{ maxWidth: 1100 }}>
       <div className="row between">
@@ -422,6 +424,27 @@ export default async function AdminDashboardPage() {
           {new Date(stats.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
         </span>
       </div>
+
+      {pendingDeletions > 0 && (
+        <div style={{
+          background: "var(--warning-bg, #fef9c3)",
+          border: "1px solid var(--warning-border, #fde047)",
+          borderRadius: 8,
+          padding: "12px 16px",
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+        }}>
+          <span style={{ fontSize: "1.1rem" }}>⚠</span>
+          <div>
+            <strong>{pendingDeletions} data deletion {pendingDeletions === 1 ? "request" : "requests"} awaiting processing</strong>
+            <span className="muted small" style={{ marginLeft: 8 }}>
+              GDPR Article 12(3) requires completion within 30 days of <code>requested_at</code>.
+              Follow <code>docs/runbooks/data-deletion.md</code>.
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* ── Top stats ── */}
       <div className="grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>

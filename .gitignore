@@ -10,3 +10,8 @@ data/app-state.json
 
 certificates
 *.pem
+
+# Playwright
+.playwright/
+playwright-report/
+test-results/

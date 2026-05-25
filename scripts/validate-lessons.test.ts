@@ -7,7 +7,8 @@
 
 import { describe, it, expect } from "vitest";
 import { checkViolations } from "@/scripts/validate-lessons";
-import type { Exercise, InstructCard, Lesson } from "@/lib/types";
+import type { Exercise, InstructCard, Lesson, Skill } from "@/lib/types";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
 // Minimal fixture builders
@@ -1121,5 +1122,117 @@ describe("checkViolations — scenario_attempt: real lessons in initialState pas
     for (const rule of scenarioRules) {
       expect(byRule(violations, rule)).toHaveLength(0);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Rule skill-1: unknown_skill_id
+// ---------------------------------------------------------------------------
+
+function makeSkill(id: string): Skill {
+  return {
+    id,
+    languageId: DEFAULT_LANGUAGE_ID,
+    label: `Skill ${id}`,
+    category: "grammar",
+    cefrBand: "A1 Review",
+    description: "Test skill.",
+    examples: ["Example."],
+    prerequisites: [],
+    version: 1,
+  };
+}
+
+describe("checkViolations — rule: unknown_skill_id", () => {
+  it("flags an exercise with a skillId not in the skills registry", () => {
+    const lesson = makeLesson({ id: "lesson-bad-skill", exerciseIds: ["ex-skill"] });
+    const ex = makeExercise({
+      id: "ex-skill",
+      lessonId: "lesson-bad-skill",
+      stepType: "production",
+      prompt: "Write.",
+      skillId: "nl.grammar.does_not_exist",
+    });
+    const knownSkills = [makeSkill("nl.grammar.word_order.v2_main_clause")];
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId, [], [], knownSkills);
+    expect(byRule(violations, "unknown_skill_id")).toHaveLength(1);
+    expect(byRule(violations, "unknown_skill_id")[0].detail).toContain("nl.grammar.does_not_exist");
+  });
+
+  it("flags an exercise with an unknown secondarySkillId", () => {
+    const lesson = makeLesson({ id: "lesson-bad-secondary", exerciseIds: ["ex-sec"] });
+    const ex = makeExercise({
+      id: "ex-sec",
+      lessonId: "lesson-bad-secondary",
+      stepType: "focus_on_form",
+      prompt: "Practise.",
+      skillId: "nl.grammar.word_order.v2_main_clause",
+      secondarySkillIds: ["nl.grammar.nonexistent_secondary"],
+    });
+    const knownSkills = [makeSkill("nl.grammar.word_order.v2_main_clause")];
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId, [], [], knownSkills);
+    expect(byRule(violations, "unknown_skill_id")).toHaveLength(1);
+    expect(byRule(violations, "unknown_skill_id")[0].detail).toContain("nl.grammar.nonexistent_secondary");
+  });
+
+  it("does not flag an exercise with no skillId", () => {
+    const lesson = makeLesson({ id: "lesson-no-skill", exerciseIds: ["ex-noskill"] });
+    const ex = makeExercise({
+      id: "ex-noskill",
+      lessonId: "lesson-no-skill",
+      stepType: "production",
+      prompt: "Write.",
+      // no skillId
+    });
+    const knownSkills = [makeSkill("nl.grammar.word_order.v2_main_clause")];
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId, [], [], knownSkills);
+    expect(byRule(violations, "unknown_skill_id")).toHaveLength(0);
+  });
+
+  it("does not flag an exercise with a valid skillId and secondarySkillIds", () => {
+    const lesson = makeLesson({ id: "lesson-good-skill", exerciseIds: ["ex-goodskill"] });
+    const ex = makeExercise({
+      id: "ex-goodskill",
+      lessonId: "lesson-good-skill",
+      stepType: "focus_on_form",
+      prompt: "Practise.",
+      skillId: "nl.grammar.word_order.v2_main_clause",
+      secondarySkillIds: ["nl.grammar.modal_verbs"],
+    });
+    const knownSkills = [
+      makeSkill("nl.grammar.word_order.v2_main_clause"),
+      makeSkill("nl.grammar.modal_verbs"),
+    ];
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId, [], [], knownSkills);
+    expect(byRule(violations, "unknown_skill_id")).toHaveLength(0);
+  });
+
+  it("does not run skill check when no skills are passed (empty registry)", () => {
+    const lesson = makeLesson({ id: "lesson-skip-skill", exerciseIds: ["ex-skip"] });
+    const ex = makeExercise({
+      id: "ex-skip",
+      lessonId: "lesson-skip-skill",
+      stepType: "production",
+      prompt: "Write.",
+      skillId: "nl.grammar.some_unknown_skill",
+    });
+    // no skills passed → check is skipped
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId, [], [], []);
+    expect(byRule(violations, "unknown_skill_id")).toHaveLength(0);
+  });
+
+  it("real initialState exercises pass the skill check against the real skills registry", async () => {
+    const { initialState } = await import("@/lib/data");
+    const violations = checkViolations(
+      initialState.lessons,
+      initialState.exercises,
+      noTermGroups,
+      [],
+      defaultConvId,
+      [],
+      [],
+      initialState.skills,
+    );
+    expect(byRule(violations, "unknown_skill_id")).toHaveLength(0);
   });
 });

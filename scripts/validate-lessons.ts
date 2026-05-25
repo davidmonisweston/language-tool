@@ -9,7 +9,7 @@ import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
 import type { Strand } from "@/lib/logic";
 import { CANONICAL_LESSON_STEP_ORDER, SCENARIO_ATTEMPT_STEP_ORDER } from "@/lib/types";
-import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern } from "@/lib/types";
+import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Skill } from "@/lib/types";
 
 export type Violation = {
   rule: string;
@@ -59,6 +59,7 @@ export function checkViolations(
   convIdFn: (id: string) => string,
   languageItems: LanguageItem[] = [],
   grammarPatterns: GrammarPattern[] = [],
+  skills: Skill[] = [],
 ): Violation[] {
   const violations: Violation[] = [];
 
@@ -139,6 +140,29 @@ export function checkViolations(
   }
 
   // -----------------------------------------------------------------
+
+  // -----------------------------------------------------------------
+  // Rule skill-1: exercises that declare a skillId must reference a known skill
+  // -----------------------------------------------------------------
+  if (skills.length > 0) {
+    const skillIdSet = new Set(skills.map((s) => s.id));
+    for (const ex of exercises) {
+      const allDeclared = [
+        ...(ex.skillId ? [ex.skillId] : []),
+        ...(ex.secondarySkillIds ?? []),
+      ];
+      for (const sid of allDeclared) {
+        if (!skillIdSet.has(sid)) {
+          violations.push({
+            rule: "unknown_skill_id",
+            lessonId: ex.lessonId,
+            exerciseId: ex.id,
+            detail: `Skill "${sid}" is not in the skills registry`,
+          });
+        }
+      }
+    }
+  }
 
   // Build exercise map for fast lookup
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
@@ -799,7 +823,7 @@ export function checkViolations(
 // ---------------------------------------------------------------------------
 
 function main() {
-  const { exercises, lessons, languageItems, grammarPatterns } = initialState;
+  const { exercises, lessons, languageItems, grammarPatterns, skills } = initialState;
   const violations = checkViolations(
     lessons,
     exercises,
@@ -808,6 +832,7 @@ function main() {
     lessonConvId,
     languageItems,
     grammarPatterns,
+    skills,
   );
 
   if (violations.length === 0) {

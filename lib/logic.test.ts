@@ -242,6 +242,9 @@ function makeDashboardState(overrides: {
     errorProfiles: [],
     canDoStatements: overrides.canDos ?? [],
     placementTasks: [],
+    skills: [],
+    scenarios: [],
+    scenarioChunks: [],
   };
 }
 
@@ -403,6 +406,9 @@ function makeAdvanceState(overrides: {
     errorProfiles: [],
     canDoStatements: [],
     placementTasks: [],
+    skills: [],
+    scenarios: [],
+    scenarioChunks: [],
   };
 }
 
@@ -574,6 +580,9 @@ function makeState(schedules: ReviewSchedule[] = []): AppState {
     errorProfiles: [],
     canDoStatements: [],
     placementTasks: [],
+    skills: [],
+    scenarios: [],
+    scenarioChunks: [],
   };
 }
 
@@ -859,6 +868,9 @@ function makeSequencerState(
     errorProfiles: [],
     canDoStatements: [],
     placementTasks: [],
+    skills: [],
+    scenarios: [],
+    scenarioChunks: [],
   };
 }
 

@@ -1,4 +1,6 @@
 import { AppState, CEFRBand, CanDoStatement, CourseSection, Exercise, GrammarPattern, LanguageItem, Lesson, LessonGenre, LessonIntro, PassageType, PlacementTask, UserProfile } from "@/lib/types";
+import { skills } from "@/lib/skills";
+import { scenarios, scenarioChunks } from "@/lib/scenarios";
 
 type LessonSeed = {
   id: string;
@@ -2673,6 +2675,7 @@ const borrelLesson: Lesson = {
   title: "At the borrel: your first week at work",
   cefrBand: "B1 Bridge",
   lessonGenre: "scenario_attempt",
+  scenarioId: "nl.scenario.borrel",
   chapterLabel: "B1 Chapter 2: Work, study, and professional routines",
   targetSkills: ["speaking", "writing"],
   prerequisiteTags: ["work", "integration"],
@@ -2695,6 +2698,7 @@ const huisartsLesson: Lesson = {
   title: "At the GP: booking an appointment",
   cefrBand: "B1 Bridge",
   lessonGenre: "scenario_attempt",
+  scenarioId: "nl.scenario.huisarts",
   chapterLabel: "B1 Chapter 4: Health, wellbeing, and appointments",
   targetSkills: ["speaking", "writing"],
   prerequisiteTags: ["health", "services"],
@@ -2717,6 +2721,7 @@ const dinerLesson: Lesson = {
   title: "Family dinner: how long have you lived here?",
   cefrBand: "B1 Bridge",
   lessonGenre: "scenario_attempt",
+  scenarioId: "nl.scenario.familie_diner",
   chapterLabel: "B1 Chapter 8: Social relationships and conflict",
   targetSkills: ["speaking", "writing"],
   prerequisiteTags: ["identity", "integration"],
@@ -2770,6 +2775,8 @@ const borrelExercises: Exercise[] = [
     scoringMode: "rubric",
     targetItemIds: ["item-twee-maanden-geleden", "item-bevalt-goed"],
     hint: "Try to mention when you started and give a positive reaction.",
+    skillId: "nl.function.small_talk",
+    secondarySkillIds: ["nl.lexis.chunks.bevallen", "nl.lexis.chunks.al_duration"],
   },
   {
     id: "borrel-feedback",
@@ -2791,6 +2798,8 @@ const borrelExercises: Exercise[] = [
     scoringMode: "variant",
     targetItemIds: ["item-wen-er-aan"],
     hint: "The structure is: Ik wen er [adverb] aan.",
+    skillId: "nl.lexis.chunks.wennen_aan",
+    secondarySkillIds: ["nl.grammar.er_construction"],
   },
   {
     id: "borrel-controlled-practice",
@@ -2802,6 +2811,8 @@ const borrelExercises: Exercise[] = [
     scoringMode: "exact",
     targetItemIds: ["item-bevalt-goed"],
     hint: "Third-person singular present tense of bevallen.",
+    skillId: "nl.lexis.chunks.bevallen",
+    secondarySkillIds: ["nl.grammar.present_tense.regular"],
   },
   {
     id: "borrel-transfer",
@@ -2814,6 +2825,8 @@ const borrelExercises: Exercise[] = [
     targetItemIds: ["item-wen-er-aan", "item-bevalt-goed"],
     requiredTerms: ["bevalt", "wennen"],
     hint: "Transfer the wennen/bevallen vocabulary to a new social context.",
+    skillId: "nl.function.small_talk",
+    secondarySkillIds: ["nl.lexis.chunks.wennen_aan", "nl.lexis.chunks.bevallen"],
   },
   {
     id: "borrel-speaking",
@@ -2891,6 +2904,8 @@ const huisartsExercises: Exercise[] = [
     scoringMode: "rubric",
     targetItemIds: ["item-afspraak-maken", "item-last-van", "item-gaat-niet-over"],
     hint: "Use 'ik wil een afspraak maken' and describe your complaint.",
+    skillId: "nl.function.describe_health",
+    secondarySkillIds: ["nl.function.make_appointment", "nl.register.formal_u"],
   },
   {
     id: "huisarts-feedback",
@@ -2912,6 +2927,8 @@ const huisartsExercises: Exercise[] = [
     scoringMode: "variant",
     targetItemIds: ["item-last-van"],
     hint: "The structure is: Ik heb last van + [complaint noun].",
+    skillId: "nl.lexis.chunks.last_hebben_van",
+    secondarySkillIds: ["nl.grammar.er_construction"],
   },
   {
     id: "huisarts-controlled-practice",
@@ -2923,6 +2940,8 @@ const huisartsExercises: Exercise[] = [
     scoringMode: "variant",
     targetItemIds: ["item-al-een-week"],
     hint: "Use 'er' as a placeholder or name the complaint directly.",
+    skillId: "nl.lexis.chunks.last_hebben_van",
+    secondarySkillIds: ["nl.lexis.chunks.al_duration", "nl.grammar.er_construction"],
   },
   {
     id: "huisarts-transfer",
@@ -2935,6 +2954,8 @@ const huisartsExercises: Exercise[] = [
     targetItemIds: ["item-afspraak-maken", "item-last-van"],
     requiredTerms: ["afspraak", "last van"],
     hint: "Transfer the 'afspraak maken' and 'last hebben van' chunks to a new context.",
+    skillId: "nl.function.make_appointment",
+    secondarySkillIds: ["nl.lexis.chunks.last_hebben_van", "nl.register.formal_u"],
   },
   {
     id: "huisarts-speaking",
@@ -3012,6 +3033,8 @@ const dinerExercises: Exercise[] = [
     scoringMode: "rubric",
     targetItemIds: ["item-woon-al-drie-jaar", "item-langzaam-wennen", "item-vind-het-fijn"],
     hint: "Tell her how long you've been here and something about how you're settling in.",
+    skillId: "nl.function.express_duration",
+    secondarySkillIds: ["nl.function.express_progress", "nl.lexis.chunks.al_duration"],
   },
   {
     id: "diner-feedback",
@@ -3033,6 +3056,8 @@ const dinerExercises: Exercise[] = [
     scoringMode: "variant",
     targetItemIds: ["item-langzaam-wennen"],
     hint: "The progressive: zijn + aan het + infinitive.",
+    skillId: "nl.grammar.progressive.aan_het",
+    secondarySkillIds: ["nl.lexis.chunks.wennen_aan"],
   },
   {
     id: "diner-controlled-practice",
@@ -3044,6 +3069,8 @@ const dinerExercises: Exercise[] = [
     scoringMode: "exact",
     targetItemIds: ["item-steeds-beter"],
     hint: "'Getting better and better' uses steeds + comparative in Dutch.",
+    skillId: "nl.grammar.comparative.steeds",
+    secondarySkillIds: ["nl.grammar.word_order.subordinate_verb_final"],
   },
   {
     id: "diner-transfer",
@@ -3056,6 +3083,8 @@ const dinerExercises: Exercise[] = [
     targetItemIds: ["item-woon-al-drie-jaar", "item-steeds-beter", "item-vind-het-fijn"],
     requiredTerms: ["al", "wennen", "vind"],
     hint: "Use al + duration in present tense, aan het wennen, and vind het fijn.",
+    skillId: "nl.function.express_duration",
+    secondarySkillIds: ["nl.function.express_progress", "nl.lexis.chunks.al_duration"],
   },
   {
     id: "diner-speaking",
@@ -3131,5 +3160,8 @@ export const initialState: AppState = {
     { id: "err-2", userId: DEMO_USER_ID, errorType: "word_order", frequency: 2, recentExamples: ["Gisteren ik ben thuis gebleven."] }
   ],
   canDoStatements,
-  placementTasks
+  placementTasks,
+  skills,
+  scenarios,
+  scenarioChunks,
 };

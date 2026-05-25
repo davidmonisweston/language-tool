@@ -58,6 +58,45 @@ export const CONTENT_ID_REGEX = /^[a-z]{2}-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-\d{3}$/
 
 export type LessonGenre = "standard" | "classroom_language" | "scenario_attempt";
 
+export type SkillCategory = "grammar" | "lexis" | "pronunciation" | "function" | "register" | "discourse";
+
+export interface Skill {
+  id: string;               // e.g. "nl.grammar.perfect.auxiliary_zijn"
+  languageId: LanguageId;
+  label: string;
+  category: SkillCategory;
+  cefrBand: CEFRBand | "Intro";
+  description: string;
+  examples: string[];
+  prerequisites: string[];  // skill IDs
+  version: number;
+}
+
+export type ScenarioChunkType = "phrase_chunk" | "domain_vocab" | "communicative_frame";
+
+export interface ScenarioChunk {
+  id: string;               // e.g. "nl.scenario.huisarts.chunk.afspraak_maken"
+  scenarioId: string;
+  type: ScenarioChunkType;
+  text: string;
+  englishGloss: string;
+  vocabTier: 0 | 1 | 2 | 3; // 0=function words, 1=core, 2=scenario-functional, 3=specialised
+  targetModes: { recognition: string; production: string };
+  dependsOn: string[];      // skill IDs and other chunk IDs
+  languageId: LanguageId;
+}
+
+export interface Scenario {
+  id: string;               // e.g. "nl.scenario.huisarts"
+  languageId: LanguageId;
+  label: string;
+  description: string;
+  cefrTarget: string;       // entry-level expectation
+  communicativeFunctions: string[];
+  requiredSkills: string[]; // skill IDs
+  version: number;
+}
+
 // Step order for scenario_attempt genre lessons.
 // instruct (situation) → production (first attempt) → feedback → focus_on_form
 // → controlled_practice → transfer (free production) → production (speaking)
@@ -261,6 +300,10 @@ export interface Exercise {
   requiredTerms?: string[];
   // instruct step type only — array of mini-cards the learner advances through
   instructCards?: InstructCard[];
+  // Skill graph linkage (B3). skillId is the primary skill being practiced.
+  // secondarySkillIds are co-practiced or prerequisite skills also activated.
+  skillId?: string;
+  secondarySkillIds?: string[];
 }
 
 export interface ConversationConfig {
@@ -354,6 +397,7 @@ export interface Lesson {
   title: string;
   cefrBand: CEFRBand;
   lessonGenre?: LessonGenre; // defaults to "standard" when absent
+  scenarioId?: string;       // links scenario_attempt lessons to their Scenario definition
   unitIntro?: LessonIntro;
   targetSkills: string[];
   prerequisiteTags: string[];
@@ -472,4 +516,7 @@ export interface AppState {
   errorProfiles: ErrorProfile[];
   canDoStatements: CanDoStatement[];
   placementTasks: PlacementTask[];
+  skills: Skill[];
+  scenarios: Scenario[];
+  scenarioChunks: ScenarioChunk[];
 }

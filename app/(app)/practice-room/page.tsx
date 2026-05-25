@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAuth } from "@/lib/auth/session";
 import { DEFAULT_FEATURES } from "@/lib/config/features";
 import { initialState } from "@/lib/data";
+import { StartLessonButton } from "@/components/start-lesson-button";
 
 export const dynamic = "force-dynamic";
 
@@ -47,13 +47,7 @@ export default async function PracticeRoomPage() {
                     {lesson.targetSkills.join(", ")}
                   </div>
                 </div>
-                <Link
-                  href={`/lessons/${lesson.id}`}
-                  className="button sm"
-                  style={{ flexShrink: 0 }}
-                >
-                  Start →
-                </Link>
+                <StartLessonButton lessonId={lesson.id} label="Start →" />
               </div>
             </li>
           ))}

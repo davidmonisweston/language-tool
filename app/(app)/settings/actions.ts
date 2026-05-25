@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { updateProfile } from "@/lib/auth/profile";
 import { requestDataDeletion, getActiveDeletionRequest } from "@/lib/auth/deletion";
 import { revalidatePath } from "next/cache";
+import { sendDeletionAlert } from "@/lib/email/send";
 
 export type SettingsFormState = { error?: string; success?: string };
 
@@ -41,6 +42,13 @@ export async function requestDeletionAction(
 
   const ok = await requestDataDeletion(user.id);
   if (!ok) return { error: "Could not submit your request. Please try again." };
+
+  // Fire-and-forget admin alert — must not block or throw.
+  sendDeletionAlert({
+    userId: user.id,
+    userEmail: user.email ?? null,
+    requestedAt: new Date().toISOString(),
+  }).catch(() => {});
 
   return { requested: true };
 }

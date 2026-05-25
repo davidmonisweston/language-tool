@@ -5,6 +5,8 @@ import { getCurrentUserId } from "@/lib/auth/session";
 import { DEMO_USER_ID } from "@/lib/data";
 import { Attempt, FeedbackEvent } from "@/lib/types";
 import { handleApiError } from "@/app/_lib/api";
+import { CapExceededError } from "@/lib/limits";
+import { sendCapWarning } from "@/lib/email/send";
 import { emit } from "@/lib/analytics/events";
 import { getRequestContext } from "@/app/_lib/withRequestContext";
 
@@ -85,6 +87,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, attempt, feedback });
   } catch (error) {
+    if (error instanceof CapExceededError) {
+      const userId = await getCurrentUserId().catch(() => null);
+      if (userId) {
+        sendCapWarning({ userId, errorCode: error.errorCode, resetsAt: error.resetsAt }).catch(() => {});
+      }
+    }
     return handleApiError(error);
   }
 }

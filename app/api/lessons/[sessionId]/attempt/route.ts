@@ -14,6 +14,8 @@ import { WRITING_MAX_CHARS, AUDIO_MAX_BASE64_BYTES } from "@/lib/limits";
 import { emit } from "@/lib/analytics/events";
 import { getRequestContext } from "@/app/_lib/withRequestContext";
 import { handleApiError, badRequest } from "@/app/_lib/api";
+import { CapExceededError } from "@/lib/limits";
+import { sendCapWarning } from "@/lib/email/send";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   try {
@@ -125,12 +127,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
-    // Emit cap_hit analytics event before returning the error response
-    if (error instanceof Error && "errorCode" in error && String((error as { errorCode: unknown }).errorCode).startsWith("cap_")) {
+    if (error instanceof CapExceededError) {
       const userId = await getCurrentUserId().catch(() => null);
       if (userId) {
         const ctx = await getRequestContext(request).catch(() => ({ userId, requestId: undefined, organisationId: null, cohortId: null }));
-        await emit("cap_hit", ctx, { errorCode: (error as { errorCode: string }).errorCode });
+        await emit("cap_hit", ctx, { errorCode: error.errorCode });
+        // Fire-and-forget cap warning email
+        sendCapWarning({ userId, errorCode: error.errorCode, resetsAt: error.resetsAt }).catch(() => {});
       }
     }
     return handleApiError(error);

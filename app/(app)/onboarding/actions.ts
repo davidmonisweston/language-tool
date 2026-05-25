@@ -4,6 +4,8 @@ import { writeUserConsents, type ConsentRow } from "@/lib/store";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { emit } from "@/lib/analytics/events";
 import { redirect } from "next/navigation";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { sendWelcomeEmail } from "@/lib/email/send";
 
 const CONSENT_VERSIONS: Record<ConsentRow["type"], number> = {
   terms: 1,
@@ -42,6 +44,13 @@ export async function recordConsents(
   await emit("onboarding_complete", { userId }, {
     consented: consents.filter(c => c.granted).map(c => c.type),
   });
+
+  // Fire-and-forget welcome email — must complete before redirect() throws.
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user?.email) {
+    await sendWelcomeEmail({ userEmail: user.email });
+  }
 
   redirect("/dashboard");
 }

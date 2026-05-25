@@ -34,6 +34,7 @@ export function runDeterministicChecks(
           communicativeImpact: severityToImpact(m.severity),
           source: "deterministic",
           misconceptionId: m.id,
+          suggestedCorrection: m.repairPrompt,
         });
       }
     } catch {

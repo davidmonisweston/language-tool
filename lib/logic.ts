@@ -13,6 +13,7 @@ export interface DashboardData {
   skillBalance: { reading: number; listening: number; speaking: number; writing: number };
   canDoStatements: CanDoStatement[];
   activeSession: LessonSession | null;
+  nextExercise: NextExercise | null;
 }
 
 export function normalize(text: string) {
@@ -1110,6 +1111,22 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
     speaking: state.lessons.filter((lesson) => lesson.targetSkills.includes("speaking")).length,
     writing: state.lessons.filter((lesson) => lesson.targetSkills.includes("writing")).length
   };
+  const activeSession = state.lessonSessions.find(
+    (session) => session.userId === userId && session.state === "active" && !done.has(session.lessonId)
+  ) ?? null;
+
+  let nextExercise: NextExercise | null = null;
+  try {
+    nextExercise = chooseNextExercise(state, {
+      userId,
+      recentFocusSkillIds: [],
+      hasUndrilledHighSeverityIssue: false,
+      cefrBand: user.currentBand,
+    });
+  } catch {
+    // Non-fatal — dashboard still renders without it
+  }
+
   return {
     user,
     dueReviews,
@@ -1118,7 +1135,8 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
     completedLessons,
     skillBalance,
     canDoStatements: state.canDoStatements,
-    activeSession: state.lessonSessions.find((session) => session.userId === userId && session.state === "active" && !done.has(session.lessonId)) ?? null
+    activeSession,
+    nextExercise,
   };
 }
 
@@ -1139,7 +1157,7 @@ function masteryStatus(mastery: number, evidenceCount: number): MasteryStatus {
   return "unseen";
 }
 
-type SkillUpdateOutcome = "repaired" | "error_unrepaired" | "correct_first_attempt";
+export type SkillUpdateOutcome = "repaired" | "error_unrepaired" | "correct_first_attempt";
 
 export function updateSkillMastery(
   existing: LearnerSkillProgress | undefined,
@@ -1244,6 +1262,73 @@ export function updateScenarioProgress(
     lastPractisedAt: now,
     updatedAt: now,
   };
+}
+
+export type MasteryUpdateResult = {
+  skillProgress: LearnerSkillProgress[];
+  scenarioProgress: LearnerScenarioProgress[];
+  chunkProgress: LearnerChunkProgress[];
+};
+
+/**
+ * Pure function: given a completed exercise and its outcome, computes the
+ * updated mastery state arrays. No I/O — returns new/updated records only.
+ */
+export function computeMasteryUpdates(
+  state: AppState,
+  exercise: Exercise,
+  outcome: { correct: boolean; retried: boolean },
+  userId: string,
+  now: string = new Date().toISOString()
+): MasteryUpdateResult {
+  const skillOutcome: SkillUpdateOutcome =
+    outcome.correct && !outcome.retried ? "correct_first_attempt"
+    : outcome.correct && outcome.retried ? "repaired"
+    : "error_unrepaired";
+
+  const newSkillProgress: LearnerSkillProgress[] = [];
+  const newChunkProgress: LearnerChunkProgress[] = [];
+  const newScenarioProgress: LearnerScenarioProgress[] = [];
+
+  // Skill mastery — primary + secondary skills
+  const skillIds = [
+    ...(exercise.skillId ? [exercise.skillId] : []),
+    ...(exercise.secondarySkillIds ?? []),
+  ];
+  for (const skillId of skillIds) {
+    const existing = state.learnerSkillProgress.find(
+      (p) => p.userId === userId && p.skillId === skillId
+    );
+    newSkillProgress.push(updateSkillMastery(existing, userId, skillId, skillOutcome, now));
+  }
+
+  // Chunk progress — targetItemIds that match a scenario chunk
+  const chunkIds = exercise.targetItemIds.filter((id) =>
+    state.scenarioChunks.some((c) => c.id === id)
+  );
+  const scenarioIds = new Set<string>();
+  const mode = (exercise.stepType === "production" || exercise.stepType === "transfer")
+    ? "production" : "recognition";
+
+  for (const chunkId of chunkIds) {
+    const existing = state.learnerChunkProgress.find(
+      (p) => p.userId === userId && p.scenarioChunkId === chunkId
+    );
+    newChunkProgress.push(updateChunkProgress(existing, userId, chunkId, mode, outcome.correct, now));
+    const chunk = state.scenarioChunks.find((c) => c.id === chunkId);
+    if (chunk) scenarioIds.add(chunk.scenarioId);
+  }
+
+  // Scenario progress — one update per scenario touched
+  const lessonCompleted = exercise.stepType === "reflection";
+  for (const scenarioId of scenarioIds) {
+    const existing = state.learnerScenarioProgress.find(
+      (p) => p.userId === userId && p.scenarioId === scenarioId
+    );
+    newScenarioProgress.push(updateScenarioProgress(existing, userId, scenarioId, lessonCompleted, now));
+  }
+
+  return { skillProgress: newSkillProgress, scenarioProgress: newScenarioProgress, chunkProgress: newChunkProgress };
 }
 
 // ---------------------------------------------------------------------------

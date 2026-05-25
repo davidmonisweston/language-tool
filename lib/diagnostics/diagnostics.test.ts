@@ -89,6 +89,15 @@ describe("runDeterministicChecks", () => {
       expect(issue.confidence).toBe(0.85);
     }
   });
+
+  it("populates suggestedCorrection from misconception repairPrompt", () => {
+    const issues = runDeterministicChecks("ik heb gegaan naar Amsterdam", misconceptions);
+    const matched = issues.find((i) => i.errorTag === "hebben_motion_verb");
+    expect(matched).toBeDefined();
+    const source = misconceptions.find((m) => m.id.endsWith("hebben_motion_verb"));
+    expect(matched?.suggestedCorrection).toBe(source?.repairPrompt);
+    expect(matched?.suggestedCorrection).toBeTruthy();
+  });
 });
 
 // ---------------------------------------------------------------------------

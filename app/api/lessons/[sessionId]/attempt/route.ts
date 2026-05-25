@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
-import { submitLessonAttempt } from "@/lib/logic";
+import { submitLessonAttempt, computeMasteryUpdates } from "@/lib/logic";
 import {
   recordWritingSubmission,
   recordAiFeedback,
   recordSpeakingAttempt,
   recordPronunciationAssessment,
+  getAppStateForUser,
+  upsertMasteryState,
 } from "@/lib/store";
 import { getDefaultLocale, DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { MODELS } from "@/lib/providers/models";
@@ -35,10 +37,11 @@ export const POST = withApiAuth<{ sessionId: string }>(async (request, { params,
       { userId }
     );
 
+    const exercise = initialState.exercises.find((e) => e.id === exerciseId);
+
     // Analytics and extended observability (core attempt already saved inside submitLessonAttempt).
     {
       const ctx = await getRequestContext(request);
-      const exercise = initialState.exercises.find((e) => e.id === exerciseId);
       const lesson = exercise ? initialState.lessons.find((l) => l.id === exercise.lessonId) : null;
       const stepAttemptId = result.attempt.id;
 
@@ -109,6 +112,35 @@ export const POST = withApiAuth<{ sessionId: string }>(async (request, { params,
         score: result.attempt.correctnessScore,
         gradingSource: result.feedback.gradingSource,
       });
+    }
+
+    // B7 — update mastery overlay for authenticated users
+    if (userId && exercise) {
+      try {
+        const appState = await getAppStateForUser(userId);
+        const masteryUpdates = computeMasteryUpdates(
+          appState,
+          exercise,
+          {
+            correct: result.attempt.communicativeSuccess,
+            retried: (result.attempt.retryCount ?? 0) > 0,
+          },
+          userId
+        );
+        if (
+          masteryUpdates.skillProgress.length > 0 ||
+          masteryUpdates.chunkProgress.length > 0 ||
+          masteryUpdates.scenarioProgress.length > 0
+        ) {
+          await upsertMasteryState(userId, {
+            skillProgress: masteryUpdates.skillProgress,
+            scenarioProgress: masteryUpdates.scenarioProgress,
+            chunkProgress: masteryUpdates.chunkProgress,
+          });
+        }
+      } catch {
+        // Mastery update failure must not break the learning experience
+      }
     }
 
     return NextResponse.json({ ok: true, ...result });

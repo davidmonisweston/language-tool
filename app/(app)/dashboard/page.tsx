@@ -111,6 +111,26 @@ export default async function DashboardPage({
         </div>
       </div>
 
+      {dashboard.nextExercise && (
+        <div className="card stack" style={{ borderLeft: "4px solid var(--accent, #63B3ED)" }}>
+          <div className="row between wrap" style={{ gap: 8 }}>
+            <div className="stack" style={{ gap: 4 }}>
+              <h2 style={{ margin: 0 }}>Recommended next</h2>
+              <p className="muted small" style={{ margin: 0 }}>
+                {dashboard.nextExercise.kind === "srs_review" && "Spaced review — reinforce what you've learned"}
+                {dashboard.nextExercise.kind === "repair_drill" && "Drill a specific grammar point you're working on"}
+                {dashboard.nextExercise.kind === "scenario_continue" && "Continue your current scenario"}
+                {dashboard.nextExercise.kind === "transfer_task" && "Apply a skill you've mastered in a new context"}
+                {dashboard.nextExercise.kind === "free_production" && "Open practice — respond naturally"}
+              </p>
+            </div>
+            <Link href="/lessons/current" className="button sm" style={{ flexShrink: 0 }}>
+              Start →
+            </Link>
+          </div>
+        </div>
+      )}
+
       <div className="grid cols-2">
         <div className="card stack">
           <div className="row between">

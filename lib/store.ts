@@ -9,6 +9,9 @@ import type {
   AppState,
   Attempt,
   CEFRBand,
+  LearnerChunkProgress,
+  LearnerScenarioProgress,
+  LearnerSkillProgress,
   LessonSession,
   ReviewSchedule,
   UserProfile,
@@ -235,6 +238,10 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
     })
   );
 
+  const learnerSkillProgress = ((prefs.learnerSkillProgress as LearnerSkillProgress[]) ?? []);
+  const learnerScenarioProgress = ((prefs.learnerScenarioProgress as LearnerScenarioProgress[]) ?? []);
+  const learnerChunkProgress = ((prefs.learnerChunkProgress as LearnerChunkProgress[]) ?? []);
+
   return {
     ...initialState,
     users: [userProfile],
@@ -243,6 +250,9 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
     feedbackEvents: [], // persisted in A6.4
     reviewSchedules,
     errorProfiles: [],
+    learnerSkillProgress,
+    learnerScenarioProgress,
+    learnerChunkProgress,
   };
 }
 
@@ -662,6 +672,55 @@ export async function writeBillableUsage(data: BillableUsageData): Promise<void>
   } catch {
     // Intentionally swallowed — see above.
   }
+}
+
+export type MasteryStateUpdate = {
+  skillProgress?: LearnerSkillProgress[];
+  scenarioProgress?: LearnerScenarioProgress[];
+  chunkProgress?: LearnerChunkProgress[];
+};
+
+/**
+ * Merges updated mastery records into profiles.preferences.
+ * Uses existing records as the base and overwrites matching IDs.
+ * No-op in non-Supabase mode (the JSON file store has no auth users).
+ */
+export async function upsertMasteryState(
+  userId: string,
+  updates: MasteryStateUpdate
+): Promise<void> {
+  if (!USE_SUPABASE) return;
+  const db = serviceClient();
+  const { data } = await db.from("profiles").select("preferences").eq("id", userId).single();
+  const prefs = (data?.preferences as Record<string, unknown>) ?? {};
+
+  const mergeById = <T extends { id: string }>(existing: T[], incoming: T[]): T[] => {
+    const map = new Map(existing.map((r) => [r.id, r]));
+    for (const r of incoming) map.set(r.id, r);
+    return [...map.values()];
+  };
+
+  const next: Record<string, unknown> = { ...prefs };
+  if (updates.skillProgress?.length) {
+    next.learnerSkillProgress = mergeById(
+      ((prefs.learnerSkillProgress as LearnerSkillProgress[]) ?? []),
+      updates.skillProgress
+    );
+  }
+  if (updates.scenarioProgress?.length) {
+    next.learnerScenarioProgress = mergeById(
+      ((prefs.learnerScenarioProgress as LearnerScenarioProgress[]) ?? []),
+      updates.scenarioProgress
+    );
+  }
+  if (updates.chunkProgress?.length) {
+    next.learnerChunkProgress = mergeById(
+      ((prefs.learnerChunkProgress as LearnerChunkProgress[]) ?? []),
+      updates.chunkProgress
+    );
+  }
+
+  await db.from("profiles").update({ preferences: next }).eq("id", userId);
 }
 
 /**

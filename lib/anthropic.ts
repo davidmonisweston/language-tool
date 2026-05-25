@@ -100,6 +100,7 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     "Add every grammar error to the errors array in the same way.",
     "",
     "STEP 3 — SCORE: set communicativeSuccess=true if the message is understandable and achieves the communicative goal despite any errors found above.",
+    "EXCEPTION: if expectedOutputs is provided and the learner's answer contains a grammatical error that directly contradicts the target form shown (e.g. wrong auxiliary verb, wrong tense, wrong word order when the correct form is explicit in expectedOutputs), set communicativeSuccess=false — the exercise is testing that specific form and using the wrong form is a failure regardless of intelligibility.",
     "Do not penalise minor spelling errors in the score — but they must still be in errors from Step 1.",
     "expectedOutputs shows the target form; if the prompt is open-ended, accept any correct Dutch that achieves the goal.",
     "",

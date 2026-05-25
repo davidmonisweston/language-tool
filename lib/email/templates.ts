@@ -6,6 +6,7 @@ import type { CapErrorCode } from "@/lib/limits";
 
 const PRODUCT = DEFAULT_BRAND.productName;
 const SUPPORT = DEFAULT_BRAND.supportEmail;
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3001").replace(/\/$/, "");
 
 function wrap(body: string): string {
   return `<!DOCTYPE html>
@@ -87,12 +88,12 @@ export function welcomeTemplate(params: {
     <p style="margin:0 0 20px;color:#3f3f46">
       Spaced repetition (SRS) automatically schedules reviews so you don't have to think about what to study — just show up.
     </p>
-    <a href="https://dutchpracticelab.com/dashboard"
+    <a href="${SITE_URL}/dashboard"
        style="display:inline-block;background:#3b82f6;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">
       Go to your dashboard →
     </a>
   `);
-  const text = `Welcome to ${PRODUCT}, ${name}!\n\nYour account is ready. Start a lesson at https://dutchpracticelab.com/dashboard\n\nTips:\n- Practice daily — even 10 minutes compounds.\n- Try conversation mode.\n- SRS handles review scheduling for you.\n`;
+  const text = `Welcome to ${PRODUCT}, ${name}!\n\nYour account is ready. Start a lesson at ${SITE_URL}/dashboard\n\nTips:\n- Practice daily — even 10 minutes compounds.\n- Try conversation mode.\n- SRS handles review scheduling for you.\n`;
   return { subject, html, text };
 }
 
@@ -130,11 +131,11 @@ export function capWarningTemplate(params: {
     <h2 style="margin:0 0 16px;font-size:1.2rem;color:#18181b">${copy.heading}</h2>
     <p style="margin:0 0 12px;color:#3f3f46">${copy.body}</p>
     ${resetNote}
-    <a href="https://dutchpracticelab.com/dashboard"
+    <a href="${SITE_URL}/dashboard"
        style="display:inline-block;background:#3b82f6;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600">
       Back to your dashboard →
     </a>
   `);
-  const text = `${copy.heading}\n\n${copy.body}\n${params.resetsAt ? `Resets on: ${params.resetsAt.toLocaleDateString("en-GB", { dateStyle: "long" })}\n` : ""}\nDashboard: https://dutchpracticelab.com/dashboard`;
+  const text = `${copy.heading}\n\n${copy.body}\n${params.resetsAt ? `Resets on: ${params.resetsAt.toLocaleDateString("en-GB", { dateStyle: "long" })}\n` : ""}\nDashboard: ${SITE_URL}/dashboard`;
   return { subject, html, text };
 }

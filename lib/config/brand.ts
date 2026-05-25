@@ -11,5 +11,5 @@ export type BrandConfig = {
 
 export const DEFAULT_BRAND: BrandConfig = {
   productName: "Dutch Practice Lab",
-  supportEmail: "support@dutchpracticelab.com",
+  supportEmail: "support@informededucation.com",
 };

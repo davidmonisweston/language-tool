@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { skills, SKILL_IDS } from "@/lib/skills";
+import { skills, SKILL_IDS } from "@/content/nl/skills";
 import type { SkillCategory } from "@/lib/types";
-import { scenarios, scenarioChunks } from "@/lib/scenarios";
+import { scenarios, scenarioChunks } from "@/content/nl/scenarios";
 import { initialState } from "@/lib/data";
 
 describe("skills registry — structure", () => {

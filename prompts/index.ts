@@ -7,12 +7,12 @@
 // its language code, no changes needed in call sites that already pass the
 // learner's language.
 
-import { prompt as nlRubricV1 } from "./grading/nl-rubric-v1";
-import { prompt as nlRubricV2 } from "./grading/nl-rubric-v2";
-import { prompt as nlFeedbackExplainV1 } from "./grading/nl-feedback-explain-v1";
-import { prompt as nlConversationGradeV1 } from "./conversation/nl-grade-v1";
-import { prompt as nlConversationTutorSystemV1 } from "./conversation/nl-tutor-system-v1";
-import { prompt as nlConversationRealtimeInstructionsV1 } from "./conversation/nl-realtime-instructions-v1";
+import { prompt as nlRubricV1 } from "../content/nl/prompts/grading/rubric-v1";
+import { prompt as nlRubricV2 } from "../content/nl/prompts/grading/rubric-v2";
+import { prompt as nlFeedbackExplainV1 } from "../content/nl/prompts/grading/feedback-explain-v1";
+import { prompt as nlConversationGradeV1 } from "../content/nl/prompts/conversation/grade-v1";
+import { prompt as nlConversationTutorSystemV1 } from "../content/nl/prompts/conversation/tutor-system-v1";
+import { prompt as nlConversationRealtimeInstructionsV1 } from "../content/nl/prompts/conversation/realtime-instructions-v1";
 
 export type PromptEntry = {
   /** Language-neutral identifier (e.g. "rubric-grading"). */

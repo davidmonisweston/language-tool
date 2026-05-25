@@ -31,6 +31,11 @@ async function ensureStateFile() {
 let _writeLock: Promise<void> = Promise.resolve();
 
 export async function readState(): Promise<AppState> {
+  // In Supabase mode the file store is not used. Callers that still invoke
+  // readState() directly (legacy path) get initialState so the site stays
+  // functional. The proper fix is to migrate those callers to
+  // getAppStateForUser(userId) — tracked in TODO: migrate logic.ts to Supabase store.
+  if (USE_SUPABASE) return migrateState(initialState as unknown as AppState);
   await ensureStateFile();
   const raw = await fs.readFile(statePath, "utf8");
   try {
@@ -46,6 +51,8 @@ export async function readState(): Promise<AppState> {
 }
 
 export async function writeState(state: AppState): Promise<void> {
+  // No-op in Supabase mode — persistence goes through the typed store functions.
+  if (USE_SUPABASE) return;
   await ensureStateFile();
   // Chain onto the current lock so concurrent writes execute one at a time.
   _writeLock = _writeLock.then(() =>

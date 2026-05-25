@@ -2,6 +2,23 @@ const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const AUDIO_MODEL = process.env.OPENAI_AUDIO_MODEL ?? "gpt-4o-audio-preview";
 const TUTOR_VOICE = "nova";
 
+async function callAudioApi(body: Record<string, unknown>) {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = await res.text().catch(() => "");
+    throw new Error(`OpenAI audio API ${res.status}: ${err.slice(0, 200)}`);
+  }
+  const data = await res.json() as Record<string, unknown>;
+  const msg = (data.choices as Array<{ message: Record<string, unknown> }>)?.[0]?.message;
+  const fullText = (msg?.audio as Record<string, unknown>)?.transcript as string ?? "";
+  const audioBase64 = (msg?.audio as Record<string, unknown>)?.data as string ?? "";
+  return { msg, fullText, audioBase64 };
+}
+
 export type ConversationMessage = {
   role: "tutor" | "learner";
   text: string;
@@ -96,23 +113,8 @@ export async function getOpeningLine(
     ],
   };
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const err = await res.text().catch(() => "");
-    throw new Error(`OpenAI audio API ${res.status}: ${err.slice(0, 200)}`);
-  }
-
-  const data = await res.json() as Record<string, unknown>;
-  const msg = (data.choices as Array<{ message: Record<string, unknown> }>)?.[0]?.message;
-  const fullText = (msg?.audio as Record<string, unknown>)?.transcript as string ?? "";
+  const { fullText, audioBase64 } = await callAudioApi(body);
   const { tutorText } = parseTranscript(fullText);
-  const audioBase64 = (msg?.audio as Record<string, unknown>)?.data as string ?? "";
-
   return { tutorText, tutorAudioBase64: audioBase64, learnerTranscript: null };
 }
 
@@ -150,23 +152,8 @@ export async function submitLearnerTurn(
     messages,
   };
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const err = await res.text().catch(() => "");
-    throw new Error(`OpenAI audio API ${res.status}: ${err.slice(0, 200)}`);
-  }
-
-  const data = await res.json() as Record<string, unknown>;
-  const msg = (data.choices as Array<{ message: Record<string, unknown> }>)?.[0]?.message;
-  const fullText = (msg?.audio as Record<string, unknown>)?.transcript as string ?? "";
+  const { fullText, audioBase64 } = await callAudioApi(body);
   const { tutorText, learnerTranscript } = parseTranscript(fullText);
-  const audioBase64 = (msg?.audio as Record<string, unknown>)?.data as string ?? "";
-
   return { tutorText, tutorAudioBase64: audioBase64, learnerTranscript };
 }
 

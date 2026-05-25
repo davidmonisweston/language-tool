@@ -77,12 +77,12 @@ export default async function ProgressPage() {
                 <div className="stack" style={{ gap: 6, marginTop: 4 }}>
                   <p className="small muted" style={{ margin: 0 }}>Lessons</p>
                   <ul className="list" style={{ gap: 4 }}>
-                    {incomplete.map((lesson) => (
-                      <li key={lesson.id} className="list-item" style={{ padding: "8px 12px" }}>
+                    {[...incomplete, ...done].map((lesson) => (
+                      <li key={lesson.id} className="list-item" style={{ padding: "8px 12px", opacity: lesson.completed ? 0.7 : 1 }}>
                         <div className="row between" style={{ gap: 8 }}>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: "0.85rem", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              ⬜ {lesson.title}
+                            <div style={{ fontSize: "0.85rem", fontWeight: lesson.completed ? undefined : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {lesson.completed ? "✅" : "⬜"} {lesson.title}
                             </div>
                             {lesson.targetSkills.length > 0 && (
                               <div className="row" style={{ gap: 4, marginTop: 3, flexWrap: "wrap" }}>
@@ -92,26 +92,7 @@ export default async function ProgressPage() {
                               </div>
                             )}
                           </div>
-                          <QuickStartButton lessonId={lesson.id} label="Start" />
-                        </div>
-                      </li>
-                    ))}
-                    {done.map((lesson) => (
-                      <li key={lesson.id} className="list-item" style={{ padding: "8px 12px", opacity: 0.7 }}>
-                        <div className="row between" style={{ gap: 8 }}>
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: "0.85rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              ✅ {lesson.title}
-                            </div>
-                            {lesson.targetSkills.length > 0 && (
-                              <div className="row" style={{ gap: 4, marginTop: 3, flexWrap: "wrap" }}>
-                                {lesson.targetSkills.map((s) => (
-                                  <span key={s} className="small muted">{skillIcons[s] ?? "•"} {s}</span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                          <QuickStartButton lessonId={lesson.id} label="Revisit" />
+                          <QuickStartButton lessonId={lesson.id} label={lesson.completed ? "Revisit" : "Start"} />
                         </div>
                       </li>
                     ))}

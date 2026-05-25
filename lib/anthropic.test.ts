@@ -11,6 +11,50 @@ import { describe, it, expect } from "vitest";
 import { parseRubricToolResponse } from "@/lib/providers/adapters/anthropic";
 
 // ---------------------------------------------------------------------------
+// Positive-hint guard — communicativeSuccess=false must not surface a
+// positive hint (the bug seen in production: hint="Correct." but grade=false)
+// ---------------------------------------------------------------------------
+
+describe("parseRubricToolResponse — positive hint suppression", () => {
+  const falseSuccessCases = ["Correct.", "Correct", "Good job!", "Well done", "Perfect answer", "Great!", "Nice work", "Excellent"];
+  for (const hint of falseSuccessCases) {
+    it(`suppresses hint "${hint}" when communicativeSuccess=false`, () => {
+      const result = parseRubricToolResponse({
+        correctnessScore: 0.5,
+        communicativeSuccess: false,
+        targetError: "verb_form",
+        hint,
+        explanation: "Used heeft instead of is for a movement verb.",
+      });
+      expect(result.hint).toBeUndefined();
+      expect(result.communicativeSuccess).toBe(false);
+    });
+  }
+
+  it("preserves a positive hint when communicativeSuccess=true", () => {
+    const result = parseRubricToolResponse({
+      correctnessScore: 1,
+      communicativeSuccess: true,
+      targetError: "none",
+      hint: "Correct use of zijn.",
+      explanation: "Perfect.",
+    });
+    expect(result.hint).toBe("Correct use of zijn.");
+  });
+
+  it("preserves a corrective hint when communicativeSuccess=false", () => {
+    const result = parseRubricToolResponse({
+      correctnessScore: 0.3,
+      communicativeSuccess: false,
+      targetError: "verb_form",
+      hint: "Use zijn, not hebben.",
+      explanation: "Movement verbs require zijn.",
+    });
+    expect(result.hint).toBe("Use zijn, not hebben.");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Baseline — well-formed response with errors
 // ---------------------------------------------------------------------------
 

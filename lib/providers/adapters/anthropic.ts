@@ -2,7 +2,7 @@ import { ErrorType, Exercise, FeedbackEvent } from "@/lib/types";
 import { getPrompt } from "@/prompts/index";
 
 export const RUBRIC_PROMPT_ID = "nl-rubric-grading";
-export const RUBRIC_PROMPT_VERSION = 1;
+export const RUBRIC_PROMPT_VERSION = 2;
 export const FEEDBACK_EXPLAIN_PROMPT_ID = "nl-feedback-explain";
 export const FEEDBACK_EXPLAIN_PROMPT_VERSION = 1;
 
@@ -160,12 +160,19 @@ export function parseRubricToolResponse(input: Record<string, unknown>): RubricE
     ? (input.confirmedTerms as unknown[]).filter((t): t is string => typeof t === "string")
     : undefined;
 
+  const communicativeSuccess = Boolean(input.communicativeSuccess);
+  const rawHint = typeof input.hint === "string" ? input.hint.trim() : "";
+  // Guard against the model writing a positive hint while setting communicativeSuccess=false
+  const POSITIVE_HINT = /^(correct|good|well done|perfect|great|nice|excellent)/i;
+  const hint = rawHint && !(communicativeSuccess === false && POSITIVE_HINT.test(rawHint))
+    ? rawHint
+    : undefined;
   return {
     correctnessScore: clampScore(typeof input.correctnessScore === "number" ? input.correctnessScore : 0.2),
-    communicativeSuccess: Boolean(input.communicativeSuccess),
+    communicativeSuccess,
     targetError,
     gradingSource: "anthropic",
-    hint: typeof input.hint === "string" ? input.hint.trim() || undefined : undefined,
+    hint,
     explanation: typeof input.explanation === "string" ? input.explanation.trim() || undefined : undefined,
     errors: errors.length > 0 ? errors : undefined,
     confirmedTerms: confirmedTerms?.length ? confirmedTerms : undefined,

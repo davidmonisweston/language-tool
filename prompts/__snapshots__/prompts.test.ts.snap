@@ -5,3 +5,5 @@ exports[`prompt template stability > nl-conversation-grade:1 template hash is st
 exports[`prompt template stability > nl-feedback-explain:1 template hash is stable 1`] = `"ef7eb4476a4df1611aab177450c01a04692f8b1167ec855a829c5ca33a334116"`;
 
 exports[`prompt template stability > nl-rubric-grading:1 template hash is stable 1`] = `"644d669332747cfd4d8db73132a0af34348b29e2dc1134b92c6cbaf966b42d6e"`;
+
+exports[`prompt template stability > nl-rubric-grading:2 template hash is stable 1`] = `"e4f2debd934ed37ccb7dffb6c205024063129d6d939a56e57221e66fcc801ac4"`;

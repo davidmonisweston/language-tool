@@ -14,7 +14,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { evaluateRubricWithAnthropic } from "@/lib/anthropic";
+import { evaluateRubricWithAnthropic } from "@/lib/providers/adapters/anthropic";
 import type { Exercise } from "@/lib/types";
 
 const hasApiKey = Boolean(process.env.ANTHROPIC_API_KEY);

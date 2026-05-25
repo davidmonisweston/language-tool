@@ -90,17 +90,32 @@ revoke all on public.v_cost_per_learner from anon, authenticated;
 -- Daily count and distinct users hitting usage caps.
 
 create or replace view public.v_cap_hit_rate as
+with by_type as (
+  select
+    date_trunc('day', occurred_at)                as day,
+    coalesce(metadata->>'errorCode', 'unknown')   as cap_type,
+    count(*)                                      as events
+  from usage_events
+  where event_name = 'cap_hit'
+  group by 1, 2
+),
+totals as (
+  select
+    date_trunc('day', occurred_at)  as day,
+    count(*)                        as cap_hit_events,
+    count(distinct user_id)         as affected_users
+  from usage_events
+  where event_name = 'cap_hit'
+  group by 1
+)
 select
-  date_trunc('day', occurred_at)    as day,
-  count(*)                          as cap_hit_events,
-  count(distinct user_id)           as affected_users,
-  jsonb_object_agg(
-    coalesce(metadata->>'errorCode', 'unknown'),
-    count(*)
-  ) as by_cap_type
-from usage_events
-where event_name = 'cap_hit'
-group by 1
-order by 1 desc;
+  t.day,
+  t.cap_hit_events,
+  t.affected_users,
+  jsonb_object_agg(bt.cap_type, bt.events) as by_cap_type
+from totals t
+join by_type bt on bt.day = t.day
+group by t.day, t.cap_hit_events, t.affected_users
+order by t.day desc;
 
 revoke all on public.v_cap_hit_rate from anon, authenticated;

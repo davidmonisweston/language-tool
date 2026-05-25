@@ -29,7 +29,7 @@ const CHECKS: Check[] = [
     description: "serviceClient() may only be imported in lib/supabase.ts (definition), lib/store.ts, lib/auth/*, lib/languages.ts, and scripts/ — not in app/ routes or components (A12.3)",
     pattern: "serviceClient",
     glob: "{lib,app,components}/**/*.{ts,tsx}",
-    allowList: ["lib/supabase.ts", "lib/store.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts", "lib/auth/context.ts", "lib/languages.ts", "lib/config/brand.server.ts", "lib/config/features.server.ts", "lib/email/send.ts", "lib/partners.ts"],
+    allowList: ["lib/supabase.ts", "lib/store.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts", "lib/auth/context.ts", "lib/languages.ts", "lib/config/brand.server.ts", "lib/config/features.server.ts", "lib/email/send.ts", "lib/partners.ts", "lib/admin/stats.ts"],
   },
   {
     id: "no_hardcoded_nl_nl_locale",

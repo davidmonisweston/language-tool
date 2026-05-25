@@ -17,20 +17,13 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   return data as Profile;
 }
 
-// Use when an authenticated user must have a profile — creates one if the
-// trigger missed it (e.g. legacy account, trigger error, or test signup).
-export async function getOrCreateProfile(userId: string, email: string): Promise<Profile | null> {
-  const existing = await getProfile(userId);
-  if (existing) return existing;
-
-  const { data, error } = await serviceClient()
+// Called from the auth callback to ensure a profile always exists by the
+// time a user enters the app. Safe to call on every login — no-ops if the
+// trigger already created the row.
+export async function ensureProfile(userId: string, email: string): Promise<void> {
+  await serviceClient()
     .from("profiles")
-    .upsert({ id: userId, email }, { onConflict: "id" })
-    .select()
-    .single();
-
-  if (error || !data) return null;
-  return data as Profile;
+    .upsert({ id: userId, email }, { onConflict: "id" });
 }
 
 export async function updateProfile(

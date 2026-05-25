@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { ensureProfile } from "@/lib/auth/profile";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -14,10 +15,12 @@ export async function GET(request: NextRequest) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      // Check whether this user has already accepted terms.
-      // If not (new user or first login after consent tables were added), send to onboarding.
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
+        // Guarantee the profile row exists regardless of whether the DB
+        // trigger fired. Safe to call on every login (upsert no-ops if present).
+        await ensureProfile(user.id, user.email ?? "");
+
         const { data: consent } = await supabase
           .from("user_consents")
           .select("id")

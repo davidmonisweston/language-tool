@@ -1,5 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-import { getProfile } from "@/lib/auth/profile";
+import { getOrCreateProfile } from "@/lib/auth/profile";
 import { getActiveDeletionRequest } from "@/lib/auth/deletion";
 import { redirect } from "next/navigation";
 import { ProfileForm, DeletionForm } from "./settings-form";
@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   if (!user) redirect("/sign-in");
 
   const [profile, activeDeletion] = await Promise.all([
-    getProfile(user.id),
+    getOrCreateProfile(user.id, user.email ?? ""),
     getActiveDeletionRequest(user.id),
   ]);
 

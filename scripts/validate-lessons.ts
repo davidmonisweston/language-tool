@@ -8,7 +8,7 @@ import { initialState } from "@/lib/data";
 import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
 import type { Strand } from "@/lib/logic";
-import { CANONICAL_LESSON_STEP_ORDER } from "@/lib/types";
+import { CANONICAL_LESSON_STEP_ORDER, SCENARIO_ATTEMPT_STEP_ORDER } from "@/lib/types";
 import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern } from "@/lib/types";
 
 export type Violation = {
@@ -184,6 +184,91 @@ export function checkViolations(
           });
         }
       }
+      // Skip all standard-genre rules for this lesson
+      continue;
+    }
+
+    // -----------------------------------------------------------------
+    // scenario_attempt genre rules — checked as a separate block, then skip
+    // all standard rules that do not apply to this genre.
+    // -----------------------------------------------------------------
+
+    if (genre === "scenario_attempt") {
+      const stepTypes = new Set(exs.map((e) => e.stepType));
+
+      // Must have the core structural steps
+      const requiredSteps: LessonStepType[] = [
+        "instruct", "production", "feedback", "focus_on_form",
+        "controlled_practice", "transfer", "reflection",
+      ];
+      for (const required of requiredSteps) {
+        if (!stepTypes.has(required)) {
+          violations.push({
+            rule: "scenario_attempt_missing_required_step",
+            lessonId: lesson.id,
+            exerciseId: "",
+            detail: `scenario_attempt lesson must have a "${required}" step`,
+          });
+        }
+      }
+
+      // Must NOT have input or comprehension_task (reveals content before attempt)
+      for (const forbidden of ["input", "comprehension_task"] as LessonStepType[]) {
+        if (stepTypes.has(forbidden)) {
+          violations.push({
+            rule: "scenario_attempt_forbidden_step",
+            lessonId: lesson.id,
+            exerciseId: "",
+            detail: `scenario_attempt lesson must not have a "${forbidden}" step — this would reveal content before the learner's first attempt`,
+          });
+        }
+      }
+
+      // Instruct exercises must have instructCards with at least one card
+      for (const ex of exs.filter((e) => e.stepType === "instruct")) {
+        if (!ex.instructCards || ex.instructCards.length === 0) {
+          violations.push({
+            rule: "instruct_exercise_missing_cards",
+            lessonId: lesson.id,
+            exerciseId: ex.id,
+            detail: "instruct exercise must have at least one InstructCard in instructCards",
+          });
+        }
+      }
+
+      // Production must come before feedback in step sequence
+      const prodIdx = exs.findIndex((e) => e.stepType === "production");
+      const fbIdx = exs.findIndex((e) => e.stepType === "feedback");
+      if (prodIdx !== -1 && fbIdx !== -1 && prodIdx > fbIdx) {
+        violations.push({
+          rule: "scenario_attempt_feedback_before_production",
+          lessonId: lesson.id,
+          exerciseId: exs[fbIdx].id,
+          detail: "feedback step appears before the first production step — learner must attempt first",
+        });
+      }
+
+      // Steps must follow SCENARIO_ATTEMPT_STEP_ORDER (allow repeated production).
+      // Use a forward pointer so each exercise finds the earliest matching slot
+      // at or after the current position — handles production appearing twice.
+      const orderedExs = exs.filter((e) =>
+        (SCENARIO_ATTEMPT_STEP_ORDER as string[]).includes(e.stepType)
+      );
+      let orderPtr = 0;
+      for (const ex of orderedExs) {
+        const found = SCENARIO_ATTEMPT_STEP_ORDER.indexOf(ex.stepType as LessonStepType, orderPtr);
+        if (found === -1) {
+          violations.push({
+            rule: "scenario_attempt_step_order_violation",
+            lessonId: lesson.id,
+            exerciseId: ex.id,
+            detail: `"${ex.stepType}" appears out of order — violates scenario_attempt step order`,
+          });
+          break;
+        }
+        orderPtr = found;
+      }
+
       // Skip all standard-genre rules for this lesson
       continue;
     }

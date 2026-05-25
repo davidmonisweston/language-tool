@@ -962,3 +962,164 @@ describe("checkViolations — rule: noticing_tap_multiword_distractor_in_passage
     expect(byRule(violations, "noticing_tap_multiword_distractor_in_passage").length).toBeGreaterThanOrEqual(2);
   });
 });
+
+// ---------------------------------------------------------------------------
+// scenario_attempt genre rules
+// ---------------------------------------------------------------------------
+
+function makeScenarioLesson(overrides: Partial<Lesson> & { id: string }): Lesson {
+  return makeLesson({ ...overrides, lessonGenre: "scenario_attempt" });
+}
+
+function makeFullScenarioExercises(lessonId: string): Exercise[] {
+  const card: InstructCard = { title: "De situatie", body: "Situation description." };
+  return [
+    makeExercise({ id: `${lessonId}-instruct`, lessonId, stepType: "instruct", instructCards: [card], prompt: "Read the situation." }),
+    makeExercise({ id: `${lessonId}-production`, lessonId, stepType: "production", prompt: "Respond in Dutch." }),
+    makeExercise({ id: `${lessonId}-feedback`, lessonId, stepType: "feedback", prompt: "Feedback." }),
+    makeExercise({ id: `${lessonId}-fof`, lessonId, stepType: "focus_on_form", prompt: "Practise the form." }),
+    makeExercise({ id: `${lessonId}-cp`, lessonId, stepType: "controlled_practice", prompt: "Complete the sentence." }),
+    makeExercise({ id: `${lessonId}-transfer`, lessonId, stepType: "transfer", prompt: "Apply in new context.", requiredTerms: ["wennen"] }),
+    makeExercise({ id: `${lessonId}-speaking`, lessonId, stepType: "production", interactionMode: "speak_response", prompt: "Say it aloud." }),
+    makeExercise({ id: `${lessonId}-conv`, lessonId, stepType: "conversation", prompt: "Continue the conversation.", conversationConfig: { turns: 4, scenario: "Chat scenario." } }),
+    makeExercise({ id: `${lessonId}-reflection`, lessonId, stepType: "reflection", prompt: "Reflect on the scenario." }),
+  ];
+}
+
+describe("checkViolations — scenario_attempt: well-formed lesson passes", () => {
+  it("returns no scenario-specific violations for a complete, correct scenario lesson", () => {
+    const lessonId = "lesson-scenario-ok";
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: makeFullScenarioExercises(lessonId).map((e) => e.id) });
+    const exs = makeFullScenarioExercises(lessonId);
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    const scenarioRules = [
+      "scenario_attempt_missing_required_step",
+      "scenario_attempt_forbidden_step",
+      "instruct_exercise_missing_cards",
+      "scenario_attempt_feedback_before_production",
+      "scenario_attempt_step_order_violation",
+    ];
+    for (const rule of scenarioRules) {
+      expect(byRule(violations, rule)).toHaveLength(0);
+    }
+  });
+
+  it("does NOT apply standard rules (productive_ratio, step_order_violation) to scenario lessons", () => {
+    const lessonId = "lesson-scenario-nostd";
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: makeFullScenarioExercises(lessonId).map((e) => e.id) });
+    const exs = makeFullScenarioExercises(lessonId);
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "productive_ratio_below_60pct")).toHaveLength(0);
+    expect(byRule(violations, "production_without_feedback_step")).toHaveLength(0);
+    expect(byRule(violations, "step_order_violation")).toHaveLength(0);
+  });
+});
+
+describe("checkViolations — rule: scenario_attempt_missing_required_step", () => {
+  it("flags missing instruct step", () => {
+    const lessonId = "lesson-s-no-instruct";
+    const exs = makeFullScenarioExercises(lessonId).filter((e) => e.stepType !== "instruct");
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: exs.map((e) => e.id) });
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    const missing = byRule(violations, "scenario_attempt_missing_required_step");
+    expect(missing.some((v) => v.detail.includes('"instruct"'))).toBe(true);
+  });
+
+  it("flags missing feedback step", () => {
+    const lessonId = "lesson-s-no-feedback";
+    const exs = makeFullScenarioExercises(lessonId).filter((e) => e.stepType !== "feedback");
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: exs.map((e) => e.id) });
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    const missing = byRule(violations, "scenario_attempt_missing_required_step");
+    expect(missing.some((v) => v.detail.includes('"feedback"'))).toBe(true);
+  });
+
+  it("flags missing reflection step", () => {
+    const lessonId = "lesson-s-no-refl";
+    const exs = makeFullScenarioExercises(lessonId).filter((e) => e.stepType !== "reflection");
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: exs.map((e) => e.id) });
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    const missing = byRule(violations, "scenario_attempt_missing_required_step");
+    expect(missing.some((v) => v.detail.includes('"reflection"'))).toBe(true);
+  });
+});
+
+describe("checkViolations — rule: scenario_attempt_forbidden_step", () => {
+  it("flags an input step in a scenario_attempt lesson", () => {
+    const lessonId = "lesson-s-has-input";
+    const exs = [
+      ...makeFullScenarioExercises(lessonId),
+      makeExercise({ id: `${lessonId}-input`, lessonId, stepType: "input", prompt: "Read.", passageText: "Text." }),
+    ];
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: exs.map((e) => e.id) });
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "scenario_attempt_forbidden_step").some((v) => v.detail.includes('"input"'))).toBe(true);
+  });
+
+  it("flags a comprehension_task step in a scenario_attempt lesson", () => {
+    const lessonId = "lesson-s-has-comp";
+    const exs = [
+      ...makeFullScenarioExercises(lessonId),
+      makeExercise({ id: `${lessonId}-comp`, lessonId, stepType: "comprehension_task", prompt: "What happened?" }),
+    ];
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: exs.map((e) => e.id) });
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "scenario_attempt_forbidden_step").some((v) => v.detail.includes('"comprehension_task"'))).toBe(true);
+  });
+});
+
+describe("checkViolations — rule: scenario_attempt_feedback_before_production", () => {
+  it("flags feedback appearing before production in the exercise list", () => {
+    const lessonId = "lesson-s-fb-first";
+    const card: InstructCard = { body: "Situation." };
+    const exs: Exercise[] = [
+      makeExercise({ id: `${lessonId}-instruct`, lessonId, stepType: "instruct", instructCards: [card], prompt: "Situation." }),
+      makeExercise({ id: `${lessonId}-feedback`, lessonId, stepType: "feedback", prompt: "Feedback." }),
+      makeExercise({ id: `${lessonId}-production`, lessonId, stepType: "production", prompt: "Respond." }),
+      makeExercise({ id: `${lessonId}-fof`, lessonId, stepType: "focus_on_form", prompt: "Form." }),
+      makeExercise({ id: `${lessonId}-cp`, lessonId, stepType: "controlled_practice", prompt: "Practice." }),
+      makeExercise({ id: `${lessonId}-transfer`, lessonId, stepType: "transfer", prompt: "Transfer.", requiredTerms: ["wennen"] }),
+      makeExercise({ id: `${lessonId}-reflection`, lessonId, stepType: "reflection", prompt: "Reflect." }),
+    ];
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: exs.map((e) => e.id) });
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "scenario_attempt_feedback_before_production")).toHaveLength(1);
+  });
+});
+
+describe("checkViolations — rule: instruct_exercise_missing_cards (scenario_attempt)", () => {
+  it("flags an instruct exercise with no cards in a scenario_attempt lesson", () => {
+    const lessonId = "lesson-s-nocards";
+    const exs = makeFullScenarioExercises(lessonId).map((e) =>
+      e.stepType === "instruct" ? { ...e, instructCards: undefined } : e
+    );
+    const lesson = makeScenarioLesson({ id: lessonId, exerciseIds: exs.map((e) => e.id) });
+    const violations = checkViolations([lesson], exs, noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "instruct_exercise_missing_cards")).toHaveLength(1);
+  });
+});
+
+describe("checkViolations — scenario_attempt: real lessons in initialState pass", () => {
+  it("borrel scenario lesson passes all scenario validator rules", async () => {
+    const { initialState } = await import("@/lib/data");
+    const scenarioLessons = initialState.lessons.filter((l) => l.lessonGenre === "scenario_attempt");
+    expect(scenarioLessons.length).toBeGreaterThan(0);
+    const violations = checkViolations(
+      scenarioLessons,
+      initialState.exercises,
+      noTermGroups,
+      [],
+      defaultConvId,
+    );
+    const scenarioRules = [
+      "scenario_attempt_missing_required_step",
+      "scenario_attempt_forbidden_step",
+      "instruct_exercise_missing_cards",
+      "scenario_attempt_feedback_before_production",
+      "scenario_attempt_step_order_violation",
+    ];
+    for (const rule of scenarioRules) {
+      expect(byRule(violations, rule)).toHaveLength(0);
+    }
+  });
+});

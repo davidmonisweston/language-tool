@@ -56,7 +56,16 @@ export const DEFAULT_LANGUAGE_ID: LanguageId = "nl";
 // Existing IDs that predate this format are tracked in docs/content-id-migration.md.
 export const CONTENT_ID_REGEX = /^[a-z]{2}-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-\d{3}$/;
 
-export type LessonGenre = "standard" | "classroom_language";
+export type LessonGenre = "standard" | "classroom_language" | "scenario_attempt";
+
+// Step order for scenario_attempt genre lessons.
+// instruct (situation) → production (first attempt) → feedback → focus_on_form
+// → controlled_practice → transfer (free production) → production (speaking)
+// → conversation (follow-up) → reflection (save + schedule chunks)
+export const SCENARIO_ATTEMPT_STEP_ORDER: LessonStepType[] = [
+  "instruct", "production", "feedback", "focus_on_form",
+  "controlled_practice", "transfer", "production", "conversation", "reflection",
+];
 export type PassageType = "email" | "chat" | "dialogue" | "sign" | "article" | "social_post" | "menu";
 
 // ---------------------------------------------------------------------------

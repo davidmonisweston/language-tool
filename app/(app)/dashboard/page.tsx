@@ -2,6 +2,7 @@ import Link from "next/link";
 import { StartLessonButton } from "@/components/start-lesson-button";
 import { getDashboard } from "@/lib/logic";
 import { requireAuth } from "@/lib/auth/session";
+import { DEFAULT_FEATURES } from "@/lib/config/features";
 
 export const dynamic = "force-dynamic";
 
@@ -137,6 +138,22 @@ export default async function DashboardPage({
           ))}
         </div>
       </div>
+
+      {DEFAULT_FEATURES.scenarioMode && (
+        <div className="card stack">
+          <div className="row between">
+            <div>
+              <h2>Practice Room</h2>
+              <p className="muted small" style={{ marginTop: 4 }}>
+                Scenario-based conversations — respond naturally, get targeted feedback.
+              </p>
+            </div>
+            <Link href="/practice-room" className="button sm" style={{ flexShrink: 0 }}>
+              Open →
+            </Link>
+          </div>
+        </div>
+      )}
 
       {dashboard.recentAttempts.length > 0 && (
         <div className="card stack">

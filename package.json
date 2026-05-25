@@ -22,7 +22,9 @@
     "content:publish": "tsx scripts/publish-content-bundle.ts",
     "content:publish:dry": "tsx scripts/publish-content-bundle.ts --dry-run",
     "audit-rls": "tsx scripts/audit-rls.ts",
-    "test:rls": "cross-env RUN_INTEGRATION_TESTS=true vitest run tests/rls scripts/check-schema.test.ts"
+    "test:rls": "cross-env RUN_INTEGRATION_TESTS=true vitest run tests/rls scripts/check-schema.test.ts",
+    "test:store": "cross-env RUN_INTEGRATION_TESTS=true USE_SUPABASE_STORE=true vitest run tests/store/store.test.ts",
+    "test:integration": "cross-env RUN_INTEGRATION_TESTS=true USE_SUPABASE_STORE=true vitest run tests/rls tests/store scripts/check-schema.test.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

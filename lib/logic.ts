@@ -1,6 +1,7 @@
 import { gradeWithRubric as evaluateRubricWithAnthropic, RubricEvaluation } from "@/lib/providers/grading";
 import { getAppStateForUser, saveLessonSession, recordStepAttempt, upsertUserPreferences } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
 
 export interface DashboardData {
@@ -1290,7 +1291,7 @@ export async function submitLessonAttempt(
     const outcome = await assessPronunciation(
       payload.audioBase64,
       exercise.pronunciationRef,
-      exercise.languageId ?? "nl",
+      exercise.languageId ?? DEFAULT_LANGUAGE_ID,
       opts?.userId ? { userId: opts.userId } : undefined
     );
     if (outcome.ok) {

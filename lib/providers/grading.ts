@@ -7,9 +7,9 @@ import {
   hasAnthropicRubricSupport,
   answerFeedbackQuestionWithAnthropic,
   parseRubricToolResponse,
-  RUBRIC_PROMPT_ID,
+  RUBRIC_PROMPT_NAME,
   RUBRIC_PROMPT_VERSION,
-  FEEDBACK_EXPLAIN_PROMPT_ID,
+  FEEDBACK_EXPLAIN_PROMPT_NAME,
   FEEDBACK_EXPLAIN_PROMPT_VERSION,
 } from "@/lib/providers/adapters/anthropic";
 import { gradeConversation as gradeConversationOpenAI } from "@/lib/providers/adapters/openai";
@@ -18,6 +18,9 @@ import { getPrompt } from "@/prompts/index";
 import { computeAnthropicCost, estimateTokens } from "@/lib/providers/pricing";
 import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
 import { checkUserCap, CapExceededError } from "@/lib/limits";
+import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
+import { MODELS } from "@/lib/providers/models";
 
 export type { RubricEvaluation } from "@/lib/providers/adapters/anthropic";
 export type { ConversationMessage } from "@/lib/providers/adapters/openai";
@@ -58,7 +61,8 @@ export async function gradeWithRubric(
   const latencyMs = Date.now() - t0;
 
   if (opts?.userId) {
-    const system = getPrompt(RUBRIC_PROMPT_ID, RUBRIC_PROMPT_VERSION).template;
+    const language = exercise.languageId ?? DEFAULT_LANGUAGE_ID;
+    const system = getPrompt(RUBRIC_PROMPT_NAME, language, RUBRIC_PROMPT_VERSION).template;
     const userPayload = JSON.stringify({
       prompt: exercise.prompt,
       expectedOutputs: exercise.expectedOutputs,
@@ -66,14 +70,14 @@ export async function gradeWithRubric(
     });
     const inputTokens = estimateTokens(system + userPayload);
     const outputTokens = 200; // conservative estimate; max_tokens is 400
-    const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
+    const model = MODELS.anthropicGrading;
     await writeBillableUsage({
       userId: opts.userId,
       organisationId: opts.organisationId,
       cohortId: opts.cohortId,
       service: "anthropic",
       model,
-      operation: "grading",
+      operation: BILLABLE_OPERATIONS.RUBRIC_GRADING,
       inputUnits: inputTokens,
       outputUnits: outputTokens,
       costEstimateGbp: computeAnthropicCost(model, inputTokens, outputTokens),
@@ -100,17 +104,18 @@ export async function explainFeedback(
   const latencyMs = Date.now() - t0;
 
   if (opts?.userId) {
-    const system = getPrompt(FEEDBACK_EXPLAIN_PROMPT_ID, FEEDBACK_EXPLAIN_PROMPT_VERSION).template;
+    const language = payload.exercise.languageId ?? DEFAULT_LANGUAGE_ID;
+    const system = getPrompt(FEEDBACK_EXPLAIN_PROMPT_NAME, language, FEEDBACK_EXPLAIN_PROMPT_VERSION).template;
     const inputTokens = estimateTokens(system + payload.question + payload.learnerInput);
     const outputTokens = 150;
-    const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
+    const model = MODELS.anthropicGrading;
     await writeBillableUsage({
       userId: opts.userId,
       organisationId: opts.organisationId,
       cohortId: opts.cohortId,
       service: "anthropic",
       model,
-      operation: "feedback_explain",
+      operation: BILLABLE_OPERATIONS.FEEDBACK_EXPLAIN,
       inputUnits: inputTokens,
       outputUnits: outputTokens,
       costEstimateGbp: computeAnthropicCost(model, inputTokens, outputTokens),

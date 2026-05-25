@@ -1,5 +1,5 @@
 export const prompt = {
-  id: "nl-rubric-grading",
+  name: "rubric-grading",
   version: 2,
   modelFamily: "claude" as const,
   targetLanguage: "nl" as const,

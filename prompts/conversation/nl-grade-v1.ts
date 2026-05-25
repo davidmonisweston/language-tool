@@ -1,5 +1,5 @@
 export const prompt = {
-  id: "nl-conversation-grade",
+  name: "conversation-grade",
   version: 1,
   modelFamily: "claude" as const,
   targetLanguage: "nl" as const,

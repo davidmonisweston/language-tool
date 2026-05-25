@@ -1,13 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { submitReviewAttempt } from "@/lib/logic";
-import { getCurrentUserId } from "@/lib/auth/session";
+import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { FSRSGrade } from "@/lib/types";
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {
+export const POST = withApiAuth<{ itemId: string }>(async (request, { params, userId }) => {
   const body = await request.json();
-  const { itemId } = await params;
   const grade = [1, 2, 3, 4].includes(body.grade) ? (body.grade as FSRSGrade) : undefined;
-  const userId = await getCurrentUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json(await submitReviewAttempt(itemId, body.inputText ?? "", userId, grade));
-}
+  return NextResponse.json(await submitReviewAttempt(params.itemId, body.inputText ?? "", userId, grade));
+});

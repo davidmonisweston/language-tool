@@ -14,11 +14,13 @@ import { isMockEnabled } from "@/lib/providers/adapters/mock";
 import { computeOpenAiCost, estimateTokens } from "@/lib/providers/pricing";
 import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
 import { checkUserCap, CapExceededError } from "@/lib/limits";
+import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
+import { MODELS } from "@/lib/providers/models";
 
 export type { ConversationMessage, TurnResult };
 export { parseTranscript, hitRequiredWords };
 
-const AUDIO_MODEL = process.env.OPENAI_AUDIO_MODEL ?? "gpt-4o-audio-preview";
+const AUDIO_MODEL = MODELS.openaiAudio;
 
 type ConvOpts = { userId?: string; organisationId?: string | null; cohortId?: string | null };
 
@@ -39,7 +41,7 @@ export async function gradeConversation(
   scenario: Parameters<typeof gradeConversationOpenAI>[1],
   targetGrammarNote?: Parameters<typeof gradeConversationOpenAI>[2],
   requiredWords?: Parameters<typeof gradeConversationOpenAI>[3],
-  opts?: ConvOpts
+  opts?: ConvOpts & { languageId?: string }
 ): ReturnType<typeof gradeConversationOpenAI> {
   if (isMockEnabled()) {
     return { score: 0.7, communicativeSuccess: true, hint: "[MOCK] Good work.", explanation: "[MOCK] Mock mode." };
@@ -55,9 +57,16 @@ export async function gradeConversation(
         cap.resetsAt
       );
     }
+    const costCap = checkUserCap(usage, "cost_monthly");
+    if (!costCap.allowed) {
+      throw new CapExceededError(
+        "cap_cost_monthly",
+        "You have reached your monthly usage limit. Please contact support."
+      );
+    }
   }
 
-  const result = await gradeConversationOpenAI(transcript, scenario, targetGrammarNote, requiredWords);
+  const result = await gradeConversationOpenAI(transcript, scenario, targetGrammarNote, requiredWords, opts?.languageId);
 
   if (opts?.userId) {
     const fullText = transcript.map(m => m.text).join(" ");
@@ -68,8 +77,8 @@ export async function gradeConversation(
       organisationId: opts.organisationId,
       cohortId: opts.cohortId,
       service: "anthropic", // gradeConversation falls back to Anthropic by default
-      model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001",
-      operation: "conversation_grading",
+      model: MODELS.anthropicGrading,
+      operation: BILLABLE_OPERATIONS.CONVERSATION_GRADING,
       inputUnits: inputTokens,
       outputUnits: outputTokens,
       costEstimateGbp: computeOpenAiCost(AUDIO_MODEL, inputTokens, outputTokens),

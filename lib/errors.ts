@@ -12,6 +12,7 @@ export type LearnerErrorCode =
   | "audio_too_large"
   | "input_too_long"
   | "not_found"
+  | "unauthorized"
   | "unknown";
 
 // ── Standard envelope ─────────────────────────────────────────────────────────

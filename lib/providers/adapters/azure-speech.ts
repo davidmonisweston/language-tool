@@ -2,7 +2,12 @@
 // Imported only from lib/providers/tts.ts and lib/providers/pronunciation.ts.
 
 import type { PronunciationErrorType, PronunciationResult, PronunciationWord } from "@/lib/types";
-import { getAzurePronunciationLocale, getTtsVoice, getDefaultLocale } from "@/lib/languages";
+import { getAzurePronunciationLocale, getTtsVoice, getDefaultLocale, DEFAULT_LANGUAGE_ID } from "@/lib/languages";
+import { fetchWithTimeout } from "@/lib/providers/http";
+
+// Azure Speech responses are typically <5s for short utterances. 15s is a
+// safe ceiling that catches stuck connections without false positives.
+const AZURE_TIMEOUT_MS = 15_000;
 
 const AZURE_SPEECH_KEY = process.env.AZURE_SPEECH_KEY;
 const AZURE_SPEECH_REGION = process.env.AZURE_SPEECH_REGION ?? "westeurope";
@@ -19,7 +24,7 @@ export async function synthesizeSpeech(
   if (!AZURE_SPEECH_KEY) {
     return { ok: false, error: "AZURE_SPEECH_KEY not configured" };
   }
-  const langId = options.languageId ?? "nl";
+  const langId = options.languageId ?? DEFAULT_LANGUAGE_ID;
   const voice = options.voice ?? (await getTtsVoice(langId, "female"));
   const locale = await getDefaultLocale(langId);
   const inner = options.phonemeIpa
@@ -33,7 +38,7 @@ export async function synthesizeSpeech(
   const ssml = `<speak version="1.0" xml:lang="${locale}"><voice name="${voice}">${inner}</voice></speak>`;
   const url = `https://${AZURE_SPEECH_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`;
   try {
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
       method: "POST",
       headers: {
         "Ocp-Apim-Subscription-Key": AZURE_SPEECH_KEY,
@@ -42,6 +47,7 @@ export async function synthesizeSpeech(
         "User-Agent": "language-tool",
       },
       body: ssml,
+      timeoutMs: AZURE_TIMEOUT_MS,
     });
     if (!response.ok) {
       const text = await response.text().catch(() => "");
@@ -97,14 +103,13 @@ export type PronunciationOutcome =
 export async function assessPronunciationAzure(
   audioBase64: string,
   referenceText: string,
-  languageId = "nl"
+  languageId: string = DEFAULT_LANGUAGE_ID
 ): Promise<PronunciationOutcome> {
   if (!AZURE_SPEECH_KEY) {
     return { ok: true, result: mockPronunciationResult(referenceText) };
   }
 
   const locale = await getAzurePronunciationLocale(languageId);
-  console.log(`[Azure] region=${AZURE_SPEECH_REGION} key=${AZURE_SPEECH_KEY.slice(0, 4)}… locale=${locale}`);
 
   try {
     const base64Data = audioBase64.includes(",") ? audioBase64.split(",")[1] : audioBase64;
@@ -127,7 +132,7 @@ export async function assessPronunciationAzure(
     url.searchParams.set("language", locale);
     url.searchParams.set("format", "detailed");
 
-    const response = await fetch(url.toString(), {
+    const response = await fetchWithTimeout(url.toString(), {
       method: "POST",
       headers: {
         "Ocp-Apim-Subscription-Key": AZURE_SPEECH_KEY,
@@ -135,6 +140,7 @@ export async function assessPronunciationAzure(
         "Pronunciation-Assessment": configBase64,
       },
       body: audioBuffer,
+      timeoutMs: AZURE_TIMEOUT_MS,
     });
 
     if (!response.ok) {

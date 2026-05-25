@@ -14,6 +14,7 @@
  */
 
 import { serviceClient } from "@/lib/supabase";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 
 const args = process.argv.slice(2);
 
@@ -60,7 +61,7 @@ if (dryRun) {
 
 const { data: cohort, error: cohortErr } = await db
   .from("cohorts")
-  .insert({ organisation_id: org.id, name, slug, type, language_id: "nl", status: "active", max_learners: maxLearners })
+  .insert({ organisation_id: org.id, name, slug, type, language_id: DEFAULT_LANGUAGE_ID, status: "active", max_learners: maxLearners })
   .select("id")
   .single();
 

@@ -27,6 +27,7 @@ import { fileURLToPath } from "url";
 import { initialState } from "@/lib/data";
 import type { Lesson, Exercise } from "@/lib/types";
 import { computeAnthropicCost } from "@/lib/providers/pricing";
+import { MODELS } from "@/lib/providers/models";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -57,7 +58,7 @@ type Cache = Record<string, CacheEntry>;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const CACHE_PATH = resolve(__dirname, ".sense-check-cache.json");
-const HAIKU_MODEL = "claude-haiku-4-5-20251001";
+const HAIKU_MODEL = MODELS.anthropicGrading;
 
 // ---------------------------------------------------------------------------
 // Cache helpers

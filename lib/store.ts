@@ -3,6 +3,8 @@ import path from "path";
 import { initialState } from "@/lib/data";
 import { serviceClient } from "@/lib/supabase";
 import type { DailyUsage } from "@/lib/limits";
+import { BILLABLE_OPERATIONS, type BillableOperation } from "@/lib/billable-operations";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import type {
   AppState,
   Attempt,
@@ -283,7 +285,7 @@ export async function saveLessonSession(
     {
       id: session.id,
       user_id: session.userId,
-      language_id: context.languageId ?? "nl",
+      language_id: context.languageId ?? DEFAULT_LANGUAGE_ID,
       organisation_id: context.organisationId,
       cohort_id: context.cohortId,
       lesson_id: session.lessonId,
@@ -426,7 +428,8 @@ export async function syncReviewSchedules(
   userId: string,
   itemIds: string[],
   schedules: ReviewSchedule[],
-  grade: number
+  grade: number,
+  languageId: string = DEFAULT_LANGUAGE_ID
 ): Promise<void> {
   if (!USE_SUPABASE || itemIds.length === 0) return;
 
@@ -434,12 +437,13 @@ export async function syncReviewSchedules(
     itemIds.flatMap((itemId) => {
       const r = schedules.find((s) => s.itemId === itemId);
       if (!r) return [];
-      const vocabItemId = `nl-vocab-${slugify(itemId)}`;
+      // vocab_items rows are keyed `${languageId}-vocab-${slug}` by content convention.
+      const vocabItemId = `${languageId}-vocab-${slugify(itemId)}`;
       return upsertVocabCard(
         {
           userId,
           vocabItemId,
-          languageId: "nl",
+          languageId,
           stability: r.stability,
           difficulty: r.difficulty,
           dueAt: r.dueAt,
@@ -625,7 +629,7 @@ export type BillableUsageData = {
   cohortId?: string | null;
   service: "anthropic" | "azure" | "openai";
   model?: string;
-  operation: string;
+  operation: BillableOperation;
   inputUnits?: number;
   outputUnits?: number;
   costEstimateGbp: number;
@@ -689,10 +693,11 @@ export async function getUserDailyUsage(userId: string): Promise<DailyUsage> {
 
     const todayRows = data.filter((r: { occurred_at: string }) => r.occurred_at >= todayStart);
 
+    const isOp = (row: { operation: string }, op: BillableOperation) => row.operation === op;
     return {
-      gradingCalls: todayRows.filter((r: { operation: string }) => r.operation === "rubric_grading").length,
-      pronunciationCalls: todayRows.filter((r: { operation: string }) => r.operation === "pronunciation").length,
-      conversationCalls: todayRows.filter((r: { operation: string }) => r.operation === "conversation_grading").length,
+      gradingCalls: todayRows.filter((r) => isOp(r, BILLABLE_OPERATIONS.RUBRIC_GRADING)).length,
+      pronunciationCalls: todayRows.filter((r) => isOp(r, BILLABLE_OPERATIONS.PRONUNCIATION)).length,
+      conversationCalls: todayRows.filter((r) => isOp(r, BILLABLE_OPERATIONS.CONVERSATION_GRADING)).length,
       costGbpToday: todayRows.reduce((sum: number, r: { cost_estimate_gbp: number }) => sum + (r.cost_estimate_gbp ?? 0), 0),
       costGbpThisMonth: data.reduce((sum: number, r: { cost_estimate_gbp: number }) => sum + (r.cost_estimate_gbp ?? 0), 0),
     };

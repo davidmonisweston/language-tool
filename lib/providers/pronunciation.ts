@@ -5,10 +5,12 @@ import {
   assessPronunciationAzure,
   type PronunciationOutcome,
 } from "@/lib/providers/adapters/azure-speech";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { isMockEnabled, mockPronunciationResult } from "@/lib/providers/adapters/mock";
 import { computeAzurePronunciationCost, estimateAudioSeconds } from "@/lib/providers/pricing";
 import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
 import { checkUserCap, CapExceededError } from "@/lib/limits";
+import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 
 export type { PronunciationOutcome };
 
@@ -17,7 +19,7 @@ type PronunciationOpts = { userId?: string; organisationId?: string | null; coho
 export async function assessPronunciation(
   audioBase64: string,
   referenceText: string,
-  languageId = "nl",
+  languageId: string = DEFAULT_LANGUAGE_ID,
   opts?: PronunciationOpts
 ): Promise<PronunciationOutcome> {
   if (isMockEnabled()) return mockPronunciationResult(referenceText);
@@ -30,6 +32,13 @@ export async function assessPronunciation(
         "cap_pronunciation_daily",
         "You have reached your daily limit for pronunciation assessments. Your limit resets tomorrow.",
         cap.resetsAt
+      );
+    }
+    const costCap = checkUserCap(usage, "cost_monthly");
+    if (!costCap.allowed) {
+      throw new CapExceededError(
+        "cap_cost_monthly",
+        "You have reached your monthly usage limit. Please contact support."
       );
     }
   }
@@ -45,7 +54,7 @@ export async function assessPronunciation(
       organisationId: opts.organisationId,
       cohortId: opts.cohortId,
       service: "azure",
-      operation: "pronunciation",
+      operation: BILLABLE_OPERATIONS.PRONUNCIATION,
       inputUnits: estimatedSeconds,
       costEstimateGbp: computeAzurePronunciationCost(estimatedSeconds),
       latencyMs,

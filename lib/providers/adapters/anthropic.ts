@@ -1,10 +1,15 @@
 import { ErrorType, Exercise, FeedbackEvent } from "@/lib/types";
 import { getPrompt } from "@/prompts/index";
+import { fetchWithTimeout } from "@/lib/providers/http";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
+import { MODELS } from "@/lib/providers/models";
 
-export const RUBRIC_PROMPT_ID = "nl-rubric-grading";
+// Prompt names are language-neutral; the registry routes by (name, language, version).
+export const RUBRIC_PROMPT_NAME = "rubric-grading";
 export const RUBRIC_PROMPT_VERSION = 2;
-export const FEEDBACK_EXPLAIN_PROMPT_ID = "nl-feedback-explain";
+export const FEEDBACK_EXPLAIN_PROMPT_NAME = "feedback-explain";
 export const FEEDBACK_EXPLAIN_PROMPT_VERSION = 1;
+
 
 type RubricEvaluation = {
   correctnessScore: number;
@@ -29,7 +34,7 @@ type AnthropicResponse = {
 
 const RUBRIC_TOOL = {
   name: "submit_rubric_grade",
-  description: "Return a rubric grade for a Dutch language learner answer.",
+  description: "Return a rubric grade for a language learner answer. The target language is set by the system prompt.",
   input_schema: {
     type: "object" as const,
     properties: {
@@ -65,11 +70,10 @@ const RUBRIC_TOOL = {
 
 function getAnthropicConfig() {
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  const model = process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
   if (!apiKey) {
     return null;
   }
-  return { apiKey, model };
+  return { apiKey, model: MODELS.anthropicGrading };
 }
 
 function clampScore(value: number) {
@@ -91,7 +95,8 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     return null;
   }
 
-  const system = getPrompt(RUBRIC_PROMPT_ID, RUBRIC_PROMPT_VERSION).template;
+  const language = exercise.languageId ?? DEFAULT_LANGUAGE_ID;
+  const system = getPrompt(RUBRIC_PROMPT_NAME, language, RUBRIC_PROMPT_VERSION).template;
 
   const user = JSON.stringify({
     prompt: exercise.prompt,
@@ -103,7 +108,7 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     learnerInput
   });
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -196,9 +201,10 @@ export async function answerFeedbackQuestionWithAnthropic(payload: {
     return fallback;
   }
 
-  const system = getPrompt(FEEDBACK_EXPLAIN_PROMPT_ID, FEEDBACK_EXPLAIN_PROMPT_VERSION).template;
+  const language = payload.exercise.languageId ?? DEFAULT_LANGUAGE_ID;
+  const system = getPrompt(FEEDBACK_EXPLAIN_PROMPT_NAME, language, FEEDBACK_EXPLAIN_PROMPT_VERSION).template;
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

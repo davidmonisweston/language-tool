@@ -16,3 +16,6 @@ certificates
 playwright-report/
 test-results/
 .vercel
+.ai-review/
+scripts/.sense-check-*.txt
+scripts/.sense-check-cache.json

@@ -1,15 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { startLesson } from "@/lib/logic";
-import { getCurrentUserId } from "@/lib/auth/session";
+import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { emit } from "@/lib/analytics/events";
 import { getRequestContext } from "@/app/_lib/withRequestContext";
 
-export async function POST(request: NextRequest) {
+export const POST = withApiAuth(async (request, { userId }) => {
   const body = await request.json().catch(() => ({}));
   const sessionId = crypto.randomUUID();
-
-  const userId = await getCurrentUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const result = await startLesson(userId, body?.lessonId ?? null, { sessionId });
 
@@ -23,4 +20,4 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json(result);
-}
+});

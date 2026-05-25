@@ -1,0 +1,14 @@
+// Canonical names for the `operation` column on the `billable_usage` table.
+// Every writer and every reader MUST reference these constants so a string
+// typo cannot silently disable cap enforcement (see review finding C-4).
+
+export const BILLABLE_OPERATIONS = {
+  RUBRIC_GRADING: "rubric_grading",
+  CONVERSATION_GRADING: "conversation_grading",
+  PRONUNCIATION: "pronunciation",
+  FEEDBACK_EXPLAIN: "feedback_explain",
+  TTS: "tts",
+} as const;
+
+export type BillableOperation =
+  (typeof BILLABLE_OPERATIONS)[keyof typeof BILLABLE_OPERATIONS];

@@ -1,16 +1,32 @@
+import { fetchWithTimeout } from "@/lib/providers/http";
+import { MODELS } from "@/lib/providers/models";
+import { getPrompt } from "@/prompts/index";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
+
+export const CONVERSATION_GRADE_PROMPT_NAME = "conversation-grade";
+export const CONVERSATION_GRADE_PROMPT_VERSION = 1;
+export const CONVERSATION_TUTOR_SYSTEM_PROMPT_NAME = "conversation-tutor-system";
+export const CONVERSATION_TUTOR_SYSTEM_PROMPT_VERSION = 1;
+
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const AUDIO_MODEL = process.env.OPENAI_AUDIO_MODEL ?? "gpt-4o-audio-preview";
-const TUTOR_VOICE = "nova";
+const AUDIO_MODEL = MODELS.openaiAudio;
+const TUTOR_VOICE = MODELS.openaiTutorVoice;
+
+// Audio responses can take 10–20s legitimately. 25s gives headroom while
+// staying below the typical 30s serverless function ceiling.
+const AUDIO_TIMEOUT_MS = 25_000;
 
 async function callAudioApi(body: Record<string, unknown>) {
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Authorization": `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    timeoutMs: AUDIO_TIMEOUT_MS,
   });
   if (!res.ok) {
     const err = await res.text().catch(() => "");
-    throw new Error(`OpenAI audio API ${res.status}: ${err.slice(0, 200)}`);
+    console.error(`[openai/audio] ${res.status}: ${err.slice(0, 500)}`);
+    throw new Error(`OpenAI audio API ${res.status}`);
   }
   const data = await res.json() as Record<string, unknown>;
   const msg = (data.choices as Array<{ message: Record<string, unknown> }>)?.[0]?.message;
@@ -75,15 +91,18 @@ const GRADE_TOOL = {
   }
 };
 
-function buildSystemPrompt(scenario: string, targetGrammarNote?: string): string {
-  return [
-    "You are a friendly Dutch native speaker having a short conversation with a Dutch language learner.",
-    "Speak ONLY in Dutch. Keep your language simple (A1–A2 level). Use short sentences (1–2 per turn).",
-    scenario,
-    "IMPORTANT: When the learner speaks to you in audio, start your reply with a transcription of what you heard, formatted exactly like this: [LEARNER: their words here]. Then add a blank line and continue with your Dutch response.",
-    "If you did not understand the learner, write [LEARNER: (unclear)] and gently ask them to repeat.",
-    targetGrammarNote ? `Grading note (for your awareness only, do not mention it): ${targetGrammarNote}` : "",
-  ].filter(Boolean).join("\n");
+function buildSystemPrompt(scenario: string, targetGrammarNote?: string, languageId: string = DEFAULT_LANGUAGE_ID): string {
+  const template = getPrompt(
+    CONVERSATION_TUTOR_SYSTEM_PROMPT_NAME,
+    languageId,
+    CONVERSATION_TUTOR_SYSTEM_PROMPT_VERSION
+  ).template;
+  return template
+    .replace("{scenario}", scenario)
+    .replace(
+      "{targetGrammarNote}",
+      targetGrammarNote ? `Grading note (for your awareness only, do not mention it): ${targetGrammarNote}` : ""
+    );
 }
 
 export function parseTranscript(tutorFullText: string): { learnerTranscript: string | null; tutorText: string } {
@@ -162,12 +181,12 @@ export async function gradeConversation(
   scenario: string,
   targetGrammarNote?: string,
   requiredWords?: string[],
+  languageId: string = DEFAULT_LANGUAGE_ID,
 ): Promise<{ score: number; communicativeSuccess: boolean; hint: string; explanation: string; correctionNote?: string }> {
   const learnerLines = transcript.filter(m => m.role === "learner").map(m => m.text).join(" ");
   const fullTranscript = transcript.map(m => `${m.role === "tutor" ? "Tutor" : "Learner"}: ${m.text}`).join("\n");
 
   // Quick required-word check
-  const normalizedLearnerLines = normalizeLooseText(learnerLines);
   const missingWords = hitRequiredWords(learnerLines, requiredWords ?? []);
 
   if (!OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
@@ -179,40 +198,29 @@ export async function gradeConversation(
     };
   }
 
-  const prompt = `You are grading a Dutch language learner's performance in a spoken conversation exercise. The transcript below was produced by speech recognition from live audio — treat it as spoken Dutch, not written text. Do not penalise for missing punctuation, capitalisation, or informal spoken patterns. Do not suggest the learner "write" anything — all feedback should be framed as spoken language advice (e.g. "say", "use", "try saying").
+  const template = getPrompt(
+    CONVERSATION_GRADE_PROMPT_NAME,
+    languageId,
+    CONVERSATION_GRADE_PROMPT_VERSION
+  ).template;
 
-Scenario: ${scenario}
-${targetGrammarNote ? `Grammar target: ${targetGrammarNote}` : ""}
-${requiredWords?.length ? `Required vocabulary: ${requiredWords.join(", ")}` : ""}
-${missingWords.length ? `Missing required words: ${missingWords.join(", ")}` : ""}
-
-Full conversation (spoken, transcribed):
-${fullTranscript}
-
-Grade the LEARNER's turns only. Call the submit_conversation_grade tool.
-
-Field guidance:
-- score: 1 = excellent, 0.7 = good with minor errors, 0.4 = partial, 0.2 = mostly wrong
-- communicativeSuccess: true if meaning was clear and task completed
-- hint: one short sentence on the single most important spoken improvement
-- explanation: three short labeled lines, addressed in second person, never saying "the learner". Put each on its own line with a real newline character (not \\n). Exactly this format:
-  "What you did well: <one sentence>
-What to improve: <one sentence>
-How you can say it better: <one sentence>"
-- correctionNote: a better spoken version of the learner's weakest utterance (omit if no major error)
-
-Never reply with text — always call the tool.`;
+  const prompt = template
+    .replace("{scenario}", scenario)
+    .replace("{targetGrammarNote}", targetGrammarNote ? `Grammar target: ${targetGrammarNote}` : "")
+    .replace("{requiredWords}", requiredWords?.length ? `Required vocabulary: ${requiredWords.join(", ")}` : "")
+    .replace("{missingWords}", missingWords.length ? `Missing required words: ${missingWords.join(", ")}` : "")
+    .replace("{fullTranscript}", fullTranscript);
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return { score: 0.6, communicativeSuccess: true, hint: "Add ANTHROPIC_API_KEY for detailed feedback.", explanation: "API key not configured." };
   }
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
+  const res = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001",
+      model: MODELS.anthropicGrading,
       max_tokens: 700,
       tools: [GRADE_TOOL],
       tool_choice: { type: "tool", name: GRADE_TOOL.name },
@@ -220,7 +228,11 @@ Never reply with text — always call the tool.`;
     }),
   });
 
-  if (!res.ok) throw new Error(`Anthropic grading failed: ${res.status}`);
+  if (!res.ok) {
+    const err = await res.text().catch(() => "");
+    console.error(`[openai/grade-conversation] Anthropic ${res.status}: ${err.slice(0, 500)}`);
+    throw new Error(`Anthropic grading failed: ${res.status}`);
+  }
   const data = await res.json() as { content?: Array<{ type: string; name?: string; input?: Record<string, unknown> }> };
   const toolUse = data.content?.find((entry) => entry.type === "tool_use" && entry.name === GRADE_TOOL.name);
   if (!toolUse?.input) {

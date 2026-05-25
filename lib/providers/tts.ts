@@ -8,6 +8,7 @@ import {
 import { isMockEnabled, mockTts } from "@/lib/providers/adapters/mock";
 import { computeAzureTtsCost } from "@/lib/providers/pricing";
 import { writeBillableUsage } from "@/lib/store";
+import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 
 export type { TtsOutcome };
 
@@ -28,7 +29,7 @@ export async function synthesizeSpeech(
       organisationId: opts.organisationId,
       cohortId: opts.cohortId,
       service: "azure",
-      operation: "tts",
+      operation: BILLABLE_OPERATIONS.TTS,
       inputUnits: charCount,
       costEstimateGbp: computeAzureTtsCost(charCount),
     });

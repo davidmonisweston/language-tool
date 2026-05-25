@@ -12,6 +12,7 @@ import { createHash, type BinaryLike } from "crypto";
 import { execSync } from "child_process";
 import { createClient } from "@supabase/supabase-js";
 import { initialState } from "@/lib/data";
+import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 
 const DRY_RUN = process.argv.includes("--dry-run");
 
@@ -117,7 +118,7 @@ async function upsertVocabItems() {
   const { languageItems } = initialState;
   const rows = languageItems.map((item) => ({
     id: `nl-vocab-${slugify(item.lemma || item.text)}`,
-    language_id: item.languageId ?? "nl",
+    language_id: item.languageId ?? DEFAULT_LANGUAGE_ID,
     lemma: item.lemma,
     display_form: item.text,
     part_of_speech: item.pos || null,
@@ -162,7 +163,7 @@ async function main() {
   const { data: bundle, error: bundleErr } = await db
     .from("content_bundles")
     .upsert(
-      { bundle_key: bundleKey, language_id: "nl", git_sha: gitSha, item_count: items.length },
+      { bundle_key: bundleKey, language_id: DEFAULT_LANGUAGE_ID, git_sha: gitSha, item_count: items.length },
       { onConflict: "bundle_key" }
     )
     .select("id")

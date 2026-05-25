@@ -26,7 +26,7 @@ describe("prompt template stability", () => {
     });
 
     it(`${key} has required metadata fields`, () => {
-      expect(entry.id).toBeTypeOf("string");
+      expect(entry.name).toBeTypeOf("string");
       expect(entry.version).toBeTypeOf("number");
       expect(entry.modelFamily).toBeTypeOf("string");
       expect(entry.targetLanguage).toBeTypeOf("string");

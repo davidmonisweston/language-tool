@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { getReviewsQueue } from "@/lib/logic";
-import { getCurrentUserId } from "@/lib/auth/session";
+import { withApiAuth } from "@/app/_lib/withApiAuth";
 
-export async function GET() {
-  const userId = await getCurrentUserId();
-  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const GET = withApiAuth(async (_request, { userId }) => {
   return NextResponse.json(await getReviewsQueue(userId));
-}
+});

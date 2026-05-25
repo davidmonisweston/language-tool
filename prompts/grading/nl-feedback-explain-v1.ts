@@ -1,5 +1,5 @@
 export const prompt = {
-  id: "nl-feedback-explain",
+  name: "feedback-explain",
   version: 1,
   modelFamily: "claude" as const,
   targetLanguage: "nl" as const,

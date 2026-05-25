@@ -33,7 +33,23 @@ export const CLASSROOM_LANGUAGE_STEP_ORDER: LessonStepType[] = [
   "instruct", "noticing", "controlled_practice", "feedback", "reflection",
 ];
 
+/**
+ * Supported learner languages.
+ *
+ * This is the single switch that gates multi-language support. To add a
+ * second language: widen this union (e.g. `"nl" | "de"`), then add the
+ * corresponding rows to the `languages`/`language_locales` tables and ship
+ * matching prompt files in `prompts/`. Every fallback in the codebase
+ * routes through `DEFAULT_LANGUAGE_ID` so flipping the default is one edit.
+ */
 export type LanguageId = "nl";
+
+/**
+ * The product default learner language. Both client and server code must
+ * import this rather than writing a literal "nl"; this file is client-safe
+ * (no Supabase imports) so it can be referenced from React components too.
+ */
+export const DEFAULT_LANGUAGE_ID: LanguageId = "nl";
 
 // Target ID format: <languageId>-<band>-<topic>-<slug>-<nnn>
 // e.g. nl-intro-greetings-lesson-001

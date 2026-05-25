@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { submitLessonAttempt } from "@/lib/logic";
 import {
   recordWritingSubmission,
@@ -6,20 +6,21 @@ import {
   recordSpeakingAttempt,
   recordPronunciationAssessment,
 } from "@/lib/store";
-import { getCurrentUserId } from "@/lib/auth/session";
-import { getDefaultLocale } from "@/lib/languages";
+import { getDefaultLocale, DEFAULT_LANGUAGE_ID } from "@/lib/languages";
+import { MODELS } from "@/lib/providers/models";
 import { initialState } from "@/lib/data";
 import { WRITING_MAX_CHARS, AUDIO_MAX_BASE64_BYTES } from "@/lib/limits";
 import { emit } from "@/lib/analytics/events";
 import { getRequestContext } from "@/app/_lib/withRequestContext";
+import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { handleApiError, badRequest } from "@/app/_lib/api";
 import { CapExceededError } from "@/lib/limits";
 import { sendCapWarning } from "@/lib/email/send";
 
-export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
+export const POST = withApiAuth<{ sessionId: string }>(async (request, { params, userId }) => {
   try {
     const { exerciseId, inputText, inputAudioUrl, audioBase64, latencyMs } = await request.json();
-    const { sessionId } = await params;
+    const { sessionId } = params;
 
     if (inputText && inputText.length > WRITING_MAX_CHARS) {
       return badRequest("input_too_long", `Writing submission exceeds the ${WRITING_MAX_CHARS}-character limit.`);
@@ -28,22 +29,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return badRequest("audio_too_large", "Audio submission is too long. Please record a shorter clip.");
     }
 
-    const userId = await getCurrentUserId();
     const result = await submitLessonAttempt(
       sessionId,
       { exerciseId, inputText, inputAudioUrl, audioBase64, latencyMs },
-      userId ? { userId } : undefined
+      { userId }
     );
 
     // Analytics and extended observability (core attempt already saved inside submitLessonAttempt).
-    if (userId) {
+    {
       const ctx = await getRequestContext(request);
       const exercise = initialState.exercises.find((e) => e.id === exerciseId);
       const lesson = exercise ? initialState.lessons.find((l) => l.id === exercise.lessonId) : null;
       const stepAttemptId = result.attempt.id;
 
       if (result.feedback.gradingSource === "anthropic" && exercise) {
-        const languageId = exercise.languageId ?? "nl";
+        const languageId = exercise.languageId ?? DEFAULT_LANGUAGE_ID;
         await emit("writing_submitted", ctx, {
           exerciseId, sessionId, languageId, charCount: (inputText ?? "").length,
         });
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         if (wsId) {
           await recordAiFeedback({
             writingSubmissionId: wsId,
-            model: process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001",
+            model: MODELS.anthropicGrading,
             score: result.attempt.correctnessScore,
             feedbackJson: {
               hint: result.feedback.hint,
@@ -77,11 +77,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
       if (result.pronunciationResult && exercise?.pronunciationRef) {
         await emit("pronunciation_submitted", ctx, { exerciseId, sessionId });
-        const locale = await getDefaultLocale(exercise.languageId ?? "nl");
+        const locale = await getDefaultLocale(exercise.languageId ?? DEFAULT_LANGUAGE_ID);
         const saId = await recordSpeakingAttempt({
           stepAttemptId,
           userId,
-          languageId: exercise.languageId ?? "nl",
+          languageId: exercise.languageId ?? DEFAULT_LANGUAGE_ID,
           promptText: exercise.prompt,
           expectedText: exercise.pronunciationRef,
         });
@@ -114,13 +114,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     if (error instanceof CapExceededError) {
-      const userId = await getCurrentUserId().catch(() => null);
-      if (userId) {
-        const ctx = await getRequestContext(request).catch(() => ({ userId, requestId: undefined, organisationId: null, cohortId: null }));
-        await emit("cap_hit", ctx, { errorCode: error.errorCode });
-        sendCapWarning({ userId, errorCode: error.errorCode, resetsAt: error.resetsAt }).catch(() => {});
-      }
+      const ctx = await getRequestContext(request).catch(
+        () => ({ userId, requestId: undefined, organisationId: null, cohortId: null })
+      );
+      await emit("cap_hit", ctx, { errorCode: error.errorCode });
+      sendCapWarning({ userId, errorCode: error.errorCode, resetsAt: error.resetsAt }).catch(() => {});
     }
     return handleApiError(error);
   }
-}
+});

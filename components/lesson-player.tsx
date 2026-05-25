@@ -5,7 +5,13 @@ import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } f
 import { convertToWav16kMono } from "@/lib/client/audio";
 import { recallTarget } from "@/lib/display";
 import { ConversationPlayer } from "@/components/conversation-player";
-import { Exercise, FeedbackEvent, FSRSGrade, getStepRatingConfig, GRADE_COLORS, InstructCard, LanguageItem, Lesson, LessonSession, matchesTerm, PronunciationResult } from "@/lib/types";
+import { DEFAULT_LANGUAGE_ID, Exercise, FeedbackEvent, FSRSGrade, getStepRatingConfig, GRADE_COLORS, InstructCard, LanguageItem, Lesson, LessonSession, matchesTerm, PronunciationResult } from "@/lib/types";
+import { VOICE_DEFAULTS } from "@/lib/voice-defaults";
+
+// Voice constants resolved once for the lesson's language. The lesson player
+// is currently single-language; when widening LanguageId, derive the active
+// language from the loaded lesson and pick the correct profile.
+const VOICE_PROFILE = VOICE_DEFAULTS[DEFAULT_LANGUAGE_ID];
 import { TermChips } from "@/components/term-chips";
 
 function gradeButtonStyle(grade: FSRSGrade, active: boolean): React.CSSProperties {
@@ -214,7 +220,7 @@ function InstructCarousel({
   const isLast = cardIndex >= cards.length - 1;
 
   async function speakTts(text: string, voice: string) {
-    setSpeaking(voice === "nl-NL-MaartenNeural" ? "male" : "female");
+    setSpeaking(voice === VOICE_PROFILE.male ? "male" : "female");
     try {
       const params = new URLSearchParams({ text, voice });
       const res = await fetch(`/api/tts?${params}`);
@@ -237,7 +243,7 @@ function InstructCarousel({
     setSpeaking("dialogue");
     try {
       for (const line of lines) {
-        const voice = line.voice === "male" ? "nl-NL-MaartenNeural" : "nl-NL-FennaNeural";
+        const voice = line.voice === "male" ? VOICE_PROFILE.male : VOICE_PROFILE.female;
         const params = new URLSearchParams({ text: line.text, voice });
         const res = await fetch(`/api/tts?${params}`);
         if (!res.ok) continue;
@@ -301,7 +307,7 @@ function InstructCarousel({
                 disabled={speaking !== null}
                 onClick={() => {
                   if (card.audioUrlMale) { new Audio(card.audioUrlMale).play(); return; }
-                  if (card.ttsTextMale) speakTts(card.ttsTextMale, "nl-NL-MaartenNeural");
+                  if (card.ttsTextMale) speakTts(card.ttsTextMale, VOICE_PROFILE.male);
                 }}
               >
                 {speaking === "male" ? "▶ Playing…" : "🔊 Male voice"}
@@ -314,7 +320,7 @@ function InstructCarousel({
                 disabled={speaking !== null}
                 onClick={() => {
                   if (card.audioUrlFemale) { new Audio(card.audioUrlFemale).play(); return; }
-                  if (card.ttsTextFemale) speakTts(card.ttsTextFemale, "nl-NL-FennaNeural");
+                  if (card.ttsTextFemale) speakTts(card.ttsTextFemale, VOICE_PROFILE.female);
                 }}
               >
                 {speaking === "female" ? "▶ Playing…" : "🔊 Female voice"}
@@ -589,9 +595,12 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     });
   }
 
-  function getDutchVoice() {
+  // Browser TTS voice picker. Falls back to a voice whose `lang` prefix
+  // matches the lesson's language ID. When we widen LanguageId, pass the
+  // actual lesson language through instead of relying on the default.
+  function getLessonVoice(languagePrefix: string = DEFAULT_LANGUAGE_ID) {
     const voices = window.speechSynthesis?.getVoices() ?? [];
-    return voices.find((voice) => voice.lang.toLowerCase().startsWith("nl")) ?? null;
+    return voices.find((voice) => voice.lang.toLowerCase().startsWith(languagePrefix)) ?? null;
   }
 
 
@@ -640,12 +649,13 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     }
     cancelPromptPlayback();
 
-    // Assign Azure neural voices per speaker (first = male, second = female)
+    // Assign Azure neural voices per speaker (first = male, second = female).
+    // Voices for the lesson's language come from VOICE_DEFAULTS — never inline.
     const AZURE_VOICES: Record<string, string> = {
-      female: "nl-NL-FennaNeural",
-      male: "nl-NL-MaartenNeural",
-      child: "nl-NL-FennaNeural",
-      neutral: "nl-NL-FennaNeural",
+      female: VOICE_PROFILE.female,
+      male: VOICE_PROFILE.male,
+      child: VOICE_PROFILE.female,
+      neutral: VOICE_PROFILE.female,
     };
     const speakerOrder: string[] = [];
     const speakerVoiceMap = new Map<string, string>();
@@ -656,7 +666,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           speakerVoiceMap.set(key, AZURE_VOICES[line.voice]);
         } else {
           // Alternate: first speaker = male, second = female
-          speakerVoiceMap.set(key, speakerOrder.length % 2 === 0 ? "nl-NL-MaartenNeural" : "nl-NL-FennaNeural");
+          speakerVoiceMap.set(key, speakerOrder.length % 2 === 0 ? VOICE_PROFILE.male : VOICE_PROFILE.female);
         }
         speakerOrder.push(key);
       }
@@ -669,7 +679,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     (async () => {
       // Fetch all audio blobs in parallel
       const blobs = await Promise.all(linesToSpeak.map(async (line) => {
-        const voice = speakerVoiceMap.get(line.speaker || "__solo__") ?? "nl-NL-FennaNeural";
+        const voice = speakerVoiceMap.get(line.speaker || "__solo__") ?? VOICE_PROFILE.female;
         const params = new URLSearchParams({ text: line.text, voice });
         try {
           const res = await fetch(`/api/tts?${params}`);
@@ -1286,8 +1296,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(word);
-    utterance.lang = "nl-NL";
-    const voice = getDutchVoice();
+    utterance.lang = VOICE_PROFILE.utteranceLang;
+    const voice = getLessonVoice();
     if (voice) utterance.voice = voice;
     window.speechSynthesis.speak(utterance);
   }

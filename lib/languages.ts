@@ -3,6 +3,11 @@
 // must be read through this module, not hardcoded at call sites.
 import { serviceClient } from "@/lib/supabase";
 
+// DEFAULT_LANGUAGE_ID is owned by lib/types.ts (client-safe). Re-exporting
+// here so server-side callers that already import from lib/languages keep
+// a single import path; new client code should import from lib/types.
+export { DEFAULT_LANGUAGE_ID } from "@/lib/types";
+
 type LanguageRow = {
   id: string;
   name: string;

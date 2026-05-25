@@ -1,31 +1,48 @@
 // Prompt registry — every versioned prompt used by lib/providers/*.
 // Importing from here (not directly from adapter files) ensures all prompts
 // are visible to snapshot tests.
+//
+// Registry keys are `${targetLanguage}:${name}:${version}` so adding a new
+// language is purely additive: drop a new prompt file in, register it under
+// its language code, no changes needed in call sites that already pass the
+// learner's language.
 
 import { prompt as nlRubricV1 } from "./grading/nl-rubric-v1";
 import { prompt as nlRubricV2 } from "./grading/nl-rubric-v2";
 import { prompt as nlFeedbackExplainV1 } from "./grading/nl-feedback-explain-v1";
-import { prompt as nlConversationGradeV1 } from "./grading/nl-conversation-grade-v1";
+import { prompt as nlConversationGradeV1 } from "./conversation/nl-grade-v1";
+import { prompt as nlConversationTutorSystemV1 } from "./conversation/nl-tutor-system-v1";
+import { prompt as nlConversationRealtimeInstructionsV1 } from "./conversation/nl-realtime-instructions-v1";
 
 export type PromptEntry = {
-  id: string;
+  /** Language-neutral identifier (e.g. "rubric-grading"). */
+  name: string;
   version: number;
   modelFamily: string;
+  /** BCP-47-ish language code this prompt targets (e.g. "nl", "de"). */
   targetLanguage: string;
   cefrBand: string;
   template: string;
 };
 
-export const promptRegistry: Record<string, PromptEntry> = {
-  "nl-rubric-grading:1": nlRubricV1,
-  "nl-rubric-grading:2": nlRubricV2,
-  "nl-feedback-explain:1": nlFeedbackExplainV1,
-  "nl-conversation-grade:1": nlConversationGradeV1,
-};
+function key(name: string, language: string, version: number): string {
+  return `${language}:${name}:${version}`;
+}
 
-export function getPrompt(id: string, version: number): PromptEntry {
-  const key = `${id}:${version}`;
-  const entry = promptRegistry[key];
-  if (!entry) throw new Error(`Prompt not found: ${key}`);
+export const promptRegistry: Record<string, PromptEntry> = Object.fromEntries(
+  [
+    nlRubricV1,
+    nlRubricV2,
+    nlFeedbackExplainV1,
+    nlConversationGradeV1,
+    nlConversationTutorSystemV1,
+    nlConversationRealtimeInstructionsV1,
+  ].map((entry) => [key(entry.name, entry.targetLanguage, entry.version), entry])
+);
+
+export function getPrompt(name: string, language: string, version: number): PromptEntry {
+  const k = key(name, language, version);
+  const entry = promptRegistry[k];
+  if (!entry) throw new Error(`Prompt not found: ${k}`);
   return entry;
 }

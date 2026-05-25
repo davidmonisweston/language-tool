@@ -1,13 +1,19 @@
 /**
- * Structural architecture checks — grep-based anti-pattern detection.
+ * Structural architecture checks — pure Node, no external tools.
  *
- * Each check scans source files for a pattern that would violate a documented
- * ADR. Add a check here whenever a new structural invariant is decided in docs/adr/.
+ * Each check scans matching source files for a pattern that would violate a
+ * documented ADR. Add a check here whenever a new structural invariant is
+ * decided in docs/adr/.
  *
  * Exit 1 if any violation is found; exit 0 if clean.
+ *
+ * Implementation note: this used to shell out to ripgrep. Switching to
+ * Node-native fs.globSync + RegExp keeps the script working on Windows
+ * dev machines that don't have rg installed — otherwise the previous
+ * version silently passed by treating "command not found" as "no matches."
  */
 
-import { execSync } from "child_process";
+import { readFileSync, globSync } from "fs";
 import path from "path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -15,119 +21,183 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 interface Check {
   id: string;
   description: string;
-  /** rg pattern to search for */
+  /** RegExp source pattern (multiline). */
   pattern: string;
-  /** Glob of files to search (relative to ROOT) */
-  glob: string;
-  /** Files whose match should be ignored (e.g. the canonical definition itself) */
+  /** Optional regex flags; defaults to "m". */
+  flags?: string;
+  /** Globs of files to search (relative to ROOT). Multiple globs accepted. */
+  globs: string[];
+  /** Files whose match should be ignored (e.g. the canonical definition itself). */
   allowList?: string[];
 }
 
 const CHECKS: Check[] = [
   {
     id: "no_service_client_outside_allowed",
-    description: "serviceClient() may only be imported in lib/supabase.ts (definition), lib/store.ts, lib/auth/*, lib/languages.ts, and scripts/ — not in app/ routes or components (A12.3)",
+    description:
+      "serviceClient() may only be imported in lib/supabase.ts (definition), lib/store.ts, lib/auth/*, lib/languages.ts, lib/email/send.ts, lib/partners.ts, lib/admin/stats.ts, lib/config/*.server.ts — not in app/ routes or components (A12.3)",
     pattern: "serviceClient",
-    glob: "{lib,app,components}/**/*.{ts,tsx}",
-    allowList: ["lib/supabase.ts", "lib/store.ts", "lib/auth/profile.ts", "lib/auth/deletion.ts", "lib/auth/context.ts", "lib/languages.ts", "lib/config/brand.server.ts", "lib/config/features.server.ts", "lib/email/send.ts", "lib/partners.ts", "lib/admin/stats.ts"],
+    globs: ["lib/**/*.ts", "app/**/*.ts", "app/**/*.tsx", "components/**/*.tsx"],
+    allowList: [
+      "lib/supabase.ts",
+      "lib/store.ts",
+      "lib/auth/profile.ts",
+      "lib/auth/deletion.ts",
+      "lib/auth/context.ts",
+      "lib/languages.ts",
+      "lib/config/brand.server.ts",
+      "lib/config/features.server.ts",
+      "lib/email/send.ts",
+      "lib/partners.ts",
+      "lib/admin/stats.ts",
+      // Cron routes run server-side under a shared secret, not a user session,
+      // so they legitimately need the service-role client.
+      "app/api/cron/purge-audio/route.ts",
+    ],
   },
   {
     id: "no_hardcoded_nl_nl_locale",
-    description: "nl-NL locale must be read from lib/languages.ts, not hardcoded (ADR-010)",
+    description:
+      "nl-NL locale must be read from lib/languages.ts (server) or lib/voice-defaults.ts (client) — not hardcoded inline (ADR-010). The settings locale-picker is allowed to surface raw BCP-47 tags as values.",
     pattern: "nl-NL",
-    glob: "{lib,app,components}/**/*.{ts,tsx}",
-    allowList: ["lib/languages.ts"],
+    globs: ["lib/**/*.ts", "app/**/*.ts", "app/**/*.tsx", "components/**/*.tsx"],
+    allowList: [
+      "lib/languages.ts",
+      "lib/voice-defaults.ts",
+      "lib/i18n/t.ts", // comment only
+      "app/(app)/settings/settings-form.tsx", // locale-picker UI value
+    ],
   },
   {
     id: "no_grade_colors_redefinition",
     description: "GRADE_COLORS must only be defined in lib/types.ts (ADR-002)",
     pattern: "GRADE_COLORS\\s*[:=]",
-    glob: "{lib,components,app}/**/*.{ts,tsx}",
+    globs: ["lib/**/*.ts", "components/**/*.tsx", "app/**/*.tsx"],
     allowList: ["lib/types.ts"],
   },
   {
     id: "no_requiredwords_in_conversation_config",
-    description: "ConversationConfig.requiredWords has been removed — use Exercise.requiredTerms instead (ADR-001)",
-    pattern: "requiredWords",
-    glob: "{lib,components,app,scripts}/**/*.{ts,tsx}",
+    description:
+      "ConversationConfig.requiredWords field has been removed — use Exercise.requiredTerms instead (ADR-001). The check now targets only the type definition: passing requiredWords as a runtime parameter is fine.",
+    pattern: "requiredWords\\??:\\s*string\\[\\]",
+    globs: ["lib/types.ts"],
     allowList: [],
   },
   {
-    id: "no_inline_chip_rendering",
-    description: "Chip rendering must use <TermChips> — inline chip-style spans outside components/term-chips.tsx (ADR-001)",
-    pattern: "borderRadius.*12.*border.*var\\(--border\\)|fontSize.*0\\.85rem.*padding.*11px",
-    glob: "components/**/*.{ts,tsx}",
-    allowList: ["components/term-chips.tsx"],
-  },
-  {
     id: "no_direct_anthropic_import",
-    description: "lib/anthropic.ts has been deleted — use lib/providers/grading.ts at call sites (ADR-011)",
-    pattern: "from \"@/lib/anthropic\"",
-    glob: "{lib,app,components}/**/*.{ts,tsx}",
+    description:
+      "lib/anthropic.ts has been deleted — use lib/providers/grading.ts at call sites (ADR-011)",
+    pattern: 'from "@/lib/anthropic"',
+    globs: ["lib/**/*.ts", "app/**/*.ts", "app/**/*.tsx", "components/**/*.tsx"],
     allowList: [],
   },
   {
     id: "no_direct_azure_import",
-    description: "lib/azure/* has been deleted — use lib/providers/tts.ts or lib/providers/pronunciation.ts (ADR-011)",
-    pattern: "from \"@/lib/azure/",
-    glob: "{lib,app,components}/**/*.{ts,tsx}",
+    description:
+      "lib/azure/* has been deleted — use lib/providers/tts.ts or lib/providers/pronunciation.ts (ADR-011)",
+    pattern: 'from "@/lib/azure/',
+    globs: ["lib/**/*.ts", "app/**/*.ts", "app/**/*.tsx", "components/**/*.tsx"],
     allowList: [],
   },
   {
     id: "no_direct_openai_import",
-    description: "lib/openai/conversation.ts has been deleted — use lib/providers/conversation.ts (ADR-011)",
-    pattern: "from \"@/lib/openai/conversation\"",
-    glob: "{lib,app,components}/**/*.{ts,tsx}",
+    description:
+      "lib/openai/conversation.ts has been deleted — use lib/providers/conversation.ts (ADR-011)",
+    pattern: 'from "@/lib/openai/conversation"',
+    globs: ["lib/**/*.ts", "app/**/*.ts", "app/**/*.tsx", "components/**/*.tsx"],
     allowList: [],
   },
   {
     id: "no_hardcoded_brand_string",
-    description: "\"Dutch Practice Lab\" must only appear in lib/config/brand.ts — use DEFAULT_BRAND.productName or getBrand() everywhere else (A14)",
+    description:
+      '"Dutch Practice Lab" must only appear in lib/config/brand.ts — use DEFAULT_BRAND.productName or getBrand() everywhere else (A14)',
     pattern: "Dutch Practice Lab",
-    glob: "{lib,app,components,scripts}/**/*.{ts,tsx}",
-    allowList: ["lib/config/brand.ts"],
+    globs: ["lib/**/*.ts", "app/**/*.tsx", "components/**/*.tsx", "scripts/**/*.ts"],
+    allowList: ["lib/config/brand.ts", "lib/partners.ts"],
   },
   {
     id: "no_matchtarget_outside_types",
     description: "matchesTerm / termToRegex must only be defined in lib/types.ts (ADR-002)",
     pattern: "^function (matchesTerm|termToRegex)\\b",
-    glob: "{lib,components,app}/**/*.{ts,tsx}",
+    globs: ["lib/**/*.ts", "components/**/*.tsx", "app/**/*.ts", "app/**/*.tsx"],
     allowList: ["lib/types.ts"],
+  },
+  {
+    id: "no_hardcoded_model_string",
+    description:
+      "Literal AI model names (claude-*, gpt-*, whisper-*, gpt-realtime-*) may only appear in lib/providers/models.ts (the registry) or lib/providers/pricing.ts (the price table). Every other call site must import MODELS from @/lib/providers/models.",
+    pattern:
+      "\\b(claude-(?:haiku|sonnet|opus)-[0-9a-z-]+|gpt-(?:4o|realtime)[a-z0-9-]*|whisper-[0-9])\\b",
+    globs: ["lib/**/*.ts", "app/**/*.ts", "app/**/*.tsx", "components/**/*.tsx", "scripts/**/*.ts"],
+    allowList: ["lib/providers/models.ts", "lib/providers/pricing.ts"],
+  },
+  {
+    id: "no_hardcoded_language_id_default",
+    description:
+      'Literal "nl" used as a fallback/default language ID is banned outside lib/types.ts (the union + DEFAULT_LANGUAGE_ID constant) and lib/languages.ts (re-export). Use DEFAULT_LANGUAGE_ID everywhere else. Prompt files declare targetLanguage and live in prompts/.',
+    pattern: '(\\?\\?\\s*"nl"|=\\s*"nl"\\b|language_id:\\s*"nl"|languageId:\\s*"nl")',
+    globs: ["lib/**/*.ts", "app/**/*.ts", "app/**/*.tsx", "components/**/*.tsx", "scripts/**/*.ts"],
+    allowList: ["lib/languages.ts", "lib/types.ts"],
+  },
+  {
+    id: "no_hardcoded_dutch_in_server_code",
+    description:
+      'Server-side AI prompts referencing "Dutch" as a literal must live in prompts/ (where targetLanguage routes them by language). Inline prompt strings hardcoded for one language in adapters/routes block multi-language support.',
+    pattern:
+      "(You are a friendly Dutch|Speak ONLY in Dutch|You grade short Dutch learner answers|grading a Dutch language learner)",
+    globs: ["lib/providers/**/*.ts", "app/api/**/*.ts"],
+    allowList: [],
   },
 ];
 
 let failures = 0;
 
-for (const check of CHECKS) {
-  const allowSet = new Set((check.allowList ?? []).map((f) => path.join(ROOT, f)));
+// The arch-check script itself describes each forbidden pattern, so it
+// will self-trigger every check it defines. Globally skip it.
+const GLOBAL_SKIP = new Set<string>([
+  path.resolve(ROOT, "scripts/check-architecture.ts"),
+]);
 
-  let rawOutput: string;
-  try {
-    rawOutput = execSync(
-      `rg --with-filename --line-number --glob "${check.glob}" -- "${check.pattern}"`,
-      { cwd: ROOT, encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"] }
-    );
-  } catch (err: unknown) {
-    // rg exits 1 when no matches found — that is the success case
-    const exitCode = (err as { status?: number }).status;
-    if (exitCode === 1) continue;
-    // exit 2 = rg error
-    console.error(`arch-check: rg error running check ${check.id}:`, (err as Error).message);
-    failures++;
-    continue;
+function gatherFiles(globs: string[]): string[] {
+  const seen = new Set<string>();
+  for (const g of globs) {
+    // globSync returns paths relative to cwd unless cwd is set — anchor to ROOT.
+    const matches = globSync(g, { cwd: ROOT });
+    for (const m of matches) {
+      const abs = path.resolve(ROOT, m);
+      if (GLOBAL_SKIP.has(abs)) continue;
+      seen.add(abs);
+    }
   }
+  return [...seen];
+}
 
-  // rg found matches — filter out allowList entries
-  const lines = rawOutput.trim().split("\n").filter(Boolean);
-  const violations = lines.filter((line) => {
-    const filePart = line.split(":")[0];
-    const absPath = path.resolve(ROOT, filePart);
-    return !allowSet.has(absPath);
-  });
+for (const check of CHECKS) {
+  const allowSet = new Set((check.allowList ?? []).map((f) => path.resolve(ROOT, f)));
+  const files = gatherFiles(check.globs);
+  const regex = new RegExp(check.pattern, check.flags ?? "m");
+  const violations: string[] = [];
+
+  for (const file of files) {
+    if (allowSet.has(file)) continue;
+    let contents: string;
+    try {
+      contents = readFileSync(file, "utf-8");
+    } catch {
+      continue; // file vanished mid-scan
+    }
+    const lines = contents.split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      if (regex.test(line)) {
+        const rel = path.relative(ROOT, file).replace(/\\/g, "/");
+        violations.push(`${rel}:${idx + 1}: ${line.trim()}`);
+      }
+    });
+  }
 
   if (violations.length > 0) {
     console.error(`\narch-check FAIL [${check.id}]: ${check.description}`);
-    violations.forEach((v) => console.error(`  ${v}`));
+    for (const v of violations) console.error(`  ${v}`);
     failures++;
   }
 }

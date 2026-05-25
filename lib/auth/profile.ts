@@ -26,6 +26,15 @@ export async function ensureProfile(userId: string, email: string): Promise<void
     .upsert({ id: userId, email }, { onConflict: "id" });
 }
 
+export async function getUserEmail(userId: string): Promise<string | null> {
+  const { data } = await serviceClient()
+    .from("profiles")
+    .select("email")
+    .eq("id", userId)
+    .maybeSingle();
+  return data?.email ?? null;
+}
+
 export async function updateProfile(
   userId: string,
   patch: ProfilePatch

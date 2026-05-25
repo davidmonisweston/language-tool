@@ -2,6 +2,7 @@ import { DEFAULT_LANGUAGE_ID } from "@/lib/types";
 import type { LanguageBundle } from "@/lib/content-bundle";
 import { skills, SKILL_IDS } from "./skills";
 import { scenarios, scenarioChunks } from "./scenarios";
+import { misconceptions } from "./misconceptions";
 import {
   courseSections, languageItems, grammarPatterns,
   canDoStatements, placementTasks, errorProfiles,
@@ -29,6 +30,7 @@ export const nlBundle: LanguageBundle = {
   canDoStatements,
   placementTasks,
   errorProfiles,
+  misconceptions,
 };
 
-export { SKILL_IDS, CONV_ID_EXCEPTIONS, DEMO_USER_ID, defaultUser, LESSONS_WITH_CONVERSATION, lessonConvId };
+export { SKILL_IDS, CONV_ID_EXCEPTIONS, DEMO_USER_ID, defaultUser, LESSONS_WITH_CONVERSATION, lessonConvId, misconceptions };

@@ -22,4 +22,5 @@ export const initialState: AppState = {
   skills: nlBundle.skills,
   scenarios: nlBundle.scenarios,
   scenarioChunks: nlBundle.scenarioChunks,
+  misconceptions: nlBundle.misconceptions,
 };

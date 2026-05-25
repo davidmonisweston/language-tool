@@ -502,6 +502,21 @@ export interface PlacementTask {
   expectedKeywords: string[];
 }
 
+export type MisconceptionSeverity = "high" | "medium" | "low";
+
+export interface Misconception {
+  id: string;               // e.g. "nl.transfer.en.have_gone_heb_gegaan"
+  languageId: LanguageId;
+  pattern: string;          // regex string (case-insensitive) to match against learner text
+  targetSkillId: string;    // must reference a real skill ID
+  likelyCause: string;      // e.g. "English transfer: 'have gone'"
+  repairPrompt: string;     // learner-facing one-liner shown as feedback
+  examples: string[];       // ["ik heb gegaan", "hij heeft gefietst naar school"]
+  severity: MisconceptionSeverity;
+  cefrBand: CEFRBand | "Intro";
+  version: number;
+}
+
 export interface AppState {
   users: UserProfile[];
   courseSections: CourseSection[];
@@ -519,4 +534,5 @@ export interface AppState {
   skills: Skill[];
   scenarios: Scenario[];
   scenarioChunks: ScenarioChunk[];
+  misconceptions: Misconception[];
 }

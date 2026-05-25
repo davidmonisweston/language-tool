@@ -9,7 +9,7 @@ import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
 import type { Strand } from "@/lib/logic";
 import { CANONICAL_LESSON_STEP_ORDER, SCENARIO_ATTEMPT_STEP_ORDER } from "@/lib/types";
-import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Skill } from "@/lib/types";
+import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Misconception, Skill } from "@/lib/types";
 
 export type Violation = {
   rule: string;
@@ -60,6 +60,7 @@ export function checkViolations(
   languageItems: LanguageItem[] = [],
   grammarPatterns: GrammarPattern[] = [],
   skills: Skill[] = [],
+  misconceptions: Misconception[] = [],
 ): Violation[] {
   const violations: Violation[] = [];
 
@@ -160,6 +161,18 @@ export function checkViolations(
             detail: `Skill "${sid}" is not in the skills registry`,
           });
         }
+      }
+    }
+
+    // Rule misconception-1: every misconception targetSkillId must reference a known skill
+    for (const m of misconceptions) {
+      if (!skillIdSet.has(m.targetSkillId)) {
+        violations.push({
+          rule: "unknown_misconception_skill_id",
+          lessonId: "",
+          exerciseId: "",
+          detail: `Misconception "${m.id}" references unknown skill "${m.targetSkillId}"`,
+        });
       }
     }
   }
@@ -823,7 +836,7 @@ export function checkViolations(
 // ---------------------------------------------------------------------------
 
 function main() {
-  const { exercises, lessons, languageItems, grammarPatterns, skills } = initialState;
+  const { exercises, lessons, languageItems, grammarPatterns, skills, misconceptions } = initialState;
   const violations = checkViolations(
     lessons,
     exercises,
@@ -833,6 +846,7 @@ function main() {
     languageItems,
     grammarPatterns,
     skills,
+    misconceptions,
   );
 
   if (violations.length === 0) {

@@ -23,4 +23,7 @@ export const initialState: AppState = {
   scenarios: nlBundle.scenarios,
   scenarioChunks: nlBundle.scenarioChunks,
   misconceptions: nlBundle.misconceptions,
+  learnerSkillProgress: [],
+  learnerScenarioProgress: [],
+  learnerChunkProgress: [],
 };

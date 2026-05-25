@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval } from "@/lib/logic";
-import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS } from "@/lib/types";
-import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LessonSession, LessonStepType, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
+import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier } from "@/lib/logic";
+import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS, DEFAULT_LANGUAGE_ID } from "@/lib/types";
+import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID, initialState } from "@/lib/data";
 import { migrateState } from "@/lib/store";
 
@@ -246,6 +246,9 @@ function makeDashboardState(overrides: {
     scenarios: [],
     scenarioChunks: [],
     misconceptions: [],
+    learnerSkillProgress: [],
+    learnerScenarioProgress: [],
+    learnerChunkProgress: [],
   };
 }
 
@@ -411,6 +414,9 @@ function makeAdvanceState(overrides: {
     scenarios: [],
     scenarioChunks: [],
     misconceptions: [],
+    learnerSkillProgress: [],
+    learnerScenarioProgress: [],
+    learnerChunkProgress: [],
   };
 }
 
@@ -586,6 +592,9 @@ function makeState(schedules: ReviewSchedule[] = []): AppState {
     scenarios: [],
     scenarioChunks: [],
     misconceptions: [],
+    learnerSkillProgress: [],
+    learnerScenarioProgress: [],
+    learnerChunkProgress: [],
   };
 }
 
@@ -875,6 +884,9 @@ function makeSequencerState(
     scenarios: [],
     scenarioChunks: [],
     misconceptions: [],
+    learnerSkillProgress: [],
+    learnerScenarioProgress: [],
+    learnerChunkProgress: [],
   };
 }
 
@@ -1831,5 +1843,282 @@ describe("computeAdvance — grade routing by step type", () => {
     const scheduleUserGrade3 = makeGradeRoutingState("comprehension_task", 3, true);
     // Both should yield the same interval because user grade is ignored
     expect(scheduleUserGrade1!.intervalDays).toBe(scheduleUserGrade3!.intervalDays);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// B7 — updateSkillMastery
+// ---------------------------------------------------------------------------
+
+describe("B7 — updateSkillMastery", () => {
+  it("creates new record at 'unstable' after first correct_first_attempt", () => {
+    const result = updateSkillMastery(undefined, "u1", "nl.grammar.articles.de_het", "correct_first_attempt", "2026-01-01T00:00:00Z");
+    expect(result.status).toBe("unstable");
+    expect(result.mastery).toBeCloseTo(0.08);
+    expect(result.evidenceCount).toBe(1);
+    expect(result.errorCount).toBe(0);
+  });
+
+  it("creates new record at 'unstable' after first error_unrepaired", () => {
+    const result = updateSkillMastery(undefined, "u1", "nl.grammar.articles.de_het", "error_unrepaired", "2026-01-01T00:00:00Z");
+    expect(result.status).toBe("unstable");
+    expect(result.mastery).toBe(0);
+    expect(result.errorCount).toBe(1);
+  });
+
+  it("advances to 'developing' after enough repairs", () => {
+    // Start at 0, then 4 repairs: 0 + 4*0.15 = 0.60, evidenceCount=4 → developing (>=0.4, >=2)
+    let p: LearnerSkillProgress | undefined;
+    for (let i = 0; i < 4; i++) p = updateSkillMastery(p, "u1", "sk1", "repaired");
+    expect(p!.status).toBe("developing");
+    expect(p!.mastery).toBeGreaterThanOrEqual(0.4);
+    expect(p!.evidenceCount).toBe(4);
+  });
+
+  it("advances to 'stable' after sustained correct performance", () => {
+    // 9 correct_first_attempt: 9*0.08 = 0.72 >= 0.65, evidenceCount=9 >= 3 → stable
+    let p: LearnerSkillProgress | undefined;
+    for (let i = 0; i < 9; i++) p = updateSkillMastery(p, "u1", "sk1", "correct_first_attempt");
+    expect(p!.status).toBe("stable");
+    expect(p!.mastery).toBeGreaterThanOrEqual(0.65);
+  });
+
+  it("advances to 'mastered' after many correct first attempts", () => {
+    let p: LearnerSkillProgress | undefined;
+    for (let i = 0; i < 12; i++) p = updateSkillMastery(p, "u1", "sk1", "correct_first_attempt");
+    expect(p!.status).toBe("mastered");
+  });
+
+  it("mastery does not exceed 1.0", () => {
+    let p: LearnerSkillProgress | undefined;
+    for (let i = 0; i < 20; i++) p = updateSkillMastery(p, "u1", "sk1", "correct_first_attempt");
+    expect(p!.mastery).toBeLessThanOrEqual(1.0);
+  });
+
+  it("mastery does not go below 0.0", () => {
+    let p: LearnerSkillProgress | undefined;
+    for (let i = 0; i < 10; i++) p = updateSkillMastery(p, "u1", "sk1", "error_unrepaired");
+    expect(p!.mastery).toBeGreaterThanOrEqual(0.0);
+  });
+
+  it("error after stable pushes mastery down but evidenceCount still increases", () => {
+    let p: LearnerSkillProgress | undefined;
+    for (let i = 0; i < 5; i++) p = updateSkillMastery(p, "u1", "sk1", "correct_first_attempt");
+    const before = p!.mastery;
+    p = updateSkillMastery(p, "u1", "sk1", "error_unrepaired");
+    expect(p!.mastery).toBeLessThan(before);
+    expect(p!.evidenceCount).toBe(6);
+  });
+
+  it("preserves userId and skillId on update", () => {
+    const p = updateSkillMastery(undefined, "user-99", "nl.grammar.separable_verbs", "repaired");
+    expect(p.userId).toBe("user-99");
+    expect(p.skillId).toBe("nl.grammar.separable_verbs");
+  });
+});
+
+describe("B7 — updateChunkProgress", () => {
+  it("initialises from zero on first review", () => {
+    const p = updateChunkProgress(undefined, "u1", "chunk-1", "recognition", true);
+    expect(p.recognition).toBeCloseTo(0.2);
+    expect(p.production).toBe(0);
+  });
+
+  it("production and recognition are tracked independently", () => {
+    let p = updateChunkProgress(undefined, "u1", "chunk-1", "recognition", true);
+    p = updateChunkProgress(p, "u1", "chunk-1", "production", false);
+    expect(p.recognition).toBeCloseTo(0.2);
+    expect(p.production).toBe(0); // floored at 0
+  });
+
+  it("production does not go below 0", () => {
+    const p = updateChunkProgress(undefined, "u1", "c1", "production", false);
+    expect(p.production).toBe(0);
+  });
+
+  it("recognition does not exceed 1", () => {
+    let p: LearnerChunkProgress | undefined;
+    for (let i = 0; i < 10; i++) p = updateChunkProgress(p, "u1", "c1", "recognition", true);
+    expect(p!.recognition).toBeLessThanOrEqual(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// B8 — getUnlockedVocabTier
+// ---------------------------------------------------------------------------
+
+describe("B8 — getUnlockedVocabTier", () => {
+  it("returns 1 (Tier 0-1 only) when no chunks have been practised", () => {
+    const tier = getUnlockedVocabTier(initialState, "u1", "nl.scenario.huisarts");
+    expect(tier).toBe(1);
+  });
+
+  it("unlocks Tier 2 when all Tier-1 chunks for the scenario have production >= 0.6", () => {
+    // Find all Tier-1 chunks for huisarts and give them high production scores
+    const tier1Chunks = initialState.scenarioChunks.filter(
+      (c) => c.scenarioId === "nl.scenario.huisarts" && c.vocabTier === 1
+    );
+    const chunkProgress: LearnerChunkProgress[] = tier1Chunks.map((c) => ({
+      id: `lcp-u1-${c.id}`,
+      userId: "u1",
+      scenarioChunkId: c.id,
+      recognition: 0.9,
+      production: 0.8,
+      lastReviewedAt: "2026-01-01T00:00:00Z",
+      dueAt: null,
+      updatedAt: "2026-01-01T00:00:00Z",
+    }));
+    const state = { ...initialState, learnerChunkProgress: chunkProgress };
+    const tier = getUnlockedVocabTier(state, "u1", "nl.scenario.huisarts");
+    expect(tier).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// B8 — chooseNextExercise
+// ---------------------------------------------------------------------------
+
+describe("B8 — chooseNextExercise", () => {
+  const baseCtx = {
+    userId: DEMO_USER_ID,
+    recentFocusSkillIds: [],
+    hasUndrilledHighSeverityIssue: false,
+    cefrBand: "A2 Consolidation",
+  };
+
+  it("returns srs_review when chunks are critically overdue", () => {
+    const overdueAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(); // 2 days ago
+    const state = {
+      ...initialState,
+      learnerChunkProgress: [{
+        id: "lcp-1", userId: DEMO_USER_ID,
+        scenarioChunkId: "nl.scenario.borrel.chunk.bevalt_me_goed",
+        recognition: 0.5, production: 0.5,
+        lastReviewedAt: overdueAt, dueAt: overdueAt, updatedAt: overdueAt,
+      }],
+    };
+    const result = chooseNextExercise(state, baseCtx);
+    expect(result.kind).toBe("srs_review");
+    expect(result.cardIds).toContain("nl.scenario.borrel.chunk.bevalt_me_goed");
+  });
+
+  it("returns repair_drill when high-severity issue is undrilled", () => {
+    const result = chooseNextExercise(initialState, {
+      ...baseCtx,
+      hasUndrilledHighSeverityIssue: true,
+      recentFocusSkillIds: ["nl.grammar.perfect.zijn_motion"],
+    });
+    expect(result.kind).toBe("repair_drill");
+    expect(result.skillId).toBe("nl.grammar.perfect.zijn_motion");
+  });
+
+  it("repair_drill takes priority over scenario_continue", () => {
+    const result = chooseNextExercise(initialState, {
+      ...baseCtx,
+      currentScenarioId: "nl.scenario.huisarts",
+      hasUndrilledHighSeverityIssue: true,
+      recentFocusSkillIds: ["nl.grammar.perfect.zijn_motion"],
+    });
+    expect(result.kind).toBe("repair_drill");
+  });
+
+  it("returns scenario_continue when current scenario has unlocked unpractised chunks", () => {
+    const result = chooseNextExercise(initialState, {
+      ...baseCtx,
+      currentScenarioId: "nl.scenario.huisarts",
+    });
+    expect(result.kind).toBe("scenario_continue");
+    expect(result.scenarioId).toBe("nl.scenario.huisarts");
+  });
+
+  it("returns transfer_task when recent skill has reached stable mastery", () => {
+    // nl.lexis.chunks.al_duration appears in borrel, huisarts, and familie_diner requiredSkills,
+    // so a transfer scenario will be found. Mark all borrel chunks as practised so
+    // scenario_continue doesn't fire first.
+    const skillId = "nl.lexis.chunks.al_duration";
+    let p: LearnerSkillProgress | undefined;
+    for (let i = 0; i < 9; i++) p = updateSkillMastery(p, DEMO_USER_ID, skillId, "correct_first_attempt");
+    const borrelChunksDone = initialState.scenarioChunks
+      .filter((c) => c.scenarioId === "nl.scenario.borrel")
+      .map((c) => ({
+        id: `lcp-${c.id}`, userId: DEMO_USER_ID, scenarioChunkId: c.id,
+        recognition: 0.9, production: 0.9,
+        lastReviewedAt: "2026-01-01T00:00:00Z", dueAt: null, updatedAt: "2026-01-01T00:00:00Z",
+      }));
+    const state = {
+      ...initialState,
+      learnerSkillProgress: [p!],
+      learnerChunkProgress: borrelChunksDone,
+    };
+    const result = chooseNextExercise(state, {
+      ...baseCtx,
+      currentScenarioId: "nl.scenario.borrel",
+      recentFocusSkillIds: [skillId],
+    });
+    expect(result.kind).toBe("transfer_task");
+    expect(result.skillId).toBe(skillId);
+    expect(result.scenarioId).not.toBe("nl.scenario.borrel"); // transfers to a different scenario
+  });
+
+  it("srs_review takes priority over repair_drill", () => {
+    const overdueAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    const state = {
+      ...initialState,
+      learnerChunkProgress: [{
+        id: "lcp-1", userId: DEMO_USER_ID,
+        scenarioChunkId: "nl.scenario.borrel.chunk.bevalt_me_goed",
+        recognition: 0.5, production: 0.5,
+        lastReviewedAt: overdueAt, dueAt: overdueAt, updatedAt: overdueAt,
+      }],
+    };
+    const result = chooseNextExercise(state, {
+      ...baseCtx,
+      hasUndrilledHighSeverityIssue: true,
+      recentFocusSkillIds: ["nl.grammar.perfect.zijn_motion"],
+    });
+    expect(result.kind).toBe("srs_review");
+  });
+
+  it("falls back to free_production when no other rule applies", () => {
+    // All chunks practised, no overdue, no issues, no matured skills
+    const allChunksDone = initialState.scenarioChunks.map((c) => ({
+      id: `lcp-${c.id}`,
+      userId: DEMO_USER_ID,
+      scenarioChunkId: c.id,
+      recognition: 0.9,
+      production: 0.9,
+      lastReviewedAt: "2026-01-01T00:00:00Z",
+      dueAt: null,
+      updatedAt: "2026-01-01T00:00:00Z",
+    }));
+    const state = { ...initialState, learnerChunkProgress: allChunksDone };
+    const result = chooseNextExercise(state, { ...baseCtx, currentScenarioId: "nl.scenario.huisarts" });
+    expect(result.kind).toBe("free_production");
+  });
+
+  it("every result includes a non-empty rationale string", () => {
+    const result = chooseNextExercise(initialState, baseCtx);
+    expect(typeof result.rationale).toBe("string");
+    expect(result.rationale.length).toBeGreaterThan(0);
+  });
+
+  it("weakest scenario (never attempted) is preferred for free_production", () => {
+    // Make huisarts and borrel both attempted with mastery, family_diner untouched
+    const state = {
+      ...initialState,
+      learnerChunkProgress: initialState.scenarioChunks.map((c) => ({
+        id: `lcp-${c.id}`, userId: DEMO_USER_ID, scenarioChunkId: c.id,
+        recognition: 0.9, production: 0.9,
+        lastReviewedAt: "2026-01-01T00:00:00Z", dueAt: null, updatedAt: "2026-01-01T00:00:00Z",
+      })),
+      learnerScenarioProgress: [
+        { id: "1", userId: DEMO_USER_ID, languageId: DEFAULT_LANGUAGE_ID, scenarioId: "nl.scenario.huisarts", attempts: 3, completions: 2, mastery: 0.6, lastPractisedAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" },
+        { id: "2", userId: DEMO_USER_ID, languageId: DEFAULT_LANGUAGE_ID, scenarioId: "nl.scenario.borrel", attempts: 2, completions: 1, mastery: 0.4, lastPractisedAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" },
+      ] as LearnerScenarioProgress[],
+    };
+    const result = chooseNextExercise(state, baseCtx);
+    expect(result.kind).toBe("free_production");
+    // familie_diner has mastery -1 (never seen) → should be selected
+    expect(result.scenarioId).toBe("nl.scenario.familie_diner");
   });
 });

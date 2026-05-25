@@ -2,7 +2,7 @@ import { gradeWithRubric as evaluateRubricWithAnthropic, RubricEvaluation } from
 import { getAppStateForUser, saveLessonSession, recordStepAttempt, upsertUserPreferences } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
-import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
+import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, MasteryStatus, NextAction, NextExercise, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
 
 export interface DashboardData {
   user: UserProfile;
@@ -1125,6 +1125,295 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
 export async function getDashboard(userId: string) {
   const state = await getAppStateForUser(userId);
   return computeDashboard(state, userId);
+}
+
+// ---------------------------------------------------------------------------
+// B7 — Learner mastery overlay
+// ---------------------------------------------------------------------------
+
+function masteryStatus(mastery: number, evidenceCount: number): MasteryStatus {
+  if (mastery >= 0.8 && evidenceCount >= 4) return "mastered";
+  if (mastery >= 0.65 && evidenceCount >= 3) return "stable";
+  if (mastery >= 0.4 && evidenceCount >= 2) return "developing";
+  if (evidenceCount >= 1) return "unstable";
+  return "unseen";
+}
+
+type SkillUpdateOutcome = "repaired" | "error_unrepaired" | "correct_first_attempt";
+
+export function updateSkillMastery(
+  existing: LearnerSkillProgress | undefined,
+  userId: string,
+  skillId: string,
+  outcome: SkillUpdateOutcome,
+  now: string = new Date().toISOString()
+): LearnerSkillProgress {
+  const base: LearnerSkillProgress = existing ?? {
+    id: `lsp-${userId}-${skillId}`,
+    userId,
+    languageId: DEFAULT_LANGUAGE_ID,
+    skillId,
+    mastery: 0,
+    evidenceCount: 0,
+    errorCount: 0,
+    lastEvidenceAt: null,
+    status: "unseen",
+    updatedAt: now,
+  };
+
+  const delta = outcome === "repaired" ? 0.15
+    : outcome === "error_unrepaired" ? -0.10
+    : 0.08; // correct_first_attempt
+
+  const mastery = Math.min(1, Math.max(0, base.mastery + delta));
+  const errorCount = outcome === "error_unrepaired" ? base.errorCount + 1 : base.errorCount;
+  const evidenceCount = base.evidenceCount + 1;
+
+  return {
+    ...base,
+    mastery,
+    evidenceCount,
+    errorCount,
+    lastEvidenceAt: now,
+    status: masteryStatus(mastery, evidenceCount),
+    updatedAt: now,
+  };
+}
+
+export function updateChunkProgress(
+  existing: LearnerChunkProgress | undefined,
+  userId: string,
+  chunkId: string,
+  mode: "recognition" | "production",
+  correct: boolean,
+  now: string = new Date().toISOString()
+): LearnerChunkProgress {
+  const base: LearnerChunkProgress = existing ?? {
+    id: `lcp-${userId}-${chunkId}`,
+    userId,
+    scenarioChunkId: chunkId,
+    recognition: 0,
+    production: 0,
+    lastReviewedAt: null,
+    dueAt: null,
+    updatedAt: now,
+  };
+
+  const delta = correct ? 0.2 : -0.1;
+
+  if (mode === "recognition") {
+    return {
+      ...base,
+      recognition: Math.min(1, Math.max(0, base.recognition + delta)),
+      lastReviewedAt: now,
+      updatedAt: now,
+    };
+  }
+  return {
+    ...base,
+    production: Math.min(1, Math.max(0, base.production + delta)),
+    lastReviewedAt: now,
+    updatedAt: now,
+  };
+}
+
+export function updateScenarioProgress(
+  existing: LearnerScenarioProgress | undefined,
+  userId: string,
+  scenarioId: string,
+  completed: boolean,
+  now: string = new Date().toISOString()
+): LearnerScenarioProgress {
+  const base: LearnerScenarioProgress = existing ?? {
+    id: `lscen-${userId}-${scenarioId}`,
+    userId,
+    languageId: DEFAULT_LANGUAGE_ID,
+    scenarioId,
+    attempts: 0,
+    completions: 0,
+    mastery: 0,
+    lastPractisedAt: null,
+    updatedAt: now,
+  };
+
+  return {
+    ...base,
+    attempts: base.attempts + 1,
+    completions: completed ? base.completions + 1 : base.completions,
+    mastery: completed ? Math.min(1, base.mastery + 0.1) : base.mastery,
+    lastPractisedAt: now,
+    updatedAt: now,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// B8 — Adaptive next-best exercise
+// ---------------------------------------------------------------------------
+
+export interface ChooseNextExerciseContext {
+  userId: string;
+  /** The scenario the learner just completed or is in the middle of. */
+  currentScenarioId?: string;
+  /** Skill IDs from the most recent diagnostic selectedFocus (B6 output). */
+  recentFocusSkillIds: string[];
+  /** Whether the most recent attempt had a high-severity undrilled issue. */
+  hasUndrilledHighSeverityIssue: boolean;
+  /** Current CEFR band of the learner. */
+  cefrBand: string;
+}
+
+/**
+ * Selects the next exercise for the learner after completing a step.
+ *
+ * Priority order (deterministic, fully tested):
+ * 1. SRS review — if any chunk cards are critically overdue (dueAt in the past by > 1 day)
+ * 2. Repair drill — if the last attempt had a high-severity undrilled issue
+ * 3. Scenario continue — if the current scenario has more steps
+ * 4. Transfer task — if the just-practised skill has reached "stable" mastery
+ * 5. Free production — fallback
+ *
+ * Vocab-tier progression (the "gradually harder" logic):
+ * When selecting which scenario chunks to surface, only chunks whose vocabTier
+ * is unlocked for this learner are eligible. Tier 0-1 are always unlocked.
+ * Tier 2 unlocks when average production mastery on Tier 1 chunks for that
+ * scenario reaches >= 0.6. Tier 3 unlocks when Tier 2 average reaches >= 0.6.
+ */
+export function chooseNextExercise(
+  state: AppState,
+  ctx: ChooseNextExerciseContext,
+  now: string = new Date().toISOString()
+): NextExercise {
+  const nowMs = new Date(now).getTime();
+  const oneDayMs = 24 * 60 * 60 * 1000;
+
+  // 1. SRS overdue chunks
+  const overdueChunks = state.learnerChunkProgress.filter((lcp) => {
+    if (lcp.userId !== ctx.userId) return false;
+    if (!lcp.dueAt) return false;
+    return nowMs - new Date(lcp.dueAt).getTime() > oneDayMs;
+  });
+  if (overdueChunks.length > 0) {
+    return {
+      kind: "srs_review",
+      cardIds: overdueChunks.map((c) => c.scenarioChunkId),
+      rationale: `${overdueChunks.length} chunk card(s) are overdue for SRS review`,
+    };
+  }
+
+  // 2. Repair drill — undrilled high-severity issue from last attempt
+  if (ctx.hasUndrilledHighSeverityIssue && ctx.recentFocusSkillIds.length > 0) {
+    const skillId = ctx.recentFocusSkillIds[0];
+    return {
+      kind: "repair_drill",
+      skillId,
+      scenarioId: ctx.currentScenarioId,
+      rationale: `High-severity issue on skill "${skillId}" not yet drilled`,
+    };
+  }
+
+  // 3. Scenario continue — current scenario has more content at the learner's tier
+  if (ctx.currentScenarioId) {
+    const scenario = state.scenarios.find((s) => s.id === ctx.currentScenarioId);
+    if (scenario) {
+      const unlockedTier = getUnlockedVocabTier(state, ctx.userId, ctx.currentScenarioId);
+      const eligibleChunks = state.scenarioChunks.filter(
+        (c) => c.scenarioId === ctx.currentScenarioId && c.vocabTier <= unlockedTier
+      );
+      const practisedChunkIds = new Set(
+        state.learnerChunkProgress
+          .filter((lcp) => lcp.userId === ctx.userId && lcp.production >= 0.6)
+          .map((lcp) => lcp.scenarioChunkId)
+      );
+      const remaining = eligibleChunks.filter((c) => !practisedChunkIds.has(c.id));
+      if (remaining.length > 0) {
+        return {
+          kind: "scenario_continue",
+          scenarioId: ctx.currentScenarioId,
+          stepId: remaining[0].id,
+          rationale: `Scenario has ${remaining.length} unlocked chunk(s) not yet practised at production level`,
+        };
+      }
+    }
+  }
+
+  // 4. Transfer task — if any recently-practised skill has reached "stable"
+  for (const skillId of ctx.recentFocusSkillIds) {
+    const progress = state.learnerSkillProgress.find(
+      (p) => p.userId === ctx.userId && p.skillId === skillId
+    );
+    if (progress && (progress.status === "stable" || progress.status === "mastered")) {
+      // Find a different scenario that also uses this skill
+      const transferScenario = state.scenarios.find(
+        (s) => s.id !== ctx.currentScenarioId && s.requiredSkills.includes(skillId)
+      );
+      if (transferScenario) {
+        return {
+          kind: "transfer_task",
+          scenarioId: transferScenario.id,
+          skillId,
+          rationale: `Skill "${skillId}" reached "${progress.status}" — transfer to scenario "${transferScenario.id}"`,
+        };
+      }
+    }
+  }
+
+  // 5. Free production fallback — pick the scenario where the learner is weakest
+  const weakestScenario = findWeakestScenario(state, ctx.userId);
+  return {
+    kind: "free_production",
+    scenarioId: weakestScenario ?? ctx.currentScenarioId,
+    frame: "Beschrijf in je eigen woorden wat je zou zeggen in deze situatie.",
+    rationale: "No urgent review, drill, or continuation — free production in weakest scenario",
+  };
+}
+
+/**
+ * Returns the highest vocab tier currently unlocked for this user in this scenario.
+ * Tier 0–1 always unlocked. Tier 2 unlocks when avg Tier-1 production >= 0.6.
+ * Tier 3 unlocks when avg Tier-2 production >= 0.6.
+ */
+export function getUnlockedVocabTier(
+  state: AppState,
+  userId: string,
+  scenarioId: string
+): number {
+  const chunkProgress = new Map(
+    state.learnerChunkProgress
+      .filter((lcp) => lcp.userId === userId)
+      .map((lcp) => [lcp.scenarioChunkId, lcp])
+  );
+
+  function avgProduction(tier: number): number {
+    const chunks = state.scenarioChunks.filter(
+      (c) => c.scenarioId === scenarioId && c.vocabTier === tier
+    );
+    if (chunks.length === 0) return 1; // no chunks at this tier → consider unlocked
+    const total = chunks.reduce((sum, c) => sum + (chunkProgress.get(c.id)?.production ?? 0), 0);
+    return total / chunks.length;
+  }
+
+  if (avgProduction(1) < 0.6) return 1;  // Tier 2 not yet unlocked
+  if (avgProduction(2) < 0.6) return 2;  // Tier 3 not yet unlocked
+  return 3;
+}
+
+function findWeakestScenario(state: AppState, userId: string): string | undefined {
+  const progressMap = new Map(
+    state.learnerScenarioProgress
+      .filter((p) => p.userId === userId)
+      .map((p) => [p.scenarioId, p])
+  );
+
+  // Scenarios never attempted come first; then sort by lowest mastery
+  const sorted = [...state.scenarios].sort((a, b) => {
+    const pa = progressMap.get(a.id);
+    const pb = progressMap.get(b.id);
+    const ma = pa?.mastery ?? -1; // -1 so unseen sorts first
+    const mb = pb?.mastery ?? -1;
+    return ma - mb;
+  });
+
+  return sorted[0]?.id;
 }
 
 function sortReviews(state: AppState) {

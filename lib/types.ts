@@ -517,6 +517,71 @@ export interface Misconception {
   version: number;
 }
 
+// ---------------------------------------------------------------------------
+// B7 — Learner mastery overlay
+// ---------------------------------------------------------------------------
+
+export type MasteryStatus = "unseen" | "unstable" | "developing" | "stable" | "mastered";
+
+export interface LearnerSkillProgress {
+  id: string;               // e.g. "lsp-{userId}-{skillId}"
+  userId: string;
+  languageId: LanguageId;
+  skillId: string;          // references Skill.id
+  mastery: number;          // 0..1
+  evidenceCount: number;
+  errorCount: number;
+  lastEvidenceAt: string | null;  // ISO date string
+  status: MasteryStatus;
+  updatedAt: string;
+}
+
+export interface LearnerScenarioProgress {
+  id: string;
+  userId: string;
+  languageId: LanguageId;
+  scenarioId: string;       // references Scenario.id
+  attempts: number;
+  completions: number;
+  mastery: number;          // 0..1
+  lastPractisedAt: string | null;
+  updatedAt: string;
+}
+
+export interface LearnerChunkProgress {
+  id: string;
+  userId: string;
+  scenarioChunkId: string;  // references ScenarioChunk.id
+  /** 0..1 — how well learner recognises this chunk */
+  recognition: number;
+  /** 0..1 — how well learner can produce this chunk */
+  production: number;
+  lastReviewedAt: string | null;
+  dueAt: string | null;     // ISO date string — when next SRS review is due
+  updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// B8 — Adaptive next-best exercise
+// ---------------------------------------------------------------------------
+
+export type NextExerciseKind =
+  | "scenario_continue"
+  | "repair_drill"
+  | "srs_review"
+  | "transfer_task"
+  | "free_production";
+
+export interface NextExercise {
+  kind: NextExerciseKind;
+  scenarioId?: string;
+  stepId?: string;          // for scenario_continue
+  skillId?: string;         // for repair_drill, transfer_task
+  cardIds?: string[];       // for srs_review (scenarioChunkId or vocab item IDs)
+  frame?: string;           // for free_production — a sentence starter or context
+  rationale: string;        // plain-English explanation of why this was chosen (for debugging/logging)
+}
+
 export interface AppState {
   users: UserProfile[];
   courseSections: CourseSection[];
@@ -535,4 +600,7 @@ export interface AppState {
   scenarios: Scenario[];
   scenarioChunks: ScenarioChunk[];
   misconceptions: Misconception[];
+  learnerSkillProgress: LearnerSkillProgress[];
+  learnerScenarioProgress: LearnerScenarioProgress[];
+  learnerChunkProgress: LearnerChunkProgress[];
 }

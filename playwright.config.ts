@@ -22,8 +22,29 @@ export default defineConfig({
     },
     {
       name: "e2e",
+      testIgnore: /mobile\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
+        baseURL: BASE_URL,
+        storageState: AUTH_FILE,
+      },
+      dependencies: ["setup"],
+    },
+    {
+      name: "mobile-iphone",
+      testMatch: /mobile\.spec\.ts/,
+      use: {
+        ...devices["iPhone 14"],
+        baseURL: BASE_URL,
+        storageState: AUTH_FILE,
+      },
+      dependencies: ["setup"],
+    },
+    {
+      name: "mobile-android",
+      testMatch: /mobile\.spec\.ts/,
+      use: {
+        ...devices["Pixel 7"],
         baseURL: BASE_URL,
         storageState: AUTH_FILE,
       },

@@ -25,10 +25,10 @@ test.describe("Dashboard", () => {
   });
 
   test("Start lesson button is present", async ({ page }) => {
-    // StartLessonButton renders a link or button to begin a lesson
+    // StartLessonButton renders "Start next lesson"
     await expect(
-      page.getByRole("link", { name: /start lesson/i }).or(
-        page.getByRole("button", { name: /start lesson/i })
+      page.getByRole("link", { name: /start next lesson/i }).or(
+        page.getByRole("button", { name: /start next lesson/i })
       )
     ).toBeVisible();
   });

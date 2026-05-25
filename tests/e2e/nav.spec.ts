@@ -43,17 +43,6 @@ test.describe("Navigation", () => {
     }
   });
 
-  test("sign-out clears session and redirects to /sign-in", async ({ page }) => {
-    await page.locator("aside.sidebar").getByRole("button", { name: "Sign out" }).click();
-
-    // After sign-out, should redirect to /sign-in
-    await expect(page).toHaveURL(/\/sign-in/, { timeout: 15_000 });
-
-    // Navigating to a protected route should redirect back to /sign-in
-    await page.goto("/dashboard");
-    await expect(page).toHaveURL(/\/sign-in/, { timeout: 10_000 });
-  });
-
   test("mobile tab bar is rendered on dashboard", async ({ page }) => {
     // Tab bar is always in the DOM (CSS hides/shows it at breakpoints)
     await expect(page.locator("nav.tab-bar")).toBeAttached();

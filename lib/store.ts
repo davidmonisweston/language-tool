@@ -27,16 +27,31 @@ async function ensureStateFile() {
   }
 }
 
+// Serialise all writes so concurrent requests never interleave bytes in the file.
+let _writeLock: Promise<void> = Promise.resolve();
+
 export async function readState(): Promise<AppState> {
   await ensureStateFile();
   const raw = await fs.readFile(statePath, "utf8");
-  const parsed = JSON.parse(raw) as AppState;
-  return migrateState(parsed);
+  try {
+    const parsed = JSON.parse(raw) as AppState;
+    return migrateState(parsed);
+  } catch {
+    // Corrupted file — reset to initial state without going through writeState
+    // (avoids recursive lock contention)
+    const clean = JSON.stringify(initialState, null, 2);
+    await fs.writeFile(statePath, clean, "utf8");
+    return migrateState(initialState as unknown as AppState);
+  }
 }
 
-export async function writeState(state: AppState) {
+export async function writeState(state: AppState): Promise<void> {
   await ensureStateFile();
-  await fs.writeFile(statePath, JSON.stringify(state, null, 2), "utf8");
+  // Chain onto the current lock so concurrent writes execute one at a time.
+  _writeLock = _writeLock.then(() =>
+    fs.writeFile(statePath, JSON.stringify(state, null, 2), "utf8")
+  );
+  return _writeLock;
 }
 
 export function migrateState(state: AppState): AppState {

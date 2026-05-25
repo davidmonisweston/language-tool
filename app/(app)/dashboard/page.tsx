@@ -2,6 +2,7 @@ import Link from "next/link";
 import { StartLessonButton } from "@/components/start-lesson-button";
 import { QuickStartButton } from "@/components/quick-start-button";
 import { getDashboard } from "@/lib/logic";
+import { requireAuth } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,8 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<Record<string, string>>;
 }) {
-  const [dashboard, params] = await Promise.all([getDashboard(), searchParams]);
+  const userId = await requireAuth();
+  const [dashboard, params] = await Promise.all([getDashboard(userId), searchParams]);
   const bandAdvanced = params.band ?? null;
 
   const skillIcons: Record<string, string> = {

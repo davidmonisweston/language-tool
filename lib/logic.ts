@@ -1,6 +1,5 @@
-import { DEMO_USER_ID } from "@/lib/data";
 import { gradeWithRubric as evaluateRubricWithAnthropic, RubricEvaluation } from "@/lib/providers/grading";
-import { readState, writeState } from "@/lib/store";
+import { getAppStateForUser, saveLessonSession, recordStepAttempt, upsertUserPreferences } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
 import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LessonSession, NextAction, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
 
@@ -992,8 +991,8 @@ export function nextInterval(r: Pick<ReviewSchedule, "consecutiveSuccesses" | "l
   return { intervalDays: intervals[posInBand], band, consecutiveSuccesses, lapsesCount: r.lapsesCount };
 }
 
-export function updateReviewForItem(state: AppState, itemId: string, grade: FSRSGrade) {
-  const review = state.reviewSchedules.find((e) => e.itemId === itemId && e.userId === DEMO_USER_ID);
+export function updateReviewForItem(state: AppState, itemId: string, grade: FSRSGrade, userId: string) {
+  const review = state.reviewSchedules.find((e) => e.itemId === itemId && e.userId === userId);
   const success = grade >= 2;
 
   if (!review) {
@@ -1003,7 +1002,7 @@ export function updateReviewForItem(state: AppState, itemId: string, grade: FSRS
     state.reviewSchedules.push({
       id: `review-${itemId}-${Date.now()}`,
       itemId,
-      userId: DEMO_USER_ID,
+      userId,
       status: success ? reviewStatusLabel(S) : "failed",
       intervalDays,
       dueAt: todayIso(intervalDays),
@@ -1049,13 +1048,13 @@ export function updateReviewForItem(state: AppState, itemId: string, grade: FSRS
   review.status = success ? reviewStatusLabel(newS) : "failed";
 }
 
-function getUser(state: AppState) {
-  const user = state.users.find((entry) => entry.id === DEMO_USER_ID);
-  if (!user) throw new Error("Demo user not found.");
+function getUser(state: AppState, userId: string) {
+  const user = state.users.find((entry) => entry.id === userId);
+  if (!user) throw new Error("User not found.");
   return user;
 }
 
-export async function submitPlacement(payload: {
+export async function submitPlacement(userId: string, payload: {
   goal: string;
   selfRatedCefr: string;
   duolingoStatus: string;
@@ -1063,8 +1062,8 @@ export async function submitPlacement(payload: {
   skillFocus: string[];
   answers: Record<string, string>;
 }) {
-  const state = await readState();
-  const user = getUser(state);
+  const state = await getAppStateForUser(userId);
+  const user = getUser(state, userId);
   user.goal = payload.goal;
   user.selfRatedCefr = payload.selfRatedCefr;
   user.duolingoStatus = payload.duolingoStatus;
@@ -1077,7 +1076,14 @@ export async function submitPlacement(payload: {
     return acc + (matched ? 1 : 0);
   }, 0);
   user.currentBand = inferBandFromScore(score);
-  await writeState(state);
+  await upsertUserPreferences(userId, {
+    currentBand: user.currentBand,
+    goal: user.goal,
+    selfRatedCefr: user.selfRatedCefr,
+    duolingoStatus: user.duolingoStatus,
+    lessonLength: user.lessonLength,
+    skillFocus: user.skillFocus,
+  });
   return { assignedBand: user.currentBand, score };
 }
 
@@ -1115,9 +1121,9 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
   };
 }
 
-export async function getDashboard() {
-  const state = await readState();
-  return computeDashboard(state, DEMO_USER_ID);
+export async function getDashboard(userId: string) {
+  const state = await getAppStateForUser(userId);
+  return computeDashboard(state, userId);
 }
 
 function sortReviews(state: AppState) {
@@ -1195,10 +1201,10 @@ export function pickNextLesson(
   return { lessonId: selectedLesson.id, isReview };
 }
 
-export async function startLesson(lessonId: string | null = null, opts: { sessionId?: string } = {}) {
-  const state = await readState();
-  const user = getUser(state);
-  const active = state.lessonSessions.find((session) => session.userId === DEMO_USER_ID && session.state === "active");
+export async function startLesson(userId: string, lessonId: string | null = null, opts: { sessionId?: string } = {}) {
+  const state = await getAppStateForUser(userId);
+  const user = getUser(state, userId);
+  const active = state.lessonSessions.find((session) => session.userId === userId && session.state === "active");
   if (active) {
     const done = completedLessonIds(state, user.id);
     if (!lessonId && !done.has(active.lessonId)) {
@@ -1206,51 +1212,51 @@ export async function startLesson(lessonId: string | null = null, opts: { sessio
     }
     active.state = "completed";
     active.updatedAt = new Date().toISOString();
+    await saveLessonSession(active, { organisationId: null, cohortId: null });
   }
 
-  const picked = pickNextLesson(state, DEMO_USER_ID, lessonId);
+  const picked = pickNextLesson(state, userId, lessonId);
   if (!picked) throw new Error("No lesson available to start.");
 
   if (lessonId) {
     const pinned = state.lessons.find((l) => l.id === picked.lessonId);
     if (!pinned) throw new Error(`Lesson not found: ${lessonId}`);
+    const now = new Date().toISOString();
     const session: LessonSession = {
-      id: opts.sessionId ?? `session-${Date.now()}`,
-      userId: DEMO_USER_ID,
+      id: opts.sessionId ?? crypto.randomUUID(),
+      userId,
       lessonId: pinned.id,
       currentStepIndex: 0,
       state: "active",
       completedStepIds: [],
       retryCounts: {},
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     };
-    state.lessonSessions.push(session);
-    await writeState(state);
+    await saveLessonSession(session, { organisationId: null, cohortId: null });
     return { resumed: false, sessionId: session.id, lessonId: pinned.id };
   }
 
   const { lessonId: selectedLessonId, isReview } = picked;
-
+  const now = new Date().toISOString();
   const session: LessonSession = {
-    id: opts.sessionId ?? `session-${Date.now()}`,
-    userId: DEMO_USER_ID,
+    id: opts.sessionId ?? crypto.randomUUID(),
+    userId,
     lessonId: selectedLessonId,
     currentStepIndex: 0,
     state: "active",
     completedStepIds: [],
     retryCounts: {},
     isReview,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
   };
-  state.lessonSessions.push(session);
-  await writeState(state);
+  await saveLessonSession(session, { organisationId: null, cohortId: null });
   return { resumed: false, sessionId: session.id, lessonId: selectedLessonId, isReview };
 }
 
-export async function getSessionView(sessionId: string) {
-  const state = await readState();
+export async function getSessionView(sessionId: string, userId: string) {
+  const state = await getAppStateForUser(userId);
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Lesson session not found.");
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
@@ -1269,7 +1275,8 @@ export async function submitLessonAttempt(
   payload: { exerciseId: string; inputText: string; inputAudioUrl?: string | null; audioBase64?: string | null; latencyMs?: number },
   opts?: { userId?: string }
 ) {
-  const state = await readState();
+  const userId = opts?.userId ?? "";
+  const state = await getAppStateForUser(userId);
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Session not found.");
   const exercise = state.exercises.find((entry) => entry.id === payload.exerciseId);
@@ -1314,10 +1321,10 @@ export async function submitLessonAttempt(
   }
 
   const attempt: Attempt = {
-    id: `attempt-${Date.now()}`,
+    id: crypto.randomUUID(),
     sessionId,
     exerciseId: exercise.id,
-    userId: DEMO_USER_ID,
+    userId,
     inputText: payload.inputText,
     inputAudioUrl: payload.inputAudioUrl ?? null,
     correctnessScore: result.correctnessScore,
@@ -1340,21 +1347,25 @@ export async function submitLessonAttempt(
 
   state.attempts.push(attempt);
   state.feedbackEvents.push(feedback);
-  upsertErrorProfile(state, DEMO_USER_ID, result.targetError, payload.inputText);
+  upsertErrorProfile(state, userId, result.targetError, payload.inputText);
 
   if (!feedback.retryRequested && exercise.stepType !== "feedback") {
     session.completedStepIds = Array.from(new Set([...session.completedStepIds, exercise.id]));
   }
 
-  await writeState(state);
+  await Promise.all([
+    recordStepAttempt(attempt, { lessonAttemptId: sessionId, stepType: exercise.stepType }),
+    saveLessonSession(session, { organisationId: null, cohortId: null }),
+  ]);
   return { attempt, feedback, pronunciationResult, pronunciationError };
 }
 
 export function computeAdvance(
   state: AppState,
   sessionId: string,
+  userId: string,
   grade?: FSRSGrade
-): { state: AppState } & ({ completed: true; bandAdvanced: CEFRBand | null } | { completed: false; nextExerciseId: string }) {
+): { state: AppState } & ({ completed: true; bandAdvanced: CEFRBand | null; lessonId: string } | { completed: false; nextExerciseId: string }) {
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Session not found.");
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
@@ -1387,7 +1398,7 @@ export function computeAdvance(
     const effectiveGrade: FSRSGrade = (grade !== undefined && SELF_RATING_STEP_TYPES.has(currentExercise.stepType))
       ? grade
       : autoGradeValue;
-    currentExercise.targetItemIds.forEach((itemId) => updateReviewForItem(state, itemId, effectiveGrade));
+    currentExercise.targetItemIds.forEach((itemId) => updateReviewForItem(state, itemId, effectiveGrade, userId));
   }
 
   if (
@@ -1404,10 +1415,10 @@ export function computeAdvance(
     session.updatedAt = new Date().toISOString();
     // On completion, update any lesson items not already scheduled via exercise advances
     lesson.itemIds.forEach((itemId) => {
-      const existing = state.reviewSchedules.find((r) => r.itemId === itemId && r.userId === DEMO_USER_ID);
-      if (!existing) updateReviewForItem(state, itemId, grade ?? 3);
+      const existing = state.reviewSchedules.find((r) => r.itemId === itemId && r.userId === userId);
+      if (!existing) updateReviewForItem(state, itemId, grade ?? 3, userId);
     });
-    const user = getUser(state);
+    const user = getUser(state, userId);
     const done = completedLessonIds(state, user.id);
     done.add(lesson.id);
     updateCanDoMastery(state, lesson, done);
@@ -1415,7 +1426,7 @@ export function computeAdvance(
     if (nextBand) {
       user.currentBand = nextBand;
     }
-    return { state, completed: true, bandAdvanced: nextBand ?? null };
+    return { state, completed: true, bandAdvanced: nextBand ?? null, lessonId: lesson.id };
   }
 
   session.currentStepIndex = nextIndex;
@@ -1423,18 +1434,36 @@ export function computeAdvance(
   return { state, completed: false, nextExerciseId: lesson.exerciseIds[nextIndex] };
 }
 
-export async function advanceLesson(sessionId: string, grade?: FSRSGrade) {
-  const state = await readState();
-  const result = computeAdvance(state, sessionId, grade);
-  await writeState(result.state);
+export async function advanceLesson(sessionId: string, userId: string, grade?: FSRSGrade) {
+  const state = await getAppStateForUser(userId);
+  const result = computeAdvance(state, sessionId, userId, grade);
+  const session = result.state.lessonSessions.find((s) => s.id === sessionId);
+
+  const prefUpdate: Record<string, unknown> = {};
+  const updatedReviews = result.state.reviewSchedules.filter((r) => r.userId === userId);
+  if (updatedReviews.length > 0) prefUpdate.reviewSchedules = updatedReviews;
   if (result.completed) {
-    return { completed: true as const, bandAdvanced: result.bandAdvanced };
+    const user = result.state.users.find((u) => u.id === userId);
+    if (user?.currentBand) prefUpdate.currentBand = user.currentBand;
+  }
+
+  const writes: Promise<void>[] = [];
+  if (session) {
+    writes.push(saveLessonSession({ ...session, userId }, { organisationId: null, cohortId: null }));
+  }
+  if (Object.keys(prefUpdate).length > 0) {
+    writes.push(upsertUserPreferences(userId, prefUpdate));
+  }
+  await Promise.all(writes);
+
+  if (result.completed) {
+    return { completed: true as const, bandAdvanced: result.bandAdvanced, lessonId: result.lessonId };
   }
   return { completed: false as const, nextExerciseId: result.nextExerciseId };
 }
 
-export async function jumpToStep(sessionId: string, targetIndex: number) {
-  const state = await readState();
+export async function jumpToStep(sessionId: string, targetIndex: number, userId: string) {
+  const state = await getAppStateForUser(userId);
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Session not found.");
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
@@ -1451,12 +1480,12 @@ export async function jumpToStep(sessionId: string, targetIndex: number) {
   }
   session.currentStepIndex = targetIndex;
   session.updatedAt = new Date().toISOString();
-  await writeState(state);
+  await saveLessonSession(session, { organisationId: null, cohortId: null });
   return { currentStepIndex: targetIndex };
 }
 
-export async function getReviewsQueue() {
-  const state = await readState();
+export async function getReviewsQueue(userId: string) {
+  const state = await getAppStateForUser(userId);
   const sorted = sortReviews(state);
   return sorted.map((review) => ({
     ...review,
@@ -1464,14 +1493,16 @@ export async function getReviewsQueue() {
   }));
 }
 
-export async function submitReviewAttempt(itemId: string, inputText: string, grade?: FSRSGrade) {
-  const state = await readState();
+export async function submitReviewAttempt(itemId: string, inputText: string, userId: string, grade?: FSRSGrade) {
+  const state = await getAppStateForUser(userId);
   const item = state.languageItems.find((entry) => entry.id === itemId);
   if (!item) throw new Error("Item not found.");
   const match = normalize(inputText).includes(normalize(item.text)) || normalize(inputText).includes(normalize(item.translation));
   const effectiveGrade: FSRSGrade = grade ?? autoGrade(match, match ? 1.0 : 0.0);
-  updateReviewForItem(state, itemId, effectiveGrade);
-  await writeState(state);
+  updateReviewForItem(state, itemId, effectiveGrade, userId);
+  await upsertUserPreferences(userId, {
+    reviewSchedules: state.reviewSchedules.filter((r) => r.userId === userId),
+  });
   return {
     success: match,
     nextAction: match ? "advance" : "retry",
@@ -1479,9 +1510,9 @@ export async function submitReviewAttempt(itemId: string, inputText: string, gra
   };
 }
 
-export async function getProgressMap() {
-  const state = await readState();
-  const user = getUser(state);
+export async function getProgressMap(userId: string) {
+  const state = await getAppStateForUser(userId);
+  const user = getUser(state, userId);
   const completedLessonIdSet = completedLessonIds(state, user.id);
   return state.courseSections.map((section) => {
     const sectionLessons = state.lessons.filter((lesson) => lesson.sectionId === section.id);
@@ -1504,8 +1535,8 @@ export async function getProgressMap() {
   });
 }
 
-export async function getItemDetail(itemId: string) {
-  const state = await readState();
+export async function getItemDetail(itemId: string, userId: string) {
+  const state = await getAppStateForUser(userId);
   const item = state.languageItems.find((entry) => entry.id === itemId);
   if (!item) throw new Error("Item not found.");
   const reviewHistory = state.reviewSchedules.filter((entry) => entry.itemId === itemId);

@@ -1,10 +1,13 @@
 import { getItemDetail } from "@/lib/logic";
+import { requireAuth } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function ItemDetailPage({ params }: { params: Promise<{ itemId: string }> }) {
+  const userId = await requireAuth();
+
   const { itemId } = await params;
-  const detail = await getItemDetail(itemId);
+  const detail = await getItemDetail(itemId, userId);
   return (
     <div className="page">
       <section className="hero">

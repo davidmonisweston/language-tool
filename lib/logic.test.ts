@@ -414,7 +414,7 @@ describe("computeAdvance — mid-session", () => {
     const session = makeStubSession("s1", "l1", { currentStepIndex: 0 });
     const state = makeAdvanceState({ lessons: [lesson], exercises: [ex1, ex2], sessions: [session] });
 
-    const result = computeAdvance(state, "s1");
+    const result = computeAdvance(state, "s1", DEMO_USER_ID);
     expect(result.completed).toBe(false);
     if (!result.completed) {
       expect(result.nextExerciseId).toBe("ex2");
@@ -431,7 +431,7 @@ describe("computeAdvance — last exercise completes session", () => {
     const session = makeStubSession("s1", "l1", { currentStepIndex: 0 });
     const state = makeAdvanceState({ lessons: [lesson], exercises: [ex1], sessions: [session] });
 
-    const result = computeAdvance(state, "s1");
+    const result = computeAdvance(state, "s1", DEMO_USER_ID);
     expect(result.completed).toBe(true);
     expect(state.lessonSessions[0].state).toBe("completed");
   });
@@ -442,7 +442,7 @@ describe("computeAdvance — last exercise completes session", () => {
     const session = makeStubSession("s1", "l1", { currentStepIndex: 0 });
     const state = makeAdvanceState({ lessons: [lesson], exercises: [ex1], sessions: [session] });
 
-    const result = computeAdvance(state, "s1");
+    const result = computeAdvance(state, "s1", DEMO_USER_ID);
     expect(result.completed).toBe(true);
     if (result.completed) {
       expect(result.bandAdvanced).toBeNull();
@@ -474,7 +474,7 @@ describe("computeAdvance — band advancement", () => {
       courseSections: [section],
     });
 
-    const result = computeAdvance(state, "s1");
+    const result = computeAdvance(state, "s1", DEMO_USER_ID);
     expect(result.completed).toBe(true);
     if (result.completed) {
       expect(result.bandAdvanced).toBe("A1 Review");
@@ -490,7 +490,7 @@ describe("computeAdvance — SRS update on session completion", () => {
     const session = makeStubSession("s1", "l1", { currentStepIndex: 0 });
     const state = makeAdvanceState({ lessons: [lesson], exercises: [ex1], sessions: [session] });
 
-    computeAdvance(state, "s1");
+    computeAdvance(state, "s1", DEMO_USER_ID);
     expect(state.reviewSchedules).toHaveLength(2);
     const itemIds = state.reviewSchedules.map((r) => r.itemId);
     expect(itemIds).toContain("item-a");
@@ -510,7 +510,7 @@ describe("computeAdvance — feedback step skip", () => {
     });
     const state = makeAdvanceState({ lessons: [lesson], exercises: [exProduction, exFeedback, exTransfer], sessions: [session] });
 
-    const result = computeAdvance(state, "s1");
+    const result = computeAdvance(state, "s1", DEMO_USER_ID);
     expect(result.completed).toBe(false);
     if (!result.completed) {
       // Should skip ex-feedback and land on ex-transfer
@@ -530,7 +530,7 @@ describe("computeAdvance — feedback step skip", () => {
     });
     const state = makeAdvanceState({ lessons: [lesson], exercises: [exProduction, exFeedback, exTransfer], sessions: [session] });
 
-    const result = computeAdvance(state, "s1");
+    const result = computeAdvance(state, "s1", DEMO_USER_ID);
     expect(result.completed).toBe(false);
     if (!result.completed) {
       expect(result.nextExerciseId).toBe("ex-feedback");
@@ -704,7 +704,7 @@ describe("nextInterval — correct answer sets longer interval than wrong answer
 describe("updateReviewForItem — creates new schedule when none exists", () => {
   it("pushes a new ReviewSchedule on first Good grade", () => {
     const state = makeState();
-    updateReviewForItem(state, "item-abc", 3);
+    updateReviewForItem(state, "item-abc", 3, DEMO_USER_ID);
     expect(state.reviewSchedules).toHaveLength(1);
     const r = state.reviewSchedules[0];
     expect(r.itemId).toBe("item-abc");
@@ -717,7 +717,7 @@ describe("updateReviewForItem — creates new schedule when none exists", () => 
 
   it("pushes a new ReviewSchedule on first Again grade", () => {
     const state = makeState();
-    updateReviewForItem(state, "item-abc", 1);
+    updateReviewForItem(state, "item-abc", 1, DEMO_USER_ID);
     const r = state.reviewSchedules[0];
     expect(r.lastResult).toBe("failure");
     expect(r.status).toBe("failed");
@@ -729,8 +729,8 @@ describe("updateReviewForItem — creates new schedule when none exists", () => 
   it("Easy grade (4) gives higher initial stability than Again grade (1)", () => {
     const stateEasy = makeState();
     const stateAgain = makeState();
-    updateReviewForItem(stateEasy, "item-abc", 4);
-    updateReviewForItem(stateAgain, "item-abc", 1);
+    updateReviewForItem(stateEasy, "item-abc", 4, DEMO_USER_ID);
+    updateReviewForItem(stateAgain, "item-abc", 1, DEMO_USER_ID);
     expect(stateEasy.reviewSchedules[0].stability!).toBeGreaterThan(stateAgain.reviewSchedules[0].stability!);
     expect(stateEasy.reviewSchedules[0].intervalDays).toBeGreaterThan(stateAgain.reviewSchedules[0].intervalDays);
   });
@@ -740,7 +740,7 @@ describe("updateReviewForItem — updates existing schedule (FSRS migration path
   it("recall on legacy entry (no stability) derives stability from intervalDays and grows it", () => {
     const existing = makeSchedule({ intervalDays: 7, consecutiveSuccesses: 3, lapsesCount: 0 });
     const state = makeState([existing]);
-    updateReviewForItem(state, "item-test", 3);
+    updateReviewForItem(state, "item-test", 3, DEMO_USER_ID);
     const r = state.reviewSchedules[0];
     expect(r.stability).toBeDefined();
     expect(r.stability!).toBeGreaterThan(7); // S grew after recall
@@ -751,7 +751,7 @@ describe("updateReviewForItem — updates existing schedule (FSRS migration path
   it("lapse reduces stability and marks status failed", () => {
     const existing = makeSchedule({ intervalDays: 14, consecutiveSuccesses: 5, lapsesCount: 0, stability: 14, difficulty: 5 });
     const state = makeState([existing]);
-    updateReviewForItem(state, "item-test", 1);
+    updateReviewForItem(state, "item-test", 1, DEMO_USER_ID);
     const r = state.reviewSchedules[0];
     expect(r.status).toBe("failed");
     expect(r.lapsesCount).toBe(1);
@@ -761,7 +761,7 @@ describe("updateReviewForItem — updates existing schedule (FSRS migration path
   it("repeated lapse increments lapsesCount each time", () => {
     const existing = makeSchedule({ consecutiveSuccesses: 0, lapsesCount: 2, stability: 2, difficulty: 6 });
     const state = makeState([existing]);
-    updateReviewForItem(state, "item-test", 1);
+    updateReviewForItem(state, "item-test", 1, DEMO_USER_ID);
     const r = state.reviewSchedules[0];
     expect(r.status).toBe("failed");
     expect(r.consecutiveSuccesses).toBe(0);
@@ -771,8 +771,8 @@ describe("updateReviewForItem — updates existing schedule (FSRS migration path
   it("Good recall dueAt is further out than Again from the same state", () => {
     const stateGood = makeState([makeSchedule({ intervalDays: 4, stability: 4, difficulty: 5 })]);
     const stateAgain = makeState([makeSchedule({ intervalDays: 4, stability: 4, difficulty: 5 })]);
-    updateReviewForItem(stateGood, "item-test", 3);
-    updateReviewForItem(stateAgain, "item-test", 1);
+    updateReviewForItem(stateGood, "item-test", 3, DEMO_USER_ID);
+    updateReviewForItem(stateAgain, "item-test", 1, DEMO_USER_ID);
     const goodDue = new Date(stateGood.reviewSchedules[0].dueAt).getTime();
     const againDue = new Date(stateAgain.reviewSchedules[0].dueAt).getTime();
     expect(goodDue).toBeGreaterThan(againDue);
@@ -1782,7 +1782,7 @@ describe("computeAdvance — grade routing by step type", () => {
       ...makeAdvanceState({ lessons: [lesson], exercises: [ex, ex2], sessions: [session] }),
       attempts: [attempt],
     };
-    computeAdvance(state, "s1", userGrade);
+    computeAdvance(state, "s1", DEMO_USER_ID, userGrade);
     return state.reviewSchedules.find((r) => r.itemId === item);
   }
 

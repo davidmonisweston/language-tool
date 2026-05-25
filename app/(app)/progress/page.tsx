@@ -1,4 +1,5 @@
 import { getProgressMap } from "@/lib/logic";
+import { requireAuth } from "@/lib/auth/session";
 import { QuickStartButton } from "@/components/quick-start-button";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,8 @@ const skillIcons: Record<string, string> = {
 };
 
 export default async function ProgressPage() {
-  const sections = await getProgressMap();
+  const userId = await requireAuth();
+  const sections = await getProgressMap(userId);
   return (
     <div className="page">
       <section className="hero">

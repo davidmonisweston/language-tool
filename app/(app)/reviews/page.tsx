@@ -1,10 +1,12 @@
 import { ReviewQueue } from "@/components/review-queue";
 import { getReviewsQueue } from "@/lib/logic";
+import { requireAuth } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReviewsPage() {
-  const items = await getReviewsQueue();
+  const userId = await requireAuth();
+  const items = await getReviewsQueue(userId);
   return (
     <div className="page">
       <section className="hero">

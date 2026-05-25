@@ -6,6 +6,7 @@ import type { DailyUsage } from "@/lib/limits";
 import type {
   AppState,
   Attempt,
+  CEFRBand,
   LessonSession,
   ReviewSchedule,
   UserProfile,
@@ -152,6 +153,7 @@ type ProfileRow = {
   id: string;
   email: string;
   display_name: string | null;
+  preferences: Record<string, unknown> | null;
 };
 
 /** Synthesise a full AppState for `userId` from Supabase rows + in-memory content. */
@@ -174,7 +176,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
         .order("created_at", { ascending: false }),
       db
         .from("profiles")
-        .select("id,email,display_name")
+        .select("id,email,display_name,preferences")
         .eq("id", userId)
         .single(),
     ]);
@@ -209,19 +211,27 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
   }));
 
   const profileRow = profile as ProfileRow | null;
+  const prefs = profileRow?.preferences ?? {};
+
   const userProfile: UserProfile = {
     id: userId,
     email: profileRow?.email ?? "",
-    currentBand: "Intro",
-    goal: "",
-    selfRatedCefr: "",
-    duolingoStatus: "",
-    lessonLength: "medium",
-    skillFocus: [],
-    overrideB1: false,
+    currentBand: (prefs.currentBand as CEFRBand) ?? "Intro",
+    goal: (prefs.goal as string) ?? "",
+    selfRatedCefr: (prefs.selfRatedCefr as string) ?? "",
+    duolingoStatus: (prefs.duolingoStatus as string) ?? "",
+    lessonLength: (prefs.lessonLength as UserProfile["lessonLength"]) ?? "medium",
+    skillFocus: (prefs.skillFocus as string[]) ?? [],
+    overrideB1: (prefs.overrideB1 as boolean) ?? false,
   };
 
-  const reviewSchedules: ReviewSchedule[] = []; // persisted in A7
+  const reviewSchedules: ReviewSchedule[] = ((prefs.reviewSchedules as ReviewSchedule[]) ?? []).map(
+    (r) => ({
+      ...r,
+      consecutiveSuccesses: r.consecutiveSuccesses ?? 0,
+      lapsesCount: r.lapsesCount ?? 0,
+    })
+  );
 
   return {
     ...initialState,
@@ -232,6 +242,24 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
     reviewSchedules,
     errorProfiles: [],
   };
+}
+
+/**
+ * Merge-save per-user preferences (placement fields, reviewSchedules, etc.)
+ * into profiles.preferences. No-op when USE_SUPABASE_STORE is off.
+ */
+export async function upsertUserPreferences(
+  userId: string,
+  prefs: Record<string, unknown>
+): Promise<void> {
+  if (!USE_SUPABASE) return;
+  const db = serviceClient();
+  const { data } = await db.from("profiles").select("preferences").eq("id", userId).single();
+  const current = (data?.preferences as Record<string, unknown>) ?? {};
+  await db
+    .from("profiles")
+    .update({ preferences: { ...current, ...prefs } })
+    .eq("id", userId);
 }
 
 export type CohortContext = { organisationId: string | null; cohortId: string | null };

@@ -101,6 +101,16 @@ export default async function DashboardPage({
         </div>
       </div>
 
+      <div className="card stack">
+        <div className="row between">
+          <div>
+            <h2>Practice Room</h2>
+            <p className="muted small">Scenario-based chunk practice and spaced review.</p>
+          </div>
+          <Link href="/review" className="button secondary sm">Chunk review →</Link>
+        </div>
+      </div>
+
       <div className="grid cols-2">
         <div className="card stack">
           <div className="row between">

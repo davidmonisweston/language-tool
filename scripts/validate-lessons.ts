@@ -9,7 +9,7 @@ import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
 import type { Strand } from "@/lib/logic";
 import { CANONICAL_LESSON_STEP_ORDER, SCENARIO_ATTEMPT_STEP_ORDER } from "@/lib/types";
-import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Misconception, Skill } from "@/lib/types";
+import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Misconception, Skill, ScenarioChunk } from "@/lib/types";
 
 export type Violation = {
   rule: string;
@@ -61,6 +61,7 @@ export function checkViolations(
   grammarPatterns: GrammarPattern[] = [],
   skills: Skill[] = [],
   misconceptions: Misconception[] = [],
+  scenarioChunks: ScenarioChunk[] = [],
 ): Violation[] {
   const violations: Violation[] = [];
 
@@ -828,6 +829,43 @@ export function checkViolations(
     }
   }
 
+  // -----------------------------------------------------------------
+  // Rule chunk-tier-1: Tier 3 chunks must not have production target of A1 or A2
+  // -----------------------------------------------------------------
+  if (scenarioChunks.length > 0) {
+    const BEGINNER_LEVELS = new Set(["A1", "A2"]);
+    for (const chunk of scenarioChunks) {
+      if (chunk.vocabTier === 3 && BEGINNER_LEVELS.has(chunk.targetModes.production)) {
+        violations.push({
+          rule: "chunk-tier-1",
+          lessonId: "",
+          exerciseId: chunk.id,
+          detail: `Tier 3 chunk "${chunk.text}" has production target "${chunk.targetModes.production}" — Tier 3 items are specialist vocabulary and must not be required for production at A1 or A2.`,
+        });
+      }
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Rule chunk-tier-2: production exercises must only reference chunks of tier ≤ 2
+  // -----------------------------------------------------------------
+  if (scenarioChunks.length > 0) {
+    for (const ex of exercises) {
+      if (ex.stepType !== "production") continue;
+      const referencedChunk = scenarioChunks.find(
+        (c) => ex.id.includes(c.id) || ex.targetItemIds.includes(c.id)
+      );
+      if (referencedChunk && referencedChunk.vocabTier === 3) {
+        violations.push({
+          rule: "chunk-tier-2",
+          lessonId: ex.lessonId,
+          exerciseId: ex.id,
+          detail: `Production exercise references Tier 3 chunk "${referencedChunk.text}" (${referencedChunk.id}). Tier 3 items must not be drilled productively.`,
+        });
+      }
+    }
+  }
+
   return violations;
 }
 
@@ -836,7 +874,7 @@ export function checkViolations(
 // ---------------------------------------------------------------------------
 
 function main() {
-  const { exercises, lessons, languageItems, grammarPatterns, skills, misconceptions } = initialState;
+  const { exercises, lessons, languageItems, grammarPatterns, skills, misconceptions, scenarioChunks } = initialState;
   const violations = checkViolations(
     lessons,
     exercises,
@@ -847,6 +885,7 @@ function main() {
     grammarPatterns,
     skills,
     misconceptions,
+    scenarioChunks,
   );
 
   if (violations.length === 0) {

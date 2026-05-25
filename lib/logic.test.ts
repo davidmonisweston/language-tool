@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier } from "@/lib/logic";
+import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview } from "@/lib/logic";
 import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS, DEFAULT_LANGUAGE_ID } from "@/lib/types";
 import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID, initialState } from "@/lib/data";
@@ -2120,5 +2120,80 @@ describe("B8 — chooseNextExercise", () => {
     expect(result.kind).toBe("free_production");
     // familie_diner has mastery -1 (never seen) → should be selected
     expect(result.scenarioId).toBe("nl.scenario.familie_diner");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// B11 — scheduleChunkReview
+// ---------------------------------------------------------------------------
+
+function makeChunkProgress(overrides: Partial<LearnerChunkProgress> = {}): LearnerChunkProgress {
+  const now = new Date().toISOString();
+  return {
+    id: "lcp-test-001",
+    userId: DEMO_USER_ID,
+    scenarioChunkId: "chunk-test-001",
+    recognition: 0,
+    production: 0,
+    dueAt: now,
+    lastReviewedAt: null,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+describe("B11 — scheduleChunkReview", () => {
+  it("sets dueAt in the future after a Good grade", () => {
+    const progress = makeChunkProgress({ recognition: 0.5 });
+    const now = new Date().toISOString();
+    const result = scheduleChunkReview(progress, "recognition", 3, now);
+    expect(new Date(result.dueAt!).getTime()).toBeGreaterThan(new Date(now).getTime());
+  });
+
+  it("sets a future dueAt for Hard grade too", () => {
+    const progress = makeChunkProgress({ recognition: 0.5 });
+    const now = new Date().toISOString();
+    const hardResult = scheduleChunkReview(progress, "recognition", 2, now);
+    expect(new Date(hardResult.dueAt!).getTime()).toBeGreaterThan(new Date(now).getTime());
+  });
+
+  it("increases production mastery on correct grade", () => {
+    const progress = makeChunkProgress({ production: 0.4 });
+    const result = scheduleChunkReview(progress, "production", 3, new Date().toISOString());
+    expect(result.production).toBeGreaterThan(progress.production);
+  });
+
+  it("decreases production mastery on Again grade (grade 1)", () => {
+    const progress = makeChunkProgress({ production: 0.5 });
+    const result = scheduleChunkReview(progress, "production", 1, new Date().toISOString());
+    expect(result.production).toBeLessThan(progress.production);
+  });
+
+  it("recognition and production are tracked independently", () => {
+    const progress = makeChunkProgress({ recognition: 0.8, production: 0.2 });
+    const now = new Date().toISOString();
+    const recResult = scheduleChunkReview(progress, "recognition", 3, now);
+    const prodResult = scheduleChunkReview(progress, "production", 3, now);
+    // Recognition has higher mastery → longer stability → longer interval
+    expect(new Date(recResult.dueAt!).getTime()).toBeGreaterThanOrEqual(
+      new Date(prodResult.dueAt!).getTime()
+    );
+  });
+
+  it("mastery is clamped to [0, 1]", () => {
+    const atMax = makeChunkProgress({ recognition: 1.0 });
+    const atMin = makeChunkProgress({ recognition: 0.05 });
+    const overMax = scheduleChunkReview(atMax, "recognition", 4, new Date().toISOString());
+    const underMin = scheduleChunkReview(atMin, "recognition", 1, new Date().toISOString());
+    expect(overMax.recognition).toBeLessThanOrEqual(1);
+    expect(underMin.recognition).toBeGreaterThanOrEqual(0);
+  });
+
+  it("preserves other fields on the progress record", () => {
+    const progress = makeChunkProgress({ scenarioChunkId: "chunk-abc", production: 0.3 });
+    const result = scheduleChunkReview(progress, "production", 3, new Date().toISOString());
+    expect(result.scenarioChunkId).toBe("chunk-abc");
+    expect(result.id).toBe(progress.id);
+    expect(result.userId).toBe(progress.userId);
   });
 });

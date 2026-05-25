@@ -13,6 +13,8 @@ import { VOICE_DEFAULTS } from "@/lib/voice-defaults";
 // language from the loaded lesson and pick the correct profile.
 const VOICE_PROFILE = VOICE_DEFAULTS[DEFAULT_LANGUAGE_ID];
 import { TermChips } from "@/components/term-chips";
+import { RepairSequence } from "@/components/repair-sequence";
+import type { DetectedIssue } from "@/lib/diagnostics/types";
 
 function gradeButtonStyle(grade: FSRSGrade, active: boolean): React.CSSProperties {
   const color = GRADE_COLORS[grade];
@@ -437,6 +439,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       ? [...exercises.slice(0, session.currentStepIndex)].reverse().find((exercise) => exercise.stepType === "production")
       : null;
   const [feedback, setFeedback] = useState<FeedbackEvent | null>(null);
+  const [diagnosticFocus, setDiagnosticFocus] = useState<DetectedIssue[]>([]);
+  const [repairHasRetried, setRepairHasRetried] = useState(false);
   const [pronunciationResult, setPronunciationResult] = useState<PronunciationResult | null>(null);
   const [pronunciationError, setPronunciationError] = useState<string | null>(null);
   const [audioTranscript, setAudioTranscript] = useState<string | null>(null);
@@ -560,6 +564,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     setPronunciationResult(null);
     setPronunciationError(null);
     setAudioTranscript(null);
+    setDiagnosticFocus([]);
+    setRepairHasRetried(false);
     if (sliceAudioRef.current) {
       sliceAudioRef.current.pause();
       sliceAudioRef.current = null;
@@ -860,6 +866,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       setPronunciationError(data.pronunciationError ?? null);
       setLastSubmittedInput(finalInputText);
       setAudioTranscript(answerMode === "audio" ? finalInputText : null);
+      setDiagnosticFocus(Array.isArray(data.diagnosticFocus) ? data.diagnosticFocus : []);
+      setRepairHasRetried(false);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       setClientError(message === "Failed to fetch"
@@ -915,6 +923,13 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     setAudioTranscript(null);
     clearAudioState();
     setClientError("");
+    setDiagnosticFocus([]);
+    setRepairHasRetried(false);
+  }
+
+  function handleRepairRetry() {
+    setRepairHasRetried(true);
+    handleRetry();
   }
 
   async function handleExplainFeedback(question?: string) {
@@ -1719,6 +1734,17 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">Model: {feedback.modelAnswer}</p> : null}
           {feedback.correctionNote && !feedback.annotatedAnswer ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.correctionNote}</p> : null}
           {feedback.explanation ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.explanation.replace(/\\n/g, "\n")}</p> : null}
+          {diagnosticFocus.length > 0 && (currentExercise.stepType === "production" || currentExercise.stepType === "transfer") ? (
+            <div style={{ marginTop: 8 }}>
+              <RepairSequence
+                issues={diagnosticFocus}
+                onRetry={handleRepairRetry}
+                onRevealModel={handleAdvance}
+                naturalModel={feedback.modelAnswer}
+                hasRetried={repairHasRetried}
+              />
+            </div>
+          ) : null}
           <div className="feedback-help stack">
             {feedback.retryRequested ? (
               <div className="row wrap">

@@ -1840,3 +1840,45 @@ export async function getItemDetail(itemId: string, userId: string) {
     attempts: state.attempts.filter((attempt) => attempt.itemId === itemId || state.exercises.find((exercise) => exercise.id === attempt.exerciseId)?.targetItemIds.includes(itemId))
   };
 }
+
+// ---------------------------------------------------------------------------
+// B11 — Chunk SRS scheduling
+// ---------------------------------------------------------------------------
+
+/**
+ * Computes the next due date for a scenario chunk after a review attempt.
+ * Uses the existing FSRS interval logic.
+ * mode: "recognition" | "production" — each is a separate card with separate scheduling.
+ */
+export function scheduleChunkReview(
+  existing: LearnerChunkProgress,
+  mode: "recognition" | "production",
+  grade: FSRSGrade,
+  now: string = new Date().toISOString(),
+): LearnerChunkProgress {
+  const currentMastery = mode === "recognition" ? existing.recognition : existing.production;
+
+  const stability = Math.max(0.5, currentMastery * 10);
+  const intervalDays = nextFSRSInterval(stability);
+  const dueAt = new Date(new Date(now).getTime() + intervalDays * 24 * 60 * 60 * 1000).toISOString();
+
+  const correct = grade >= 3;
+  const delta = correct ? 0.2 : -0.1;
+
+  if (mode === "recognition") {
+    return {
+      ...existing,
+      recognition: Math.min(1, Math.max(0, existing.recognition + delta)),
+      dueAt,
+      lastReviewedAt: now,
+      updatedAt: now,
+    };
+  }
+  return {
+    ...existing,
+    production: Math.min(1, Math.max(0, existing.production + delta)),
+    dueAt,
+    lastReviewedAt: now,
+    updatedAt: now,
+  };
+}

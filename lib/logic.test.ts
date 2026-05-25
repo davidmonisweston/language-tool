@@ -245,6 +245,7 @@ function makeDashboardState(overrides: {
     skills: [],
     scenarios: [],
     scenarioChunks: [],
+    misconceptions: [],
   };
 }
 
@@ -409,6 +410,7 @@ function makeAdvanceState(overrides: {
     skills: [],
     scenarios: [],
     scenarioChunks: [],
+    misconceptions: [],
   };
 }
 
@@ -583,6 +585,7 @@ function makeState(schedules: ReviewSchedule[] = []): AppState {
     skills: [],
     scenarios: [],
     scenarioChunks: [],
+    misconceptions: [],
   };
 }
 
@@ -871,6 +874,7 @@ function makeSequencerState(
     skills: [],
     scenarios: [],
     scenarioChunks: [],
+    misconceptions: [],
   };
 }
 

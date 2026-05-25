@@ -1236,3 +1236,25 @@ describe("checkViolations — rule: unknown_skill_id", () => {
     expect(byRule(violations, "unknown_skill_id")).toHaveLength(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Misconception targetSkillId validation
+// ---------------------------------------------------------------------------
+
+describe("misconception targetSkillId integrity", () => {
+  it("all misconception targetSkillIds are in the skills registry", async () => {
+    const { initialState } = await import("@/lib/data");
+    const violations = checkViolations(
+      [],
+      [],
+      noTermGroups,
+      [],
+      defaultConvId,
+      [],
+      [],
+      initialState.skills,
+      initialState.misconceptions,
+    );
+    expect(byRule(violations, "unknown_misconception_skill_id")).toHaveLength(0);
+  });
+});

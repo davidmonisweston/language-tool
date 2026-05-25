@@ -6,6 +6,8 @@ exports[`prompt template stability > nl:conversation-realtime-instructions:1 tem
 
 exports[`prompt template stability > nl:conversation-tutor-system:1 template hash is stable 1`] = `"7a4f5e3185ee77c94117fc1ab3b459030be6890332ca1571aad3784a76627ef6"`;
 
+exports[`prompt template stability > nl:diagnostic:1 template hash is stable 1`] = `"44dc0c19d2810eafcbec020c151b4102421e532b7fc7c74f6c135d3c73870ea1"`;
+
 exports[`prompt template stability > nl:feedback-explain:1 template hash is stable 1`] = `"ef7eb4476a4df1611aab177450c01a04692f8b1167ec855a829c5ca33a334116"`;
 
 exports[`prompt template stability > nl:rubric-grading:1 template hash is stable 1`] = `"644d669332747cfd4d8db73132a0af34348b29e2dc1134b92c6cbaf966b42d6e"`;

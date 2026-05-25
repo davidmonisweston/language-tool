@@ -1,7 +1,7 @@
 import type {
   CanDoStatement, CourseSection, ErrorProfile, Exercise, GrammarPattern,
   LanguageId, LanguageItem, LessonGenre, LessonStepType, Lesson,
-  PlacementTask, Scenario, ScenarioChunk, Skill,
+  Misconception, PlacementTask, Scenario, ScenarioChunk, Skill,
 } from "@/lib/types";
 
 /**
@@ -30,4 +30,5 @@ export interface LanguageBundle {
   canDoStatements: CanDoStatement[];
   placementTasks: PlacementTask[];
   errorProfiles: ErrorProfile[];
+  misconceptions: Misconception[];
 }

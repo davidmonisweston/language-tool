@@ -10,7 +10,11 @@ import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-const skip = !url || !key || url.includes("placeholder") || key.includes("placeholder");
+// Require explicit opt-in so `npm run check` (pre-commit) stays green.
+// Run with: npm run test:rls
+const skip =
+  process.env.RUN_INTEGRATION_TESTS !== "true" ||
+  !url || !key || url.includes("placeholder") || key.includes("placeholder");
 
 describe.skipIf(skip)("Migration smoke tests", () => {
   // Lazy: createClient throws on empty URL even inside skipIf, so guard with fallback.

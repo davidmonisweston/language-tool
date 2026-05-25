@@ -23,7 +23,10 @@ export async function signInWithEmail(
     options: { emailRedirectTo: `${siteUrl()}/callback` },
   });
 
-  if (error) return { error: "Could not send the link. Please try again." }; // i18n:
+  if (error) {
+    console.error("signInWithEmail OTP error:", error.message, error.status);
+    return { error: "Could not send the link. Please try again." }; // i18n:
+  }
   return { sent: true };
 }
 

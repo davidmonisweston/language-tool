@@ -2,6 +2,8 @@
 // Import only in app/api/admin/* and app/(app)/admin/* server components.
 
 import { serviceClient } from "@/lib/supabase";
+import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
+import { CAPS } from "@/lib/limits";
 
 // ── Existing types ─────────────────────────────────────────────────────────────
 
@@ -125,6 +127,26 @@ export type RepairStats = {
   retrySuccessRate: number | null;
 };
 
+export type ConversationCostStats = {
+  // All-time totals by operation
+  totalGbp: number;
+  turnGbp: number;
+  gradingGbp: number;
+  realtimeGbp: number;
+  // Volume
+  totalTurnCalls: number;
+  totalGradingCalls: number;
+  totalRealtimeSessions: number;
+  // Derived
+  avgTurnsPerSession: number | null;
+  avgCostPerSession: number | null;
+  // This-month per-user breakdown
+  thisMonthGbp: number;
+  topSpenders: Array<{ userId: string; email: string | null; convCostGbp: number; turnCalls: number; gradingCalls: number }>;
+  // Cap proximity: users who have used ≥ 30% of their monthly cost cap this month
+  usersNearCap: Array<{ userId: string; email: string | null; monthCostGbp: number; pctOfCap: number }>;
+};
+
 export type AdminStats = {
   // Users
   totalUsers: number;
@@ -159,6 +181,8 @@ export type AdminStats = {
   scenarioEngagement: ScenarioEngagementRow[];
   chunkSrsStats: ChunkSrsStats;
   repairStats: RepairStats;
+  // Conversation cost analytics
+  conversationCostStats: ConversationCostStats;
   // API usage
   usageByOperation: UsageByOperation[];
   // Orgs
@@ -227,6 +251,8 @@ export async function getAdminStats(): Promise<AdminStats> {
     consentsRes, deletionReqRes,
     // Phase B
     allPrefsRes, stepAttemptsRes,
+    // Conversation cost analytics
+    convBillableRes, monthlyBillableRes,
   ] = await Promise.all([
     // Existing 11
     db.from("profiles").select("*", { count: "exact", head: true }),
@@ -260,6 +286,18 @@ export async function getAdminStats(): Promise<AdminStats> {
     // Phase B — 2 new
     db.from("profiles").select("id, preferences"),
     db.from("step_attempts").select("user_id, attempt_number, is_correct"),
+    // Conversation cost analytics — all conversation-related billable_usage rows
+    db.from("billable_usage")
+      .select("user_id, operation, cost_estimate_gbp, occurred_at")
+      .in("operation", [
+        BILLABLE_OPERATIONS.CONVERSATION_TURN,
+        BILLABLE_OPERATIONS.CONVERSATION_GRADING,
+        BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION,
+      ]),
+    // All billable_usage this month (for cap proximity across all operations)
+    db.from("billable_usage")
+      .select("user_id, cost_estimate_gbp, occurred_at")
+      .gte("occurred_at", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()),
   ]);
 
   // ── Billable usage aggregation ─────────────────────────────────────────────
@@ -518,6 +556,92 @@ export async function getAdminStats(): Promise<AdminStats> {
       : null,
   };
 
+  // ── Conversation cost analytics ────────────────────────────────────────────
+  type ConvBillableRow = { user_id: string | null; operation: string; cost_estimate_gbp: string | null; occurred_at: string };
+  const convRows2 = (convBillableRes.data ?? []) as ConvBillableRow[];
+
+  let turnGbp = 0, gradingGbp = 0, realtimeGbp = 0;
+  let totalTurnCalls = 0, totalGradingCalls = 0, totalRealtimeSessions = 0;
+
+  const convByUser = new Map<string, { turnCalls: number; gradingCalls: number; costGbp: number }>();
+
+  for (const r of convRows2) {
+    const cost = Number(r.cost_estimate_gbp ?? 0);
+    if (r.operation === BILLABLE_OPERATIONS.CONVERSATION_TURN) {
+      turnGbp += cost; totalTurnCalls++;
+    } else if (r.operation === BILLABLE_OPERATIONS.CONVERSATION_GRADING) {
+      gradingGbp += cost; totalGradingCalls++;
+    } else if (r.operation === BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION) {
+      realtimeGbp += cost; totalRealtimeSessions++;
+    }
+    if (r.user_id) {
+      const e = convByUser.get(r.user_id) ?? { turnCalls: 0, gradingCalls: 0, costGbp: 0 };
+      e.costGbp += cost;
+      if (r.operation === BILLABLE_OPERATIONS.CONVERSATION_TURN) e.turnCalls++;
+      if (r.operation === BILLABLE_OPERATIONS.CONVERSATION_GRADING) e.gradingCalls++;
+      convByUser.set(r.user_id, e);
+    }
+  }
+
+  const totalConvGbp = turnGbp + gradingGbp + realtimeGbp;
+
+  // Approximate: each grading call = 1 completed session; cost / sessions = avg cost per session
+  const avgCostPerSession = totalGradingCalls > 0 ? totalConvGbp / totalGradingCalls : null;
+  // Turns per session ≈ turn calls / grading calls (each session ends in one grading call)
+  const avgTurnsPerSession = totalGradingCalls > 0 ? totalTurnCalls / totalGradingCalls : null;
+
+  // This-month conversation spend across all users
+  const nowIso = new Date().toISOString();
+  const monthStartIso = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  const thisMonthConvGbp = convRows2
+    .filter(r => r.occurred_at >= monthStartIso && r.occurred_at <= nowIso)
+    .reduce((s, r) => s + Number(r.cost_estimate_gbp ?? 0), 0);
+
+  const topSpenders: ConversationCostStats["topSpenders"] = [...convByUser.entries()]
+    .sort((a, b) => b[1].costGbp - a[1].costGbp)
+    .slice(0, 15)
+    .map(([userId, e]) => ({
+      userId,
+      email: emailMap.get(userId) ?? null,
+      convCostGbp: e.costGbp,
+      turnCalls: e.turnCalls,
+      gradingCalls: e.gradingCalls,
+    }));
+
+  // Cap proximity — all users with ≥ 30% of monthly cost cap spent this month
+  type MonthlyRow = { user_id: string | null; cost_estimate_gbp: string | null };
+  const monthlyRows = (monthlyBillableRes.data ?? []) as MonthlyRow[];
+  const monthlyCostByUser = new Map<string, number>();
+  for (const r of monthlyRows) {
+    if (!r.user_id) continue;
+    monthlyCostByUser.set(r.user_id, (monthlyCostByUser.get(r.user_id) ?? 0) + Number(r.cost_estimate_gbp ?? 0));
+  }
+  const CAP_THRESHOLD_PCT = 30;
+  const usersNearCap: ConversationCostStats["usersNearCap"] = [...monthlyCostByUser.entries()]
+    .map(([userId, monthCostGbp]) => ({
+      userId,
+      email: emailMap.get(userId) ?? null,
+      monthCostGbp,
+      pctOfCap: (monthCostGbp / CAPS.MONTHLY_COST_GBP) * 100,
+    }))
+    .filter(r => r.pctOfCap >= CAP_THRESHOLD_PCT)
+    .sort((a, b) => b.pctOfCap - a.pctOfCap);
+
+  const conversationCostStats: ConversationCostStats = {
+    totalGbp: totalConvGbp,
+    turnGbp,
+    gradingGbp,
+    realtimeGbp,
+    totalTurnCalls,
+    totalGradingCalls,
+    totalRealtimeSessions,
+    avgTurnsPerSession,
+    avgCostPerSession,
+    thisMonthGbp: thisMonthConvGbp,
+    topSpenders,
+    usersNearCap,
+  };
+
   return {
     totalUsers: profilesTotal.count ?? 0,
     newUsersLast7d: profilesNew.count ?? 0,
@@ -527,6 +651,7 @@ export async function getAdminStats(): Promise<AdminStats> {
     lessonAttemptsLast7d: lesson7d.count ?? 0,
     dau,
     wau,
+    conversationCostStats,
     usageByOperation,
     cohortReport: (cohortRes.data ?? []) as CohortReportRow[],
     funnelTotal: funnel.length,

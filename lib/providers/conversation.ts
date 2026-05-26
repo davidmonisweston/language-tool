@@ -11,7 +11,13 @@ import {
   type TurnResult,
 } from "@/lib/providers/adapters/openai";
 import { isMockEnabled } from "@/lib/providers/adapters/mock";
-import { computeOpenAiCost, estimateTokens } from "@/lib/providers/pricing";
+import {
+  computeAnthropicCost,
+  computeOpenAiAudioCost,
+  estimateTokens,
+  estimateAudioTokensFromBase64,
+  estimateAudioSeconds,
+} from "@/lib/providers/pricing";
 import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
 import { checkUserCap, CapExceededError } from "@/lib/limits";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
@@ -20,20 +26,72 @@ import { MODELS } from "@/lib/providers/models";
 export type { ConversationMessage, TurnResult };
 export { parseTranscript, hitRequiredWords };
 
-const AUDIO_MODEL = MODELS.openaiAudio;
-
 type ConvOpts = { userId?: string; organisationId?: string | null; cohortId?: string | null };
 
 export async function getConversationOpening(
-  ...args: Parameters<typeof getOpeningLine>
+  scenario: string,
+  openingInstruction: string,
+  targetGrammarNote?: string,
+  opts?: ConvOpts,
 ): ReturnType<typeof getOpeningLine> {
-  return getOpeningLine(...args);
+  const start = Date.now();
+  const result = await getOpeningLine(scenario, openingInstruction, targetGrammarNote);
+
+  if (opts?.userId) {
+    const usage = result.audioUsage;
+    const textIn  = usage?.textInputTokens  ?? estimateTokens(scenario + openingInstruction);
+    const audioIn = usage?.audioInputTokens  ?? 0;
+    const textOut = usage?.textOutputTokens  ?? estimateTokens(result.tutorText);
+    const audioOut = usage?.audioOutputTokens ?? Math.ceil(estimateAudioSeconds(result.tutorText) * 25);
+    await writeBillableUsage({
+      userId: opts.userId,
+      organisationId: opts.organisationId,
+      cohortId: opts.cohortId,
+      service: "openai",
+      model: MODELS.openaiAudio,
+      operation: BILLABLE_OPERATIONS.CONVERSATION_TURN,
+      inputUnits: textIn + audioIn,
+      outputUnits: textOut + audioOut,
+      costEstimateGbp: computeOpenAiAudioCost(textIn, audioIn, textOut, audioOut),
+      latencyMs: Date.now() - start,
+    });
+  }
+
+  return result;
 }
 
 export async function submitConversationTurn(
-  ...args: Parameters<typeof submitLearnerTurn>
+  history: Parameters<typeof submitLearnerTurn>[0],
+  learnerAudioBase64: Parameters<typeof submitLearnerTurn>[1],
+  scenario: Parameters<typeof submitLearnerTurn>[2],
+  targetGrammarNote?: Parameters<typeof submitLearnerTurn>[3],
+  opts?: ConvOpts,
 ): ReturnType<typeof submitLearnerTurn> {
-  return submitLearnerTurn(...args);
+  const start = Date.now();
+  const result = await submitLearnerTurn(history, learnerAudioBase64, scenario, targetGrammarNote);
+
+  if (opts?.userId) {
+    const usage = result.audioUsage;
+    const historyText = history.map(m => m.text).join(" ");
+    const textIn  = usage?.textInputTokens  ?? estimateTokens(scenario + historyText);
+    const audioIn = usage?.audioInputTokens  ?? estimateAudioTokensFromBase64(learnerAudioBase64);
+    const textOut = usage?.textOutputTokens  ?? estimateTokens(result.tutorText);
+    const audioOut = usage?.audioOutputTokens ?? Math.ceil(estimateAudioSeconds(result.tutorText) * 25);
+    await writeBillableUsage({
+      userId: opts.userId,
+      organisationId: opts.organisationId,
+      cohortId: opts.cohortId,
+      service: "openai",
+      model: MODELS.openaiAudio,
+      operation: BILLABLE_OPERATIONS.CONVERSATION_TURN,
+      inputUnits: textIn + audioIn,
+      outputUnits: textOut + audioOut,
+      costEstimateGbp: computeOpenAiAudioCost(textIn, audioIn, textOut, audioOut),
+      latencyMs: Date.now() - start,
+    });
+  }
+
+  return result;
 }
 
 export async function gradeConversation(
@@ -76,12 +134,12 @@ export async function gradeConversation(
       userId: opts.userId,
       organisationId: opts.organisationId,
       cohortId: opts.cohortId,
-      service: "anthropic", // gradeConversation falls back to Anthropic by default
+      service: "anthropic",
       model: MODELS.anthropicGrading,
       operation: BILLABLE_OPERATIONS.CONVERSATION_GRADING,
       inputUnits: inputTokens,
       outputUnits: outputTokens,
-      costEstimateGbp: computeOpenAiCost(AUDIO_MODEL, inputTokens, outputTokens),
+      costEstimateGbp: computeAnthropicCost(MODELS.anthropicGrading, inputTokens, outputTokens),
     });
   }
 

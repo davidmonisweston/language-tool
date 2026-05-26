@@ -18,7 +18,10 @@ import {
   type ScenarioEngagementRow,
   type ChunkSrsStats,
   type RepairStats,
+  type ConversationCostStats,
 } from "@/lib/admin/stats";
+import { CAPS } from "@/lib/limits";
+import { MODELS } from "@/lib/providers/models";
 
 export const dynamic = "force-dynamic";
 
@@ -507,6 +510,130 @@ function PronScoreCards({ stats }: { stats: PronunciationScoreStats }) {
   );
 }
 
+// ── Conversation cost analytics ───────────────────────────────────────────────
+
+function ConversationCostBreakdown({ stats }: { stats: ConversationCostStats }) {
+  const rows = [
+    { label: "Audio turns (TTS + STT)", op: "conversation_turn", cost: stats.turnGbp, calls: stats.totalTurnCalls, note: MODELS.openaiAudio },
+    { label: "Realtime sessions (WebRTC)", op: "conversation_realtime_session", cost: stats.realtimeGbp, calls: stats.totalRealtimeSessions, note: `${MODELS.openaiRealtime} (estimate)` },
+    { label: "Conversation grading", op: "conversation_grading", cost: stats.gradingGbp, calls: stats.totalGradingCalls, note: MODELS.anthropicGrading },
+  ];
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+        <div>
+          <div className="muted small">All-time conv. cost</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>£{stats.totalGbp.toFixed(4)}</div>
+        </div>
+        <div>
+          <div className="muted small">This month</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>£{stats.thisMonthGbp.toFixed(4)}</div>
+        </div>
+        <div>
+          <div className="muted small">Avg cost / session</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>
+            {stats.avgCostPerSession !== null ? `£${stats.avgCostPerSession.toFixed(4)}` : "—"}
+          </div>
+        </div>
+        <div>
+          <div className="muted small">Avg turns / session</div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>
+            {stats.avgTurnsPerSession !== null ? stats.avgTurnsPerSession.toFixed(1) : "—"}
+          </div>
+        </div>
+      </div>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+          <thead>
+            <tr style={{ borderBottom: "2px solid var(--border)" }}>
+              {["Component", "Model", "Calls", "Cost (GBP)", "% of conv. total"].map((h) => (
+                <th key={h} style={{ textAlign: h === "Component" || h === "Model" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.op} style={{ borderTop: "1px solid var(--border)" }}>
+                <td style={{ padding: "8px 10px", fontWeight: 600 }}>{row.label}</td>
+                <td style={{ padding: "8px 10px", fontFamily: "monospace", fontSize: "0.8rem", color: "var(--muted)" }}>{row.note}</td>
+                <td style={{ padding: "8px 10px", textAlign: "right" }}>{row.calls.toLocaleString()}</td>
+                <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600 }}>£{row.cost.toFixed(4)}</td>
+                <td style={{ padding: "8px 10px", textAlign: "right" }}>
+                  {stats.totalGbp > 0 ? `${Math.round((row.cost / stats.totalGbp) * 100)}%` : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ConversationTopSpendersTable({ rows }: { rows: ConversationCostStats["topSpenders"] }) {
+  if (rows.length === 0) return <p className="muted small">No conversation usage recorded yet.</p>;
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+        <thead>
+          <tr style={{ borderBottom: "2px solid var(--border)" }}>
+            {["Learner", "Conv. cost (GBP)", "Audio turns", "Grading calls"].map((h) => (
+              <th key={h} style={{ textAlign: h === "Learner" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.userId} style={{ borderTop: "1px solid var(--border)" }}>
+              <td style={{ padding: "8px 10px" }}>{row.email ?? <span className="muted">{row.userId.slice(0, 8)}…</span>}</td>
+              <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600 }}>£{row.convCostGbp.toFixed(4)}</td>
+              <td style={{ padding: "8px 10px", textAlign: "right" }}>{row.turnCalls}</td>
+              <td style={{ padding: "8px 10px", textAlign: "right" }}>{row.gradingCalls}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CapProximityTable({ rows }: { rows: ConversationCostStats["usersNearCap"] }) {
+  if (rows.length === 0) {
+    return <p className="muted small">No users above 30% of their monthly cap (£{CAPS.MONTHLY_COST_GBP.toFixed(2)}).</p>;
+  }
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+        <thead>
+          <tr style={{ borderBottom: "2px solid var(--border)" }}>
+            {["Learner", "Month spend (GBP)", "% of cap", "Cap bar"].map((h) => (
+              <th key={h} style={{ textAlign: h === "Learner" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const pct = Math.min(100, Math.round(row.pctOfCap));
+            const color = pct >= 90 ? "var(--danger, #FC8181)" : pct >= 60 ? "var(--warn, #ED8936)" : "var(--success, #48BB78)";
+            return (
+              <tr key={row.userId} style={{ borderTop: "1px solid var(--border)" }}>
+                <td style={{ padding: "8px 10px" }}>{row.email ?? <span className="muted">{row.userId.slice(0, 8)}…</span>}</td>
+                <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600 }}>£{row.monthCostGbp.toFixed(4)}</td>
+                <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700, color }}>{pct}%</td>
+                <td style={{ padding: "8px 10px", textAlign: "right" }}>
+                  <div style={{ display: "inline-block", background: "var(--border)", borderRadius: 4, width: 80, height: 8, verticalAlign: "middle", position: "relative" }}>
+                    <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${pct}%`, background: color, borderRadius: 4 }} />
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function AdminDashboardPage() {
@@ -701,6 +828,26 @@ export default async function AdminDashboardPage() {
       <SectionCard title="Scenario engagement" subtitle="Which scenarios learners are practising, completions, and average mastery">
         <ScenarioEngagementTable rows={stats.scenarioEngagement} />
       </SectionCard>
+
+      {/* ── Conversation cost analytics ── */}
+      <SectionCard
+        title="Conversation cost analytics"
+        subtitle="Real cost breakdown for the audio conversation feature — TTS, STT, and grading. Audio turns use actual token counts from OpenAI; realtime sessions are estimates at session-start."
+      >
+        <ConversationCostBreakdown stats={stats.conversationCostStats} />
+      </SectionCard>
+
+      <div className="grid cols-2">
+        <SectionCard title="Conversation — top spenders (all time)">
+          <ConversationTopSpendersTable rows={stats.conversationCostStats.topSpenders} />
+        </SectionCard>
+        <SectionCard
+          title="Users near monthly cost cap"
+          subtitle={`Cap: £${CAPS.MONTHLY_COST_GBP.toFixed(2)}/month. Showing users at ≥30%.`}
+        >
+          <CapProximityTable rows={stats.conversationCostStats.usersNearCap} />
+        </SectionCard>
+      </div>
 
       {/* ── API usage & costs ── */}
       <SectionCard title="API usage &amp; costs" subtitle="All-time, broken down by provider and operation. Input/output units are tokens (Anthropic/OpenAI) or audio seconds (Azure).">

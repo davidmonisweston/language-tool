@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAppStateForUser } from "@/lib/store";
+import { getAppStateForUser, writeBillableUsage } from "@/lib/store";
 import { getConversationTargetPhrases } from "@/lib/conversation-targets";
 import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { fetchWithTimeout } from "@/lib/providers/http";
@@ -7,6 +7,9 @@ import { errorEnvelope } from "@/lib/errors";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { MODELS } from "@/lib/providers/models";
 import { getPrompt } from "@/prompts/index";
+import { computeOpenAiRealtimeSessionCost } from "@/lib/providers/pricing";
+import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
+import { getActiveCohortContext } from "@/lib/auth/context";
 
 const REALTIME_INSTRUCTIONS_PROMPT_NAME = "conversation-realtime-instructions";
 const REALTIME_INSTRUCTIONS_PROMPT_VERSION = 1;
@@ -147,5 +150,22 @@ export const POST = withApiAuth(async (request, { userId }) => {
   }
 
   const sdpAnswer = await sdpRes.text();
+
+  // Write a cost estimate for this realtime session. We can't know actual
+  // audio duration at session-start, so we estimate from the configured turns
+  // and instructions length. Marked as a best-effort write.
+  const cohortCtx = await getActiveCohortContext(userId).catch(() => ({ organisationId: null, cohortId: null }));
+  writeBillableUsage({
+    userId,
+    organisationId: cohortCtx.organisationId,
+    cohortId: cohortCtx.cohortId,
+    service: "openai",
+    model: MODELS.openaiRealtime,
+    operation: BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION,
+    inputUnits: turns,
+    outputUnits: turns,
+    costEstimateGbp: computeOpenAiRealtimeSessionCost(turns, instructions.length),
+  });
+
   return NextResponse.json({ sdpAnswer, sessionConfig });
 });

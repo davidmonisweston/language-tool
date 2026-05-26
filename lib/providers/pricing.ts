@@ -39,17 +39,66 @@ export function computeAzurePronunciationCost(estimatedSeconds: number): number 
   return Math.round(estimatedSeconds * AZURE_PRONUNCIATION_GBP_PER_SECOND * 1_000_000) / 1_000_000;
 }
 
-// ── OpenAI ────────────────────────────────────────────────────────────────────
+// ── OpenAI text models ────────────────────────────────────────────────────────
 
-// gpt-4o-audio-preview (text tokens in multimodal context)
-const OPENAI_PRICES_USD_PER_M_TOKENS: Record<string, { input: number; output: number }> = {
+const OPENAI_TEXT_PRICES_USD_PER_M: Record<string, { input: number; output: number }> = {
   "gpt-4o-audio-preview": { input: 2.50, output: 10.00 },
   _default:               { input: 2.50, output: 10.00 },
 };
 
 export function computeOpenAiCost(model: string, inputTokens: number, outputTokens: number): number {
-  const prices = OPENAI_PRICES_USD_PER_M_TOKENS[model] ?? OPENAI_PRICES_USD_PER_M_TOKENS._default;
+  const prices = OPENAI_TEXT_PRICES_USD_PER_M[model] ?? OPENAI_TEXT_PRICES_USD_PER_M._default;
   const usd = (inputTokens * prices.input + outputTokens * prices.output) / 1_000_000;
+  return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
+}
+
+// ── OpenAI audio models (gpt-4o-audio-preview) ────────────────────────────────
+//
+// Audio tokens are priced separately from text tokens. The OpenAI API returns
+// prompt_tokens_details.audio_tokens and completion_tokens_details.audio_tokens
+// in the usage object. Use actual counts when available, estimates otherwise.
+//
+// Pricing (USD per 1M tokens):
+//   Text input:  $2.50   Audio input:  $100.00
+//   Text output: $10.00  Audio output: $200.00
+
+export function computeOpenAiAudioCost(
+  textInputTokens: number,
+  audioInputTokens: number,
+  textOutputTokens: number,
+  audioOutputTokens: number,
+): number {
+  const usd =
+    (textInputTokens  *   2.50 +
+     audioInputTokens * 100.00 +
+     textOutputTokens *  10.00 +
+     audioOutputTokens * 200.00) / 1_000_000;
+  return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
+}
+
+// ── OpenAI Realtime API (gpt-realtime-2) ──────────────────────────────────────
+//
+// Realtime sessions are billed per audio token (similar rates to audio-preview).
+// We record an estimate at session-start using the configured `turns` count.
+// Assumes ~5 seconds of audio per turn each way at 25 tokens/second.
+//
+// Pricing (USD per 1M tokens):
+//   Text input:  $5.00   Audio input:  $100.00
+//   Text output: $20.00  Audio output: $200.00
+
+const REALTIME_AUDIO_TOKENS_PER_SECOND = 25;
+const REALTIME_SECONDS_PER_TURN = 5; // conservative estimate per half-turn
+
+export function computeOpenAiRealtimeSessionCost(
+  turns: number,
+  instructionsChars: number,
+): number {
+  const audioTokensPerDirection = turns * REALTIME_SECONDS_PER_TURN * REALTIME_AUDIO_TOKENS_PER_SECOND;
+  const textInputTokens = Math.ceil(instructionsChars / 4);
+  const usd =
+    (textInputTokens       *   5.00 +
+     audioTokensPerDirection * 100.00 +
+     audioTokensPerDirection * 200.00) / 1_000_000;
   return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
 }
 
@@ -67,4 +116,16 @@ export function estimateTokens(text: string): number {
 export function estimateAudioSeconds(referenceText: string): number {
   const wordCount = referenceText.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(wordCount / 3));
+}
+
+/**
+ * Estimate audio token count from a WAV base64 payload.
+ * WAV 16kHz 16-bit mono = 32 000 bytes/s raw; base64 adds 4/3 overhead.
+ * Audio tokens: ~25 per second.
+ */
+export function estimateAudioTokensFromBase64(base64: string): number {
+  const rawBase64 = base64.includes(",") ? base64.split(",")[1] : base64;
+  const rawBytes = rawBase64.length * 0.75;
+  const seconds = rawBytes / 32_000;
+  return Math.ceil(seconds * REALTIME_AUDIO_TOKENS_PER_SECOND);
 }

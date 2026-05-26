@@ -6,7 +6,7 @@ import { getRequestContext } from "@/app/_lib/withRequestContext";
 import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { badRequest } from "@/app/_lib/api";
 
-export const POST = withApiAuth(async (request) => {
+export const POST = withApiAuth(async (request, { userId }) => {
   const { history, learnerAudioBase64, scenario, targetGrammarNote, isOpening } = await request.json() as {
     history: ConversationMessage[];
     learnerAudioBase64: string | null;
@@ -26,7 +26,7 @@ export const POST = withApiAuth(async (request) => {
   if (isOpening) {
     // Opening instruction is intentionally generic — the prompt-file system
     // prompt is what locks the target language for the tutor's response.
-    const result = await getOpeningLine(scenario, "Start the conversation with a natural greeting and opening question in the target language.", targetGrammarNote);
+    const result = await getOpeningLine(scenario, "Start the conversation with a natural greeting and opening question in the target language.", targetGrammarNote, { userId });
     const ctx = await getRequestContext(request);
     await emit("conversation_started", ctx, { scenario });
     return NextResponse.json({ ok: true, ...result });
@@ -39,7 +39,7 @@ export const POST = withApiAuth(async (request) => {
     return badRequest("audio_too_large", "Audio submission is too long. Please record a shorter clip.");
   }
 
-  const result = await submitLearnerTurn(history ?? [], learnerAudioBase64, scenario, targetGrammarNote);
+  const result = await submitLearnerTurn(history ?? [], learnerAudioBase64, scenario, targetGrammarNote, { userId });
   const ctx = await getRequestContext(request);
   await emit("conversation_turn_completed", ctx, {
     turnIndex: history?.length ?? 0,

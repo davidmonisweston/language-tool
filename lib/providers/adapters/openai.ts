@@ -32,7 +32,22 @@ async function callAudioApi(body: Record<string, unknown>) {
   const msg = (data.choices as Array<{ message: Record<string, unknown> }>)?.[0]?.message;
   const fullText = (msg?.audio as Record<string, unknown>)?.transcript as string ?? "";
   const audioBase64 = (msg?.audio as Record<string, unknown>)?.data as string ?? "";
-  return { msg, fullText, audioBase64 };
+
+  // Extract real token counts from the usage object when available.
+  const usage = data.usage as {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    prompt_tokens_details?: { audio_tokens?: number };
+    completion_tokens_details?: { audio_tokens?: number };
+  } | undefined;
+  const audioUsage: AudioUsage | undefined = usage ? {
+    audioInputTokens:  usage.prompt_tokens_details?.audio_tokens     ?? 0,
+    textInputTokens:   (usage.prompt_tokens     ?? 0) - (usage.prompt_tokens_details?.audio_tokens     ?? 0),
+    audioOutputTokens: usage.completion_tokens_details?.audio_tokens ?? 0,
+    textOutputTokens:  (usage.completion_tokens ?? 0) - (usage.completion_tokens_details?.audio_tokens ?? 0),
+  } : undefined;
+
+  return { msg, fullText, audioBase64, audioUsage };
 }
 
 export type ConversationMessage = {
@@ -41,10 +56,18 @@ export type ConversationMessage = {
   audioBase64?: string;
 };
 
+export type AudioUsage = {
+  textInputTokens: number;
+  audioInputTokens: number;
+  textOutputTokens: number;
+  audioOutputTokens: number;
+};
+
 export type TurnResult = {
   tutorText: string;
   tutorAudioBase64: string;
   learnerTranscript: string | null;
+  audioUsage?: AudioUsage;
 };
 
 const MOCK_OPENING: TurnResult = {
@@ -132,9 +155,9 @@ export async function getOpeningLine(
     ],
   };
 
-  const { fullText, audioBase64 } = await callAudioApi(body);
+  const { fullText, audioBase64, audioUsage } = await callAudioApi(body);
   const { tutorText } = parseTranscript(fullText);
-  return { tutorText, tutorAudioBase64: audioBase64, learnerTranscript: null };
+  return { tutorText, tutorAudioBase64: audioBase64, learnerTranscript: null, audioUsage };
 }
 
 export async function submitLearnerTurn(
@@ -171,9 +194,9 @@ export async function submitLearnerTurn(
     messages,
   };
 
-  const { fullText, audioBase64 } = await callAudioApi(body);
+  const { fullText, audioBase64, audioUsage } = await callAudioApi(body);
   const { tutorText, learnerTranscript } = parseTranscript(fullText);
-  return { tutorText, tutorAudioBase64: audioBase64, learnerTranscript };
+  return { tutorText, tutorAudioBase64: audioBase64, learnerTranscript, audioUsage };
 }
 
 export async function gradeConversation(

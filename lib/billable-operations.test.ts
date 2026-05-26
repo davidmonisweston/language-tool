@@ -32,6 +32,14 @@ describe("BILLABLE_OPERATIONS — wire format", () => {
   it("tts is the string for synthesized-speech billing rows", () => {
     expect(BILLABLE_OPERATIONS.TTS).toBe("tts");
   });
+
+  it("conversation_turn is the string for audio-turn billing rows", () => {
+    expect(BILLABLE_OPERATIONS.CONVERSATION_TURN).toBe("conversation_turn");
+  });
+
+  it("conversation_realtime_session is the string for WebRTC session billing rows", () => {
+    expect(BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION).toBe("conversation_realtime_session");
+  });
 });
 
 describe("BillableOperation type", () => {
@@ -39,10 +47,12 @@ describe("BillableOperation type", () => {
     const allowed: BillableOperation[] = [
       BILLABLE_OPERATIONS.RUBRIC_GRADING,
       BILLABLE_OPERATIONS.CONVERSATION_GRADING,
+      BILLABLE_OPERATIONS.CONVERSATION_TURN,
+      BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION,
       BILLABLE_OPERATIONS.PRONUNCIATION,
       BILLABLE_OPERATIONS.FEEDBACK_EXPLAIN,
       BILLABLE_OPERATIONS.TTS,
     ];
-    expect(allowed).toHaveLength(5);
+    expect(allowed).toHaveLength(7);
   });
 });

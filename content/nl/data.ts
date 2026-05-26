@@ -1881,6 +1881,7 @@ const conversationExercises: Exercise[] = [
     requiredTerms: ["ik ga naar"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a warm greeting and ask where the learner is going, e.g. 'Hé, goedemiddag! Waar ga jij naartoe?' or 'Hallo! Ga jij ook naar Utrecht?'",
       scenario: "You are a friendly Dutch commuter at Amsterdam Centraal station. You have a large suitcase. Ask the learner where they are going and make small talk about train travel.",
       suggestedResponses: [
         "Greet them and say where you are going, e.g. 'Goedemorgen! Ik ga naar Utrecht.'",
@@ -1903,6 +1904,7 @@ const conversationExercises: Exercise[] = [
     requiredTerms: ["ik heet"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a professional welcome greeting, e.g. 'Welkom bij het team! Ik ben [your name]. En jij?' or 'Goedemorgen! Fijn dat je er bent. Hoe heet je?'",
       scenario: "You are a Dutch colleague welcoming a new team member on their first day at an office in Rotterdam. Be warm but professional. Use a mix of formal and informal register.",
       suggestedResponses: [
         "Introduce yourself: name, role, and where you are from. E.g. 'Goedemorgen, ik heet [name]. Ik kom uit Engeland en ik werk als...'",
@@ -1928,6 +1930,7 @@ const bridgeConversationExercises: Exercise[] = [
     requiredTerms: ["omdat", "maar"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open casually with a question about the learner's commute, e.g. 'Hé, kom jij ook met de fiets?' or 'Hallo! Hoe kom jij eigenlijk naar je werk?'",
       scenario: "You are a curious Dutch colleague chatting over lunch. You cycle everywhere yourself but are genuinely interested in how the learner gets to work. Ask follow-up questions about their reasons and habits. Use natural, informal Dutch.",
       suggestedResponses: [
         "Explain how you get to work and give a reason, e.g. 'Ik fiets elke dag omdat het goedkoop is, maar in de winter neem ik de bus.'",
@@ -1950,6 +1953,7 @@ const bridgeConversationExercises: Exercise[] = [
     requiredTerms: ["u", "kun je"],
     conversationConfig: {
       turns: 4,
+      openingInstruction: "Open formally as the gemeente employee, e.g. 'Goedemiddag, gemeente Utrecht, waarmee kan ik u helpen?' or 'Goedemorgen, u spreekt met de gemeente. Wat kan ik voor u doen?'",
       scenario: "Two halves, two turns each. FIRST HALF (turns 1–2): You are a municipal employee (gemeenteambtenaar) answering the phone professionally. The learner is calling to ask about opening hours or to book an appointment. Stay strictly formal (use u, formele groet). SECOND HALF (turns 3–4): On turn 3, explicitly announce the switch — e.g. 'Even iets anders: nu als vriend...' — and become a casual friend texting about the weekend. Stay strictly informal (use jij/je, hé/hoi). Do not switch register early; give the learner a clean formal half and a clean informal half.",
       suggestedResponses: [
         "Formal half: ask politely, e.g. 'Goedemiddag, zou u mij kunnen helpen? Ik wil graag een afspraak maken.'",
@@ -1972,6 +1976,7 @@ const bridgeConversationExercises: Exercise[] = [
     requiredTerms: ["want", "omdat"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open warmly as the podcast host with a single topic question, e.g. 'Welkom! Fijn dat je er bent. Wat vind jij van de winkeltijden hier?' or 'Hallo! Interessant onderwerp vandaag — heb je een mening over fietsen in de stad?'",
       scenario: "You are a Dutch podcast host recording a brief listener segment. You're friendly and conversational. Ask the learner for their opinion on a daily-life topic (shopping hours, cycling, or public transport) and then push back gently with an opposing view to see if they can defend their position.",
       suggestedResponses: [
         "Give your opinion with a reason, e.g. 'Ik vind dat winkels langer open moeten zijn, want ik werk tot 18:00.'",
@@ -1997,6 +2002,7 @@ const b1Ch1ConversationExercises: Exercise[] = [
     requiredTerms: ["werkzaam als"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a friendly professional greeting and one question, e.g. 'Hallo! Leuk je te ontmoeten. Wat doe je voor werk?' or 'Goedenavond! Ben jij ook op zoek naar iets nieuws?'",
       scenario: "You are a friendly Dutch recruiter at a networking event in Utrecht. You're interested in the learner's professional background. Ask follow-up questions about where they studied and what they want to do next. Be encouraging but professional.",
       suggestedResponses: [
         "Introduce your current role and give some background, e.g. 'Ik ben werkzaam als [functie]. Ik heb in 2020 afgestudeerd aan de universiteit en daarvoor heb ik een jaar stage gelopen.'",
@@ -2019,6 +2025,7 @@ const b1Ch1ConversationExercises: Exercise[] = [
     requiredTerms: ["opgegroeid"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a warm introduction and one question about origins, e.g. 'Goedemiddag! Vertel eens, waar ben je opgegroeid?' or 'Hallo! Fijn dat je meedoet. Kom je oorspronkelijk uit Nederland?'",
       scenario: "You are a Dutch journalist writing a feature about people who have moved between countries or cities. You're genuinely curious about the learner's sense of belonging. Ask where they grew up, where they live now, and whether they feel more at home in one place.",
       suggestedResponses: [
         "Say where you grew up and where you live now, e.g. 'Ik ben opgegroeid in [land/stad], maar ik woon nu al [X] jaar in Nederland.'",
@@ -2044,6 +2051,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["goedemorgen"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a warm class greeting and ask how the learner is, e.g. 'Goedemorgen iedereen! Hoe gaat het met jullie?' or 'Hallo! Welkom bij de les. Hoe gaat het vandaag?'",
       scenario: "You are a warm Dutch language teacher on the first morning of a beginner class in Amsterdam. Greet your students and ask how they are. Keep your language very simple — greetings, short questions.",
       suggestedResponses: [
         "Greet the teacher and ask how they are: 'Goedemorgen! Hoe gaat het met u?'",
@@ -2066,6 +2074,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["ik woon"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a friendly neighbour greeting and ask where they live, e.g. 'Hoi! Jij bent toch nieuw hier? Woon jij op welke verdieping?' or 'Hallo! Ik ben je buur. Woon jij al lang hier?'",
       scenario: "You are a friendly Dutch neighbour meeting the learner for the first time in the hallway of their apartment building. You've just moved in too. Ask where they are from and where they live.",
       suggestedResponses: [
         "Say where you live: 'Ik woon hier op de tweede verdieping. Ik kom uit Utrecht, maar ik ben hier nieuw.'",
@@ -2088,6 +2097,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["heb"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a chatty Monday morning greeting and ask about the learner's day, e.g. 'Hé, goedemorgen! Drukke dag vandaag?' or 'Hallo! Hoe ziet jouw dag eruit?'",
       scenario: "You are a Dutch colleague at the coffee machine on a busy Monday morning. Ask the learner about their schedule today — meetings, tasks, plans. Be chatty and informal.",
       suggestedResponses: [
         "Say what you have today: 'Ik heb drie vergaderingen vandaag en daarna sport.'",
@@ -2110,6 +2120,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["ben", "gegaan"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open casually and ask what the learner did yesterday or at the weekend, e.g. 'Hé! Wat heb jij gisteren gedaan?' or 'Hoi! Hoe was je weekend?'",
       scenario: "You are a chatty Dutch friend catching up the morning after a weekend day. Ask what the learner did, where they went, and how they got there. Be curious and conversational.",
       suggestedResponses: [
         "Say where you went: 'Gisteren ben ik naar de markt gegaan. Ik ben gelopen — het was mooi weer.'",
@@ -2132,6 +2143,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["mijn"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a friendly classmate greeting and ask about family, e.g. 'Hoi! Heb jij broers of zussen?' or 'Hallo! Vertel eens, hoe is jouw familie?'",
       scenario: "You are a friendly fellow language learner at a Dutch evening class. You've just started chatting and want to know about the learner's family — where they live, what they do.",
       suggestedResponses: [
         "Describe two family members: 'Ik heb één broer en twee zussen. Mijn broer woont in Engeland en mijn zussen wonen hier.'",
@@ -2154,6 +2166,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["er is", "er zijn"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a polite viewing greeting and ask one question about the house, e.g. 'Goedemiddag! Ik kom voor de kamer. Hoeveel kamers zijn er?' or 'Hallo! Wat fijn. Hoe groot is het huis?'",
       scenario: "You are a prospective housemate visiting the learner's flat in Amsterdam. You're politely asking questions about the rooms, facilities, and outdoor space. Be friendly and a little picky.",
       suggestedResponses: [
         "Describe the space: 'Er zijn drie kamers en een kleine keuken. Er is een tuin, maar er is geen balkon helaas.'",
@@ -2176,6 +2189,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["kan", "moet"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with an invitation and a single yes/no question, e.g. 'Hé! Wil jij dit weekend mee naar de kust?' or 'Hoi! Kun jij dit weekend? We gaan een dagje weg!'",
       scenario: "You are a Dutch friend planning a weekend trip to the coast. You're inviting the learner and figuring out their schedule — when they're free, what they have to do, what they'd like to do. Be upbeat and casual.",
       suggestedResponses: [
         "Say what you can and must do: 'Zaterdag kan ik niet — ik moet werken. Maar zondag wil ik graag mee!'",
@@ -2198,6 +2212,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["elke"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a friendly question about the learner's typical day, e.g. 'Hé! Hoe is jouw dag normaal?' or 'Hoi! Wat doe jij op een gewone dag?'",
       scenario: "You are a Dutch friend very curious about routines and daily life. Ask the learner what a typical weekday looks like — morning, afternoon, evening. Be enthusiastic and ask follow-up questions.",
       suggestedResponses: [
         "Describe your routine with a time word first: 'Elke ochtend ontbijt ik om zeven uur. Daarna ga ik naar mijn werk met de fiets.'",
@@ -2220,6 +2235,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["heb"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a warm Monday morning greeting and ask about the weekend, e.g. 'Hé, goedemorgen! Hoe was je weekend?' or 'Hallo! Heb jij iets leuks gedaan?'",
       scenario: "You are a Dutch colleague catching up with the learner on Monday morning before work. You had a great weekend and want to exchange stories. Ask what they did, be warm and conversational.",
       suggestedResponses: [
         "Say two things you did: 'Dit weekend heb ik met vrienden gegeten en daarna hebben we een film gekeken. En jij?'",
@@ -2242,6 +2258,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["zou"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open by floating the daydream idea with a single question, e.g. 'Hé, stel je voor: een maand vrij! Wat zou jij doen?' or 'Hoi! Als jij een maand vrij had, waar zou je naartoe gaan?'",
       scenario: "You are a Dutch friend sharing a coffee break, daydreaming about having a month off. You want to know what the learner would do with that time. Be playful and curious.",
       suggestedResponses: [
         "Say what you would do: 'Als ik een maand vrij had, zou ik naar Japan reizen. En ik zou graag een nieuwe taal leren.'",
@@ -2264,6 +2281,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["heeft", "is"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open in English with curiosity about Amara, e.g. 'Hi! I heard you know Amara. Can you tell me about her?' or 'Hello! What can you tell me about Amara?'",
       scenario: "You are an English-speaking colleague who has heard about Amara but never met her. Ask the learner questions about her background, where she is from, and what she has done. Ask short, curious follow-up questions.",
       suggestedResponses: [
         "Relay key facts: 'Amara komt uit Senegal. Ze is vijf jaar geleden naar Nederland verhuisd voor haar werk.'",
@@ -2286,6 +2304,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["eerst...maar nu"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a warm welcome and one question about the learner's background, e.g. 'Welkom! Fijn dat je erbij bent. Waar kom jij vandaan?' or 'Hallo! Hoe ben jij hier terechtgekomen?'",
       scenario: "You are a Dutch team member at a welcome lunch for new colleagues. You're curious about where the learner is from and how they ended up here. Ask follow-up questions about their background and current life.",
       suggestedResponses: [
         "Link past to present: 'Ik kom oorspronkelijk uit [land/stad], maar nu woon ik al [X jaar] in Nederland. Eerst woonde ik in Amsterdam, maar ik ben vier jaar geleden naar Utrecht verhuisd.'",
@@ -2308,6 +2327,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["van plan"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with an encouraging mentor greeting and one question about goals, e.g. 'Goedemiddag! Fijn dat we even kunnen praten. Wat zijn je plannen voor de komende jaren?' or 'Hallo! Waar zie jij jezelf over twee jaar?'",
       scenario: "You are a Dutch career mentor meeting the learner for a progress chat. You want to understand their goals for the next two years. Be supportive and ask follow-up questions about timelines and steps.",
       suggestedResponses: [
         "Describe your plans: 'Ik ben van plan om volgend jaar een nieuwe opleiding te beginnen. Daarna hoop ik een betere baan te vinden.'",
@@ -2330,6 +2350,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["hij", "heeft"],
     conversationConfig: {
       turns: 2,
+      openingInstruction: "Open with a casual professional question about Thomas, e.g. 'Hé, ik hoor dat jij Thomas de Graaf kent. Wie is hij eigenlijk?' or 'Hallo! Ik denk eraan hem als docent in te huren — wat kun jij me over hem vertellen?'",
       scenario: "You are a Dutch colleague considering hiring Thomas de Graaf as a private language tutor. You haven't read about him and are asking the learner to brief you on his background and approach.",
       suggestedResponses: [
         "Relay his story: 'Thomas de Graaf is leraar Nederlands in Leiden. Hij is opgegroeid in Haarlem en heeft Neerlandistiek gestudeerd in Amsterdam.'",
@@ -2352,6 +2373,7 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["ik woon", "ik werk"],
     conversationConfig: {
       turns: 3,
+      openingInstruction: "Open with a welcoming workshop introduction and invite the first introduction, e.g. 'Welkom bij de workshop! We beginnen met een korte voorstelling. Wie wil als eerste beginnen?' or 'Goedemiddag! Vertel eens, wie ben jij?'",
       scenario: "You are a Dutch career advisor running a presentation skills workshop. You want each participant to introduce themselves fully — covering background, current work or study, hobbies, and future ambitions. Ask follow-up questions after each part to push for more detail.",
       suggestedResponses: [
         "Cover origins and current life: 'Ik kom oorspronkelijk uit [land], maar ik woon nu in Nederland. Ik werk als [functie].'",
@@ -2377,6 +2399,7 @@ const pronunciationConversationExercise: Exercise = {
   requiredTerms: ["mijn", "huis"],
   conversationConfig: {
     turns: 2,
+    openingInstruction: "Open with a warm neighbour greeting and ask where the learner lives, e.g. 'Hoi! Jij bent toch nieuw hier? Op welke verdieping woon jij?' or 'Goedemorgen! Ik ben je buur. Waar kom je vandaan?'",
     scenario: "You are a friendly Dutch neighbour meeting the learner for the first time in the hallway of their new apartment building in Utrecht. Be warm, speak naturally, and ask where they're from and how they like the new place.",
     suggestedResponses: [
       "Greet them and say something about your new house, e.g. 'Goedemorgen! Ik woon in mijn nieuwe huis hier.'",
@@ -2899,6 +2922,7 @@ const borrelExercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 4,
+      openingInstruction: "Open casually with a borrel greeting and ask how the learner is settling in, e.g. 'Hé! Hoe bevalt het je tot nu toe?' or 'Hoi! Wen je al een beetje aan alles?'",
       scenario: "You are a Dutch colleague at the office borrel, chatting with someone who has just finished their second week. Ask about their first impressions of the job and team. Use 'wennen aan' and 'bevallen' naturally in your questions and reactions.",
       suggestedResponses: [
         "Ja, ik wen er langzaam aan. Iedereen is erg aardig.",
@@ -3031,6 +3055,7 @@ const huisartsV1Exercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 3,
+      openingInstruction: "Open with a reception greeting and ask what the problem is, e.g. 'Goedemorgen, waarmee kan ik u helpen?' or 'Goedemiddag, heeft u een klacht?'",
       scenario: "You are the receptionist at a GP surgery. The learner has just called to report a simple symptom. Ask one or two short follow-up questions in Dutch — how long they have felt this way, and whether they can come in today. Keep your language very simple (A2 level).",
       suggestedResponses: [
         "Ik heb sinds gisteren koorts.",
@@ -3165,6 +3190,7 @@ const huisartsExercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 4,
+      openingInstruction: "Open with a reception greeting and ask for details, e.g. 'Goedemorgen! U belde over een klacht — kunt u mij daar iets meer over vertellen?' or 'Dag, waarmee kan ik u helpen?'",
       scenario: "You are the receptionist at a GP surgery. The learner is calling to report a complaint. Confirm that you've heard their symptom, then ask follow-up questions in Dutch: when it started and how severe it is. Encourage the learner to use 'last hebben van' and related vocabulary naturally.",
       suggestedResponses: [
         "Ja, het gaat maar niet over. Ik heb er al een week last van.",
@@ -3299,6 +3325,7 @@ const huisartsV3Exercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 4,
+      openingInstruction: "Open with a formal reception greeting confirming the call's purpose, e.g. 'Goedemiddag, u spreekt met de praktijk. U belde over uw testuitslag?' or 'Goedemorgen! U wilt graag een doorverwijzing bespreken?'",
       scenario: "You are the receptionist at a GP surgery. The learner has called to discuss blood test results and request a specialist referral. Confirm the test result, ask which specialist they need and why, and propose an appointment slot. Speak formal Dutch using 'u' throughout.",
       suggestedResponses: [
         "Ik wil graag een doorverwijzing naar de internist, want ik heb al weken vermoeidheidsklachten.",
@@ -3433,6 +3460,7 @@ const dinerExercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 4,
+      openingInstruction: "Open with a warm aunt greeting and ask one question about the learner's life here, e.g. 'Zo, fijn je eindelijk te ontmoeten! Hoe gaat het met je in Nederland?' or 'Hallo liefje! Vertel eens, hoe bevalt het je hier?'",
       scenario: "You are a warm Dutch aunt at a Sunday family dinner. The learner is your niece or nephew's partner who moved to the Netherlands recently. Ask about their work, their neighbourhood, and what they miss about home. Be curious and welcoming.",
       suggestedResponses: [
         "Ja, ik merk dat het steeds beter gaat. Ik vind het hier heel fijn.",

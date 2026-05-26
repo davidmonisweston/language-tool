@@ -862,6 +862,56 @@ describe("checkViolations — rule: conversation_scenario_learner_instruction_in
 });
 
 // ---------------------------------------------------------------------------
+// Rule conv-role-3: conversation_missing_opening_instruction
+//
+// Every conversation exercise must provide openingInstruction so the tutor
+// knows exactly how to open — preventing multi-question first turns.
+// ---------------------------------------------------------------------------
+
+describe("checkViolations — rule: conversation_missing_opening_instruction", () => {
+  it("flags a conversation exercise with no openingInstruction", () => {
+    const lesson = makeLesson({ id: "l-no-opening", exerciseIds: ["conv-no-opening"] });
+    const ex = makeExercise({
+      id: "conv-no-opening", lessonId: "l-no-opening", stepType: "conversation",
+      conversationConfig: {
+        turns: 3,
+        scenario: "You are the receptionist at a GP surgery. The learner has called to report a symptom.",
+      },
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_missing_opening_instruction")).toHaveLength(1);
+  });
+
+  it("flags a conversation exercise with an empty openingInstruction", () => {
+    const lesson = makeLesson({ id: "l-empty-opening", exerciseIds: ["conv-empty-opening"] });
+    const ex = makeExercise({
+      id: "conv-empty-opening", lessonId: "l-empty-opening", stepType: "conversation",
+      conversationConfig: {
+        turns: 3,
+        scenario: "You are the receptionist at a GP surgery. The learner has called to report a symptom.",
+        openingInstruction: "   ",
+      },
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_missing_opening_instruction")).toHaveLength(1);
+  });
+
+  it("does not flag a conversation exercise with a populated openingInstruction", () => {
+    const lesson = makeLesson({ id: "l-has-opening", exerciseIds: ["conv-has-opening"] });
+    const ex = makeExercise({
+      id: "conv-has-opening", lessonId: "l-has-opening", stepType: "conversation",
+      conversationConfig: {
+        turns: 3,
+        scenario: "You are the receptionist at a GP surgery. The learner has called to report a symptom.",
+        openingInstruction: "Open with 'Goedemorgen, waarmee kan ik u helpen?' or similar.",
+      },
+    });
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_missing_opening_instruction")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // classroom_language genre rules
 // ---------------------------------------------------------------------------
 

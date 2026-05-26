@@ -71,7 +71,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
     .filter(Boolean)
     .slice(0, 250);
 
-  const { scenario, turns, targetGrammarNote } = exercise.conversationConfig;
+  const { scenario, turns, targetGrammarNote, openingInstruction } = exercise.conversationConfig;
 
   const template = getPrompt(
     REALTIME_INSTRUCTIONS_PROMPT_NAME,
@@ -79,9 +79,11 @@ export const POST = withApiAuth(async (request, { userId }) => {
     REALTIME_INSTRUCTIONS_PROMPT_VERSION
   ).template;
 
+  const defaultOpening = "Begin with a warm greeting and ask one single question to start the conversation. Do not ask multiple questions at once.";
   const instructions = template
     .replace(/\{scenario\}/g, scenario)
     .replace(/\{turns\}/g, String(turns))
+    .replace("{openingInstruction}", openingInstruction ?? defaultOpening)
     .replace(
       "{targetVocabularyLine}",
       targetVocabulary.length ? `Target vocabulary to encourage: ${targetVocabulary.join(", ")}.` : ""

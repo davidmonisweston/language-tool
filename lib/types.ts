@@ -312,6 +312,8 @@ export interface ConversationConfig {
   scenario: string;
   suggestedResponses?: string[];
   targetGrammarNote?: string;
+  /** How the tutor should open the conversation. Include 1–2 example phrases. */
+  openingInstruction?: string;
 }
 
 // One card in an instruct step. The learner advances through cards with "Next".

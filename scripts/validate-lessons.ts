@@ -716,6 +716,14 @@ export function checkViolations(
         detail: `Conversation scenario contains a learner-directed instruction ("Respond in ..."). The scenario is the tutor's system prompt — move language/register instructions to the exercise prompt instead. Got: "${scenario.slice(0, 120)}"`,
       });
     }
+    if (!ex.conversationConfig.openingInstruction?.trim()) {
+      violations.push({
+        rule: "conversation_missing_opening_instruction",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `Conversation exercise has no openingInstruction. Add one with a specific greeting style and 1–2 example phrases so the tutor opens with a single focused question.`,
+      });
+    }
   }
 
   // -----------------------------------------------------------------

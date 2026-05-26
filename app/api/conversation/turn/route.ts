@@ -7,11 +7,12 @@ import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { badRequest } from "@/app/_lib/api";
 
 export const POST = withApiAuth(async (request, { userId }) => {
-  const { history, learnerAudioBase64, scenario, targetGrammarNote, isOpening } = await request.json() as {
+  const { history, learnerAudioBase64, scenario, targetGrammarNote, openingInstruction, isOpening } = await request.json() as {
     history: ConversationMessage[];
     learnerAudioBase64: string | null;
     scenario: string;
     targetGrammarNote?: string;
+    openingInstruction?: string;
     isOpening: boolean;
   };
 
@@ -24,9 +25,8 @@ export const POST = withApiAuth(async (request, { userId }) => {
   }
 
   if (isOpening) {
-    // Opening instruction is intentionally generic — the prompt-file system
-    // prompt is what locks the target language for the tutor's response.
-    const result = await getOpeningLine(scenario, "Start the conversation with a natural greeting and opening question in the target language.", targetGrammarNote, { userId });
+    const defaultOpening = "Start the conversation with a natural greeting and a single opening question in the target language. Do not ask multiple questions at once.";
+    const result = await getOpeningLine(scenario, openingInstruction ?? defaultOpening, targetGrammarNote, { userId });
     const ctx = await getRequestContext(request);
     await emit("conversation_started", ctx, { scenario });
     return NextResponse.json({ ok: true, ...result });

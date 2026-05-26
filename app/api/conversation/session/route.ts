@@ -7,7 +7,7 @@ import { errorEnvelope } from "@/lib/errors";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { MODELS } from "@/lib/providers/models";
 import { getPrompt } from "@/prompts/index";
-import { computeOpenAiRealtimeSessionCost } from "@/lib/providers/pricing";
+import { estimateOpenAiRealtimeSession } from "@/lib/providers/pricing";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { getActiveCohortContext } from "@/lib/auth/context";
 
@@ -155,6 +155,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
   // audio duration at session-start, so we estimate from the configured turns
   // and instructions length. Marked as a best-effort write.
   const cohortCtx = await getActiveCohortContext(userId).catch(() => ({ organisationId: null, cohortId: null }));
+  const est = estimateOpenAiRealtimeSession(turns, instructions.length, MODELS.openaiRealtime);
   writeBillableUsage({
     userId,
     organisationId: cohortCtx.organisationId,
@@ -162,9 +163,9 @@ export const POST = withApiAuth(async (request, { userId }) => {
     service: "openai",
     model: MODELS.openaiRealtime,
     operation: BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION,
-    inputUnits: turns,
-    outputUnits: turns,
-    costEstimateGbp: computeOpenAiRealtimeSessionCost(turns, instructions.length, MODELS.openaiRealtime),
+    inputUnits: est.estimatedInputTokens,
+    outputUnits: est.estimatedOutputTokens,
+    costEstimateGbp: est.costEstimateGbp,
   });
 
   return NextResponse.json({ sdpAnswer, sessionConfig });

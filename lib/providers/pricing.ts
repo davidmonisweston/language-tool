@@ -119,20 +119,31 @@ const REALTIME_PRICES: Record<string, RealtimePrices> = {
   },
 };
 
-export function computeOpenAiRealtimeSessionCost(
+export type RealtimeSessionEstimate = {
+  costEstimateGbp: number;
+  estimatedInputTokens: number;
+  estimatedOutputTokens: number;
+};
+
+export function estimateOpenAiRealtimeSession(
   turns: number,
   instructionsChars: number,
   model: string,
-): number {
+): RealtimeSessionEstimate {
   const p = REALTIME_PRICES[model] ?? REALTIME_PRICES._default;
   const audioInputTokens  = turns * REALTIME_SECONDS_PER_TURN * p.inputTokensPerSecond;
   const audioOutputTokens = turns * REALTIME_SECONDS_PER_TURN * p.outputTokensPerSecond;
   const textInputTokens   = Math.ceil(instructionsChars / 4);
+  const totalInputTokens  = textInputTokens + audioInputTokens;
   const usd =
     (textInputTokens   * p.textInputUsd  +
      audioInputTokens  * p.audioInputUsd +
      audioOutputTokens * p.audioOutputUsd) / 1_000_000;
-  return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
+  return {
+    costEstimateGbp: Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000,
+    estimatedInputTokens: totalInputTokens,
+    estimatedOutputTokens: audioOutputTokens,
+  };
 }
 
 // ── Token estimation helpers ──────────────────────────────────────────────────

@@ -223,4 +223,15 @@ describe("parseRubricToolResponse — errors field", () => {
     const result = parseRubricToolResponse({ correctnessScore: 1, communicativeSuccess: true, targetError: "none", hint: "h", explanation: "e" });
     expect(result.gradingSource).toBe("anthropic");
   });
+
+  it("strips trailing XML tag artifact from explanation", () => {
+    const result = parseRubricToolResponse({
+      correctnessScore: 0.9,
+      communicativeSuccess: true,
+      targetError: "spelling",
+      hint: "Watch your spelling.",
+      explanation: 'Good attempt despite this minor spelling error.">"',
+    });
+    expect(result.explanation).toBe("Good attempt despite this minor spelling error.");
+  });
 });

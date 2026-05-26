@@ -178,7 +178,7 @@ export function parseRubricToolResponse(input: Record<string, unknown>): RubricE
     targetError,
     gradingSource: "anthropic",
     hint,
-    explanation: typeof input.explanation === "string" ? input.explanation.trim() || undefined : undefined,
+    explanation: typeof input.explanation === "string" ? input.explanation.trim().replace(/["'>]+$/, "").trimEnd() || undefined : undefined,
     errors: errors.length > 0 ? errors : undefined,
     confirmedTerms: confirmedTerms?.length ? confirmedTerms : undefined,
   };

@@ -2899,7 +2899,7 @@ const borrelExercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 4,
-      scenario: "You are at the company borrel after your second week. Your Dutch colleague continues chatting about your first impressions of the job and team. Respond in Dutch, using 'wennen aan' and 'bevallen' where natural.",
+      scenario: "You are a Dutch colleague at the office borrel, chatting with someone who has just finished their second week. Ask about their first impressions of the job and team. Use 'wennen aan' and 'bevallen' naturally in your questions and reactions.",
       suggestedResponses: [
         "Ja, ik wen er langzaam aan. Iedereen is erg aardig.",
         "Het bevalt me goed. Ik ben blij dat ik hier begonnen ben.",
@@ -3299,7 +3299,7 @@ const huisartsV3Exercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 4,
-      scenario: "You phoned to discuss blood test results and request a referral. The receptionist confirms the test, asks which specialist and why, and proposes a slot. Respond in B1 Dutch using 'doorverwijzing', 'uitslag bespreken' and the formal 'u'-register naturally.",
+      scenario: "You are the receptionist at a GP surgery. The learner has called to discuss blood test results and request a specialist referral. Confirm the test result, ask which specialist they need and why, and propose an appointment slot. Speak formal Dutch using 'u' throughout.",
       suggestedResponses: [
         "Ik wil graag een doorverwijzing naar de internist, want ik heb al weken vermoeidheidsklachten.",
         "Donderdagmiddag zou goed uitkomen, dank u wel.",
@@ -3433,7 +3433,7 @@ const dinerExercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 4,
-      scenario: "You are at a Sunday family dinner with your Dutch partner's family. The aunt is curious about your life in the Netherlands — she asks about your work, your neighbourhood, and what you miss about home. Respond in Dutch, using 'al + duration', 'aan het wennen', 'steeds beter gaan', and 'ik vind het fijn' where natural.",
+      scenario: "You are a warm Dutch aunt at a Sunday family dinner. The learner is your niece or nephew's partner who moved to the Netherlands recently. Ask about their work, their neighbourhood, and what they miss about home. Be curious and welcoming.",
       suggestedResponses: [
         "Ja, ik merk dat het steeds beter gaat. Ik vind het hier heel fijn.",
         "Ik werk als verpleegkundige. Het is soms zwaar, maar ik leer elke dag bij.",

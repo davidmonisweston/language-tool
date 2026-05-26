@@ -685,6 +685,40 @@ export function checkViolations(
   }
 
   // -----------------------------------------------------------------
+  // Rule conv-role-1: Every conversation scenario must establish the tutor's role
+  // explicitly with "You are the/a/an [noun]".
+  //
+  // The scenario string is used as the tutor's system prompt. Without a clear
+  // role declaration the model may read "You are calling..." as itself being the
+  // caller and open with the learner's lines instead of the counterpart character.
+  // Also flags "Respond in Dutch" / "Respond in B1 Dutch" etc. — those are
+  // learner instructions that do not belong in the tutor's system prompt.
+  // -----------------------------------------------------------------
+  const TUTOR_ROLE_RE = /\bYou are (the|a|an) (?!at\b)\w+/i;
+  const LEARNER_INSTRUCTION_RE = /\bRespond in (Dutch|B[12]|A[12]|the target language)\b/i;
+
+  for (const ex of exercises) {
+    if (ex.stepType !== "conversation" || !ex.conversationConfig) continue;
+    const { scenario } = ex.conversationConfig;
+    if (!TUTOR_ROLE_RE.test(scenario)) {
+      violations.push({
+        rule: "conversation_scenario_missing_tutor_role",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `Conversation scenario does not establish the tutor's role. Start with "You are the/a/an [role]" so the model knows whose part it is playing. Got: "${scenario.slice(0, 120)}"`,
+      });
+    }
+    if (LEARNER_INSTRUCTION_RE.test(scenario)) {
+      violations.push({
+        rule: "conversation_scenario_learner_instruction_in_tutor_prompt",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `Conversation scenario contains a learner-directed instruction ("Respond in ..."). The scenario is the tutor's system prompt — move language/register instructions to the exercise prompt instead. Got: "${scenario.slice(0, 120)}"`,
+      });
+    }
+  }
+
+  // -----------------------------------------------------------------
   // Rule 4.3: Conversation turn budget must fit register/scenario switches
   //
   // Discovered via live testing of conv-bridge-register: scenario asked the

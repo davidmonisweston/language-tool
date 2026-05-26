@@ -766,6 +766,102 @@ describe("checkViolations — rule: conversation_turns_too_few_for_register_swit
 });
 
 // ---------------------------------------------------------------------------
+// Rule conv-role-1: conversation_scenario_missing_tutor_role
+// Rule conv-role-2: conversation_scenario_learner_instruction_in_tutor_prompt
+//
+// Scenarios must tell the tutor who it is playing. Without "You are the/a/an [role]"
+// the model reads learner-action phrases as its own actions and opens as the wrong
+// character (the bug seen on the GP lesson where the tutor opened with the patient's
+// symptom description instead of the receptionist's greeting).
+// ---------------------------------------------------------------------------
+
+describe("checkViolations — rule: conversation_scenario_missing_tutor_role", () => {
+  function makeConvLesson(id: string, scenario: string, turns = 2) {
+    const lesson = makeLesson({ id, exerciseIds: [`${id}-conv`] });
+    const ex = makeExercise({
+      id: `${id}-conv`, lessonId: id, stepType: "conversation",
+      conversationConfig: { turns, scenario },
+    });
+    return { lesson, ex };
+  }
+
+  it("flags a scenario written from the learner's calling perspective (no role declared)", () => {
+    const { lesson, ex } = makeConvLesson("l1",
+      "You called the GP surgery and described a simple symptom. The receptionist asks follow-up questions."
+    );
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_scenario_missing_tutor_role")).toHaveLength(1);
+  });
+
+  it("flags a scenario placing the tutor at a location without a role", () => {
+    const { lesson, ex } = makeConvLesson("l2",
+      "You are at the company borrel. Your Dutch colleague chats about your first week."
+    );
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_scenario_missing_tutor_role")).toHaveLength(1);
+  });
+
+  it("flags a scenario with 'You phoned' (learner placed as caller)", () => {
+    const { lesson, ex } = makeConvLesson("l3",
+      "You phoned to discuss blood test results. The receptionist confirms and proposes a slot."
+    );
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_scenario_missing_tutor_role")).toHaveLength(1);
+  });
+
+  it("does not flag a scenario that starts with an explicit role for the tutor", () => {
+    const { lesson, ex } = makeConvLesson("l4",
+      "You are the receptionist at a GP surgery. The learner has called to report a symptom. Ask follow-up questions."
+    );
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_scenario_missing_tutor_role")).toHaveLength(0);
+  });
+
+  it("does not flag a scenario using 'You are a [role]'", () => {
+    const { lesson, ex } = makeConvLesson("l5",
+      "You are a friendly Dutch barista. The learner is ordering a coffee. Be welcoming."
+    );
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_scenario_missing_tutor_role")).toHaveLength(0);
+  });
+});
+
+describe("checkViolations — rule: conversation_scenario_learner_instruction_in_tutor_prompt", () => {
+  function makeConvLesson(id: string, scenario: string) {
+    const lesson = makeLesson({ id, exerciseIds: [`${id}-conv`] });
+    const ex = makeExercise({
+      id: `${id}-conv`, lessonId: id, stepType: "conversation",
+      conversationConfig: { turns: 3, scenario },
+    });
+    return { lesson, ex };
+  }
+
+  it("flags 'Respond in Dutch' in the scenario", () => {
+    const { lesson, ex } = makeConvLesson("li1",
+      "You are a Dutch colleague. Chat about the weekend. Respond in Dutch using informal register."
+    );
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_scenario_learner_instruction_in_tutor_prompt")).toHaveLength(1);
+  });
+
+  it("flags 'Respond in B1 Dutch' in the scenario", () => {
+    const { lesson, ex } = makeConvLesson("li2",
+      "You are the receptionist. Confirm the appointment. Respond in B1 Dutch using 'u'."
+    );
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_scenario_learner_instruction_in_tutor_prompt")).toHaveLength(1);
+  });
+
+  it("does not flag a scenario with no learner-directed instructions", () => {
+    const { lesson, ex } = makeConvLesson("li3",
+      "You are the receptionist at a GP surgery. The learner has called. Ask how you can help and note their symptom."
+    );
+    const violations = checkViolations([lesson], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(violations, "conversation_scenario_learner_instruction_in_tutor_prompt")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // classroom_language genre rules
 // ---------------------------------------------------------------------------
 

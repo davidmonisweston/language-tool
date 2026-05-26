@@ -182,6 +182,22 @@ describe("parseRubricToolResponse — errors field", () => {
     expect(result.errors?.[0]).toEqual({ error: "freund", correction: "vriend" });
   });
 
+  it("skips entries where error and correction are identical (hallucinated non-error)", () => {
+    const result = parseRubricToolResponse({
+      correctnessScore: 0.9,
+      communicativeSuccess: true,
+      targetError: "spelling",
+      hint: "Watch spelling.",
+      explanation: "Minor issues.",
+      errors: [
+        { error: "Goededag", correction: "Goededag" },
+        { error: "koorts", correction: "koorts" },
+        { error: "helaas", correction: "helaas " }, // trailing space — should also be caught after trim
+      ],
+    });
+    expect(result.errors).toBeUndefined();
+  });
+
   it("skips entries with empty strings after trimming", () => {
     const result = parseRubricToolResponse({
       correctnessScore: 0.8,

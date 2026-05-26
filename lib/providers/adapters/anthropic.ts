@@ -159,7 +159,7 @@ export function parseRubricToolResponse(input: Record<string, unknown>): RubricE
       typeof (e as Record<string, unknown>).correction === "string"
     )
     .map((e) => ({ error: e.error.trim(), correction: e.correction.trim() }))
-    .filter((e) => e.error.length > 0 && e.correction.length > 0);
+    .filter((e) => e.error.length > 0 && e.correction.length > 0 && e.error !== e.correction);
 
   const confirmedTerms = Array.isArray(input.confirmedTerms)
     ? (input.confirmedTerms as unknown[]).filter((t): t is string => typeof t === "string")

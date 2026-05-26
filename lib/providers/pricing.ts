@@ -78,27 +78,32 @@ export function computeOpenAiAudioCost(
 
 // ── OpenAI Realtime API (gpt-realtime-2) ──────────────────────────────────────
 //
-// Realtime sessions are billed per audio token (similar rates to audio-preview).
-// We record an estimate at session-start using the configured `turns` count.
-// Assumes ~5 seconds of audio per turn each way at 25 tokens/second.
+// Pricing (USD per 1M tokens) — verified 2026-05-26:
+//   Text input:  $4.00   Audio input:  $32.00
+//   Text output: $24.00  Audio output: $64.00
 //
-// Pricing (USD per 1M tokens):
-//   Text input:  $5.00   Audio input:  $100.00
-//   Text output: $20.00  Audio output: $200.00
+// Audio token rates (from OpenAI docs):
+//   Input (user speech):    1 token per 100 ms  →  10 tokens/second
+//   Output (tutor speech):  1 token per 50 ms   →  20 tokens/second
+//
+// We record an estimate at session-start using the configured `turns` count.
+// Assumes ~5 seconds of learner audio and ~5 seconds of tutor audio per turn.
 
-const REALTIME_AUDIO_TOKENS_PER_SECOND = 25;
-const REALTIME_SECONDS_PER_TURN = 5; // conservative estimate per half-turn
+const REALTIME_INPUT_TOKENS_PER_SECOND  = 10; // 1 token per 100 ms
+const REALTIME_OUTPUT_TOKENS_PER_SECOND = 20; // 1 token per 50 ms
+const REALTIME_SECONDS_PER_TURN = 5;
 
 export function computeOpenAiRealtimeSessionCost(
   turns: number,
   instructionsChars: number,
 ): number {
-  const audioTokensPerDirection = turns * REALTIME_SECONDS_PER_TURN * REALTIME_AUDIO_TOKENS_PER_SECOND;
-  const textInputTokens = Math.ceil(instructionsChars / 4);
+  const audioInputTokens  = turns * REALTIME_SECONDS_PER_TURN * REALTIME_INPUT_TOKENS_PER_SECOND;
+  const audioOutputTokens = turns * REALTIME_SECONDS_PER_TURN * REALTIME_OUTPUT_TOKENS_PER_SECOND;
+  const textInputTokens   = Math.ceil(instructionsChars / 4);
   const usd =
-    (textInputTokens       *   5.00 +
-     audioTokensPerDirection * 100.00 +
-     audioTokensPerDirection * 200.00) / 1_000_000;
+    (textInputTokens   *  4.00 +
+     audioInputTokens  * 32.00 +
+     audioOutputTokens * 64.00) / 1_000_000;
   return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
 }
 
@@ -119,13 +124,13 @@ export function estimateAudioSeconds(referenceText: string): number {
 }
 
 /**
- * Estimate audio token count from a WAV base64 payload.
+ * Estimate audio input token count from a WAV base64 payload.
  * WAV 16kHz 16-bit mono = 32 000 bytes/s raw; base64 adds 4/3 overhead.
- * Audio tokens: ~25 per second.
+ * gpt-4o-audio-preview input audio: 1 token per 100 ms = 10 tokens/second.
  */
 export function estimateAudioTokensFromBase64(base64: string): number {
   const rawBase64 = base64.includes(",") ? base64.split(",")[1] : base64;
   const rawBytes = rawBase64.length * 0.75;
   const seconds = rawBytes / 32_000;
-  return Math.ceil(seconds * REALTIME_AUDIO_TOKENS_PER_SECOND);
+  return Math.ceil(seconds * 10); // 10 tokens/second for audio input
 }

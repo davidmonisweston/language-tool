@@ -1,0 +1,231 @@
+"use client";
+
+import { useState } from "react";
+import { GRADE_COLORS } from "@/lib/types";
+import type { ScenarioChunk, LearnerChunkProgress, FSRSGrade } from "@/lib/types";
+
+export type ReviewCard = {
+  chunk: ScenarioChunk;
+  lcp: LearnerChunkProgress;
+  mode: "recognition" | "production";
+};
+
+interface Props {
+  cards: ReviewCard[];
+}
+
+const GRADE_LABELS: Record<FSRSGrade, string> = {
+  1: "Again — not quite",
+  2: "Hard — close!",
+  3: "Good",
+  4: "Easy",
+};
+
+
+export function ChunkReviewPlayer({ cards }: Props) {
+  const [index, setIndex] = useState(0);
+  const [phase, setPhase] = useState<"prompt" | "feedback">("prompt");
+  const [userInput, setUserInput] = useState("");
+  const [grade, setGrade] = useState<FSRSGrade | null>(null);
+  const [revealedText, setRevealedText] = useState<string | null>(null);
+  const [results, setResults] = useState<Array<{ chunkId: string; grade: FSRSGrade }>>([]);
+  const [loading, setLoading] = useState(false);
+
+  const card = cards[index];
+  const done = index >= cards.length;
+
+  async function submitResponse(payload: { userResponse?: string; selfRated?: boolean }) {
+    if (!card || loading) return;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/review/chunk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chunkId: card.chunk.id, mode: card.mode, ...payload }),
+      });
+      const data = await res.json() as { ok: boolean; grade: FSRSGrade; chunkText: string };
+      if (data.ok) {
+        setGrade(data.grade);
+        setRevealedText(data.chunkText);
+        setResults((prev) => [...prev, { chunkId: card.chunk.id, grade: data.grade }]);
+        setPhase("feedback");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function next() {
+    setIndex((i) => i + 1);
+    setPhase("prompt");
+    setUserInput("");
+    setGrade(null);
+    setRevealedText(null);
+  }
+
+  if (done) {
+    const good = results.filter((r) => r.grade >= 3).length;
+    const hard = results.filter((r) => r.grade === 2).length;
+    const again = results.filter((r) => r.grade === 1).length;
+    return (
+      <div className="card stack" style={{ gap: 16 }}>
+        <h2 style={{ margin: 0 }}>Review complete</h2>
+        <p className="muted small" style={{ margin: 0 }}>
+          {cards.length} card{cards.length !== 1 ? "s" : ""} reviewed — next review dates have been scheduled.
+        </p>
+        <div className="grid cols-3">
+          {[
+            { label: "Good", count: good, color: "var(--success, #48BB78)" },
+            { label: "Hard", count: hard, color: "var(--warn, #ED8936)" },
+            { label: "Again", count: again, color: "var(--danger, #FC8181)" },
+          ].map(({ label, count, color }) => (
+            <div key={label} style={{ textAlign: "center" }}>
+              <div style={{ fontSize: "1.6rem", fontWeight: 800, color }}>{count}</div>
+              <div className="muted small">{label}</div>
+            </div>
+          ))}
+        </div>
+        <a href="/dashboard" className="button" style={{ alignSelf: "flex-start" }}>Back to dashboard →</a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      {/* Progress */}
+      <div className="row between" style={{ alignItems: "center" }}>
+        <span className="muted small">{index + 1} / {cards.length}</span>
+        <span className="pill muted" style={{ fontSize: "0.78rem", textTransform: "capitalize" }}>
+          {card.mode}
+        </span>
+      </div>
+
+      <div className="card stack" style={{ gap: 14 }}>
+        {card.mode === "production" ? (
+          <>
+            {/* Production: show English gloss, learner types Dutch */}
+            <div>
+              <p className="muted small" style={{ margin: "0 0 4px" }}>Translate into Dutch:</p>
+              <p style={{ fontSize: "1.1rem", fontWeight: 600, margin: 0 }}>{card.chunk.englishGloss}</p>
+            </div>
+
+            {phase === "prompt" ? (
+              <form
+                onSubmit={(e) => { e.preventDefault(); if (userInput.trim()) submitResponse({ userResponse: userInput.trim() }); }}
+                className="stack"
+                style={{ gap: 10 }}
+              >
+                <input
+                  type="text"
+                  value={userInput}
+                  onChange={(e) => setUserInput(e.target.value)}
+                  placeholder="Type in Dutch…"
+                  autoFocus
+                  style={{
+                    padding: "10px 12px",
+                    border: "1px solid var(--border)",
+                    borderRadius: 6,
+                    fontSize: "1rem",
+                    fontFamily: "inherit",
+                    width: "100%",
+                    boxSizing: "border-box",
+                  }}
+                />
+                <button type="submit" className="button" disabled={!userInput.trim() || loading}>
+                  {loading ? "Checking…" : "Submit"}
+                </button>
+              </form>
+            ) : (
+              <FeedbackPanel grade={grade!} revealedText={revealedText} userInput={userInput} onNext={next} />
+            )}
+          </>
+        ) : (
+          <>
+            {/* Recognition: show Dutch, learner self-rates */}
+            <div>
+              <p className="muted small" style={{ margin: "0 0 4px" }}>Do you know this phrase?</p>
+              <p style={{ fontSize: "1.2rem", fontWeight: 700, margin: 0 }}>{card.chunk.text}</p>
+            </div>
+
+            {phase === "prompt" ? (
+              <div className="row wrap" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  className="button success"
+                  onClick={() => submitResponse({ selfRated: true })}
+                  disabled={loading}
+                >
+                  I knew it
+                </button>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => submitResponse({ selfRated: false })}
+                  disabled={loading}
+                >
+                  Not sure / forgot
+                </button>
+              </div>
+            ) : (
+              <>
+                <div style={{ background: "var(--panel-strong)", borderRadius: 6, padding: "10px 12px" }}>
+                  <p className="muted small" style={{ margin: "0 0 2px" }}>English:</p>
+                  <p style={{ margin: 0, fontWeight: 600 }}>{card.chunk.englishGloss}</p>
+                </div>
+                <FeedbackPanel grade={grade!} revealedText={null} userInput={null} onNext={next} />
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FeedbackPanel({
+  grade,
+  revealedText,
+  userInput,
+  onNext,
+}: {
+  grade: FSRSGrade;
+  revealedText: string | null;
+  userInput: string | null;
+  onNext: () => void;
+}) {
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <div
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "6px 12px",
+          background: "var(--panel-strong)",
+          borderRadius: 6,
+          borderLeft: `4px solid ${GRADE_COLORS[grade]}`,
+        }}
+      >
+        <span style={{ fontWeight: 700, color: GRADE_COLORS[grade] }}>{GRADE_LABELS[grade]}</span>
+      </div>
+
+      {revealedText && userInput && grade < 3 && (
+        <div className="stack" style={{ gap: 4 }}>
+          {userInput && (
+            <p style={{ margin: 0, fontSize: "0.9rem" }}>
+              <span className="muted small">Your answer: </span>{userInput}
+            </p>
+          )}
+          <p style={{ margin: 0, fontSize: "0.9rem" }}>
+            <span className="muted small">Correct: </span>
+            <strong>{revealedText}</strong>
+          </p>
+        </div>
+      )}
+
+      <button type="button" className="button" onClick={onNext}>
+        Next →
+      </button>
+    </div>
+  );
+}

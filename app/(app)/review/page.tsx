@@ -1,88 +1,75 @@
-import { initialState } from "@/lib/data";
 import { requireAuth } from "@/lib/auth/session";
+import { getAppStateForUser } from "@/lib/store";
+import { ChunkReviewPlayer, type ReviewCard } from "@/components/chunk-review-player";
+import type { LearnerChunkProgress, ScenarioChunk } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReviewPage() {
-  await requireAuth();
-
+  const userId = await requireAuth();
+  const state = await getAppStateForUser(userId);
   const now = new Date();
-  const { scenarioChunks, learnerChunkProgress } = initialState;
 
-  const dueProgress = learnerChunkProgress.filter(
-    (lcp) => lcp.dueAt !== null && new Date(lcp.dueAt) <= now
+  const dueProgress = state.learnerChunkProgress.filter(
+    (lcp) => lcp.userId === userId && lcp.dueAt !== null && new Date(lcp.dueAt) <= now
   );
 
-  const chunkMap = new Map(scenarioChunks.map((c) => [c.id, c]));
+  const chunkMap = new Map<string, ScenarioChunk>(
+    state.scenarioChunks.map((c) => [c.id, c])
+  );
 
-  const byScenario = new Map<string, typeof dueProgress>();
-  for (const lcp of dueProgress) {
-    const chunk = chunkMap.get(lcp.scenarioChunkId);
-    if (!chunk) continue;
-    const group = byScenario.get(chunk.scenarioId) ?? [];
-    group.push(lcp);
-    byScenario.set(chunk.scenarioId, group);
+  const cards: ReviewCard[] = dueProgress
+    .map((lcp: LearnerChunkProgress) => {
+      const chunk = chunkMap.get(lcp.scenarioChunkId);
+      if (!chunk) return null;
+      const mode: "recognition" | "production" =
+        lcp.recognition <= lcp.production ? "recognition" : "production";
+      return { chunk, lcp, mode };
+    })
+    .filter((c): c is ReviewCard => c !== null);
+
+  // Group by scenario for the summary header
+  const byScenario = new Map<string, ReviewCard[]>();
+  for (const card of cards) {
+    const group = byScenario.get(card.chunk.scenarioId) ?? [];
+    group.push(card);
+    byScenario.set(card.chunk.scenarioId, group);
   }
-
-  const scenarioLabels: Record<string, string> = {
-    "scenario-gemeentehuis": "Gemeentehuis",
-    "scenario-huisarts": "Huisarts",
-    "scenario-openbaar-vervoer": "Openbaar vervoer",
-  };
 
   return (
     <div className="page">
       <section className="hero">
-        <h1>Chunk Review</h1>
-        <p>Practice the Dutch scenario phrases that are due for review today.</p>
+        <h1>Chunk review</h1>
+        <p>Practise the Dutch phrases that are due for review today.</p>
       </section>
 
-      {dueProgress.length === 0 ? (
+      {cards.length === 0 ? (
         <div className="card stack">
           <p>No chunks are due for review right now — check back later.</p>
+          <a href="/dashboard" className="button secondary" style={{ alignSelf: "flex-start" }}>Back to dashboard</a>
         </div>
       ) : (
         <>
-          <div className="card stack">
-            <p>
-              <strong>{dueProgress.length}</strong> chunk{dueProgress.length !== 1 ? "s" : ""} due for review.
-            </p>
-            <p className="small muted">Interactive review coming soon — for now, read through the phrases below and test yourself mentally.</p>
-          </div>
-
-          {[...byScenario.entries()].map(([scenarioId, items]) => (
-            <div key={scenarioId} className="card stack">
-              <h2>{scenarioLabels[scenarioId] ?? scenarioId}</h2>
-              <ul className="list">
-                {items.map((lcp) => {
-                  const chunk = chunkMap.get(lcp.scenarioChunkId);
-                  if (!chunk) return null;
-                  const mode = lcp.recognition <= lcp.production ? "recognition" : "production";
+          <div className="card" style={{ padding: "12px 16px" }}>
+            <div className="row between wrap" style={{ gap: 8 }}>
+              <span>
+                <strong>{cards.length}</strong> card{cards.length !== 1 ? "s" : ""} due
+                {byScenario.size > 1 && ` across ${byScenario.size} scenarios`}
+              </span>
+              <div className="row wrap" style={{ gap: 6 }}>
+                {[...byScenario.entries()].map(([scenarioId, group]) => {
+                  const label = state.scenarios.find((s) => s.id === scenarioId)?.label ?? scenarioId;
                   return (
-                    <li key={lcp.scenarioChunkId} className="list-item">
-                      <div className="stack" style={{ gap: 4 }}>
-                        <div className="row between">
-                          <span style={{ fontWeight: 600 }}>{chunk.text}</span>
-                          <span className="pill muted" style={{ fontSize: "0.75rem", textTransform: "capitalize" }}>
-                            {mode}
-                          </span>
-                        </div>
-                        <span className="small muted">{chunk.englishGloss}</span>
-                        <div className="row wrap" style={{ gap: 12 }}>
-                          <span className="small">
-                            Recognition: <strong>{Math.round(lcp.recognition * 100)}%</strong>
-                          </span>
-                          <span className="small">
-                            Production: <strong>{Math.round(lcp.production * 100)}%</strong>
-                          </span>
-                        </div>
-                      </div>
-                    </li>
+                    <span key={scenarioId} className="pill muted" style={{ fontSize: "0.78rem" }}>
+                      {label} · {group.length}
+                    </span>
                   );
                 })}
-              </ul>
+              </div>
             </div>
-          ))}
+          </div>
+
+          <ChunkReviewPlayer cards={cards} />
         </>
       )}
     </div>

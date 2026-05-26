@@ -1264,6 +1264,19 @@ export function updateScenarioProgress(
   };
 }
 
+function outcomeToFsrsGrade(outcome: SkillUpdateOutcome): FSRSGrade {
+  if (outcome === "correct_first_attempt") return 3;
+  if (outcome === "repaired") return 2;
+  return 1;
+}
+
+export function gradeChunkResponse(userResponse: string, chunkText: string): FSRSGrade {
+  const best = transcriptSimilarity(userResponse, [chunkText]);
+  if (best.ratio <= 0.1) return 3;  // Good — essentially correct
+  if (best.ratio <= 0.35) return 2; // Hard — partially right
+  return 1;                         // Again
+}
+
 export type MasteryUpdateResult = {
   skillProgress: LearnerSkillProgress[];
   scenarioProgress: LearnerScenarioProgress[];
@@ -1309,12 +1322,23 @@ export function computeMasteryUpdates(
   const scenarioIds = new Set<string>();
   const mode = (exercise.stepType === "production" || exercise.stepType === "transfer")
     ? "production" : "recognition";
+  const chunkGrade = outcomeToFsrsGrade(skillOutcome);
 
   for (const chunkId of chunkIds) {
     const existing = state.learnerChunkProgress.find(
       (p) => p.userId === userId && p.scenarioChunkId === chunkId
     );
-    newChunkProgress.push(updateChunkProgress(existing, userId, chunkId, mode, outcome.correct, now));
+    const base = existing ?? {
+      id: `lcp-${userId}-${chunkId}`,
+      userId,
+      scenarioChunkId: chunkId,
+      recognition: 0,
+      production: 0,
+      lastReviewedAt: null,
+      dueAt: null,
+      updatedAt: now,
+    };
+    newChunkProgress.push(scheduleChunkReview(base, mode, chunkGrade, now));
     const chunk = state.scenarioChunks.find((c) => c.id === chunkId);
     if (chunk) scenarioIds.add(chunk.scenarioId);
   }

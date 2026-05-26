@@ -89,9 +89,8 @@ describe("computeMasteryUpdates", () => {
   });
 
   it("updates chunk progress for targetItemIds that are scenario chunks", () => {
-    // Get a real chunk ID from initialState
     const chunk = initialState.scenarioChunks[0];
-    if (!chunk) return; // skip if no chunks in initialState
+    if (!chunk) return;
     const exercise = makeExercise({
       stepType: "production",
       targetItemIds: [chunk.id],
@@ -100,6 +99,26 @@ describe("computeMasteryUpdates", () => {
     expect(result.chunkProgress).toHaveLength(1);
     expect(result.chunkProgress[0].scenarioChunkId).toBe(chunk.id);
     expect(result.chunkProgress[0].production).toBeGreaterThan(0);
+  });
+
+  it("sets dueAt on chunk progress after an attempt (SRS scheduling)", () => {
+    const chunk = initialState.scenarioChunks[0];
+    if (!chunk) return;
+    const exercise = makeExercise({ stepType: "production", targetItemIds: [chunk.id] });
+    const result = computeMasteryUpdates(initialState, exercise, { correct: true, retried: false }, TEST_USER);
+    expect(result.chunkProgress[0].dueAt).not.toBeNull();
+    expect(new Date(result.chunkProgress[0].dueAt!).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("correct_first_attempt schedules a later review than error_unrepaired", () => {
+    const chunk = initialState.scenarioChunks[0];
+    if (!chunk) return;
+    const exercise = makeExercise({ stepType: "production", targetItemIds: [chunk.id] });
+    const good = computeMasteryUpdates(initialState, exercise, { correct: true, retried: false }, TEST_USER);
+    const bad  = computeMasteryUpdates(initialState, exercise, { correct: false, retried: false }, TEST_USER);
+    const goodDue = new Date(good.chunkProgress[0].dueAt!).getTime();
+    const badDue  = new Date(bad.chunkProgress[0].dueAt!).getTime();
+    expect(goodDue).toBeGreaterThanOrEqual(badDue);
   });
 
   it("uses recognition mode for non-production step types", () => {

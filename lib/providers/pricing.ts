@@ -76,34 +76,62 @@ export function computeOpenAiAudioCost(
   return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
 }
 
-// ── OpenAI Realtime API (gpt-realtime-2) ──────────────────────────────────────
+// ── OpenAI Realtime API ───────────────────────────────────────────────────────
 //
 // Pricing (USD per 1M tokens) — verified 2026-05-26:
-//   Text input:  $4.00   Audio input:  $32.00
-//   Text output: $24.00  Audio output: $64.00
 //
-// Audio token rates (from OpenAI docs):
-//   Input (user speech):    1 token per 100 ms  →  10 tokens/second
-//   Output (tutor speech):  1 token per 50 ms   →  20 tokens/second
+//   gpt-realtime-1.5 / gpt-realtime-2:
+//     Text input: $4.00  Audio input: $32.00
+//     Text output: $24.00  Audio output: $64.00
+//     Audio token rates: 10 tokens/s input (1/100ms), 20 tokens/s output (1/50ms)
+//
+//   gpt-realtime-mini:
+//     All tokens (text and audio): $0.60 input / $2.40 output per 1M
+//     No separate audio token rate — same pricing for all modalities.
 //
 // We record an estimate at session-start using the configured `turns` count.
 // Assumes ~5 seconds of learner audio and ~5 seconds of tutor audio per turn.
 
-const REALTIME_INPUT_TOKENS_PER_SECOND  = 10; // 1 token per 100 ms
-const REALTIME_OUTPUT_TOKENS_PER_SECOND = 20; // 1 token per 50 ms
+const REALTIME_INPUT_TOKENS_PER_SECOND  = 10; // 1 token per 100 ms (full models)
+const REALTIME_OUTPUT_TOKENS_PER_SECOND = 20; // 1 token per 50 ms  (full models)
 const REALTIME_SECONDS_PER_TURN = 5;
+
+type RealtimePrices = {
+  textInputUsd: number;
+  audioInputUsd: number;
+  textOutputUsd: number;
+  audioOutputUsd: number;
+  inputTokensPerSecond: number;
+  outputTokensPerSecond: number;
+};
+
+const REALTIME_PRICES: Record<string, RealtimePrices> = {
+  "gpt-realtime-mini": {
+    textInputUsd: 0.60,  audioInputUsd: 0.60,
+    textOutputUsd: 2.40, audioOutputUsd: 2.40,
+    inputTokensPerSecond: 10, outputTokensPerSecond: 20,
+  },
+  _default: {
+    textInputUsd: 4.00,  audioInputUsd: 32.00,
+    textOutputUsd: 24.00, audioOutputUsd: 64.00,
+    inputTokensPerSecond: REALTIME_INPUT_TOKENS_PER_SECOND,
+    outputTokensPerSecond: REALTIME_OUTPUT_TOKENS_PER_SECOND,
+  },
+};
 
 export function computeOpenAiRealtimeSessionCost(
   turns: number,
   instructionsChars: number,
+  model: string,
 ): number {
-  const audioInputTokens  = turns * REALTIME_SECONDS_PER_TURN * REALTIME_INPUT_TOKENS_PER_SECOND;
-  const audioOutputTokens = turns * REALTIME_SECONDS_PER_TURN * REALTIME_OUTPUT_TOKENS_PER_SECOND;
+  const p = REALTIME_PRICES[model] ?? REALTIME_PRICES._default;
+  const audioInputTokens  = turns * REALTIME_SECONDS_PER_TURN * p.inputTokensPerSecond;
+  const audioOutputTokens = turns * REALTIME_SECONDS_PER_TURN * p.outputTokensPerSecond;
   const textInputTokens   = Math.ceil(instructionsChars / 4);
   const usd =
-    (textInputTokens   *  4.00 +
-     audioInputTokens  * 32.00 +
-     audioOutputTokens * 64.00) / 1_000_000;
+    (textInputTokens   * p.textInputUsd  +
+     audioInputTokens  * p.audioInputUsd +
+     audioOutputTokens * p.audioOutputUsd) / 1_000_000;
   return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
 }
 

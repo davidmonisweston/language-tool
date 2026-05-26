@@ -164,7 +164,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
     operation: BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION,
     inputUnits: turns,
     outputUnits: turns,
-    costEstimateGbp: computeOpenAiRealtimeSessionCost(turns, instructions.length),
+    costEstimateGbp: computeOpenAiRealtimeSessionCost(turns, instructions.length, MODELS.openaiRealtime),
   });
 
   return NextResponse.json({ sdpAnswer, sessionConfig });

@@ -9,7 +9,7 @@ import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
 import type { Strand } from "@/lib/logic";
 import { CANONICAL_LESSON_STEP_ORDER, SCENARIO_ATTEMPT_STEP_ORDER } from "@/lib/types";
-import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Misconception, Skill, ScenarioChunk } from "@/lib/types";
+import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Misconception, Skill, ScenarioChunk, Scenario } from "@/lib/types";
 
 export type Violation = {
   rule: string;
@@ -870,26 +870,126 @@ export function checkViolations(
 }
 
 // ---------------------------------------------------------------------------
+// Scenario content validator — pure function, no side effects.
+// ---------------------------------------------------------------------------
+
+export function checkScenarioViolations(
+  scenarios: Scenario[],
+  scenarioChunks: ScenarioChunk[],
+  skills: Skill[] = [],
+): Violation[] {
+  const violations: Violation[] = [];
+
+  // Rule sc-1: no duplicate scenario IDs
+  const seenScenarioIds = new Map<string, number>();
+  for (const s of scenarios) {
+    seenScenarioIds.set(s.id, (seenScenarioIds.get(s.id) ?? 0) + 1);
+  }
+  for (const [id, count] of seenScenarioIds) {
+    if (count > 1) {
+      violations.push({ rule: "scenario_duplicate_id", lessonId: id, exerciseId: "", detail: `Scenario ID "${id}" appears ${count} times` });
+    }
+  }
+
+  // Rule sc-2: scenario must have at least one communicative function
+  for (const s of scenarios) {
+    if (!s.communicativeFunctions || s.communicativeFunctions.length === 0) {
+      violations.push({ rule: "scenario_missing_communicative_functions", lessonId: s.id, exerciseId: "", detail: `Scenario "${s.label}" has no communicativeFunctions` });
+    }
+    if (!s.requiredSkills || s.requiredSkills.length === 0) {
+      violations.push({ rule: "scenario_missing_required_skills", lessonId: s.id, exerciseId: "", detail: `Scenario "${s.label}" has no requiredSkills` });
+    }
+    if (!s.description?.trim()) {
+      violations.push({ rule: "scenario_empty_description", lessonId: s.id, exerciseId: "", detail: `Scenario "${s.label}" has an empty description` });
+    }
+  }
+
+  const scenarioIdSet = new Set(scenarios.map((s) => s.id));
+  const chunkIdSet = new Set(scenarioChunks.map((c) => c.id));
+  const skillIdSet = new Set(skills.map((s) => s.id));
+
+  // Rule sc-3: no duplicate chunk IDs
+  const seenChunkIds = new Map<string, number>();
+  for (const c of scenarioChunks) {
+    seenChunkIds.set(c.id, (seenChunkIds.get(c.id) ?? 0) + 1);
+  }
+  for (const [id, count] of seenChunkIds) {
+    if (count > 1) {
+      violations.push({ rule: "scenario_duplicate_chunk_id", lessonId: "", exerciseId: id, detail: `Chunk ID "${id}" appears ${count} times` });
+    }
+  }
+
+  for (const chunk of scenarioChunks) {
+    // Rule sc-4: chunk must reference a known scenario
+    if (!scenarioIdSet.has(chunk.scenarioId)) {
+      violations.push({ rule: "scenario_chunk_invalid_scenario_ref", lessonId: chunk.scenarioId, exerciseId: chunk.id, detail: `Chunk "${chunk.id}" references unknown scenarioId "${chunk.scenarioId}"` });
+    }
+
+    // Rule sc-5: chunk ID must follow the pattern {scenarioId}.chunk.{slug}
+    const expectedPrefix = `${chunk.scenarioId}.chunk.`;
+    const slug = chunk.id.startsWith(expectedPrefix) ? chunk.id.slice(expectedPrefix.length) : "";
+    if (!slug) {
+      violations.push({ rule: "scenario_chunk_id_format", lessonId: chunk.scenarioId, exerciseId: chunk.id, detail: `Chunk ID "${chunk.id}" must follow the format "{scenarioId}.chunk.{slug}" — expected prefix "${expectedPrefix}"` });
+    }
+
+    // Rule sc-6: chunk text and gloss must be non-empty
+    if (!chunk.text?.trim()) {
+      violations.push({ rule: "scenario_chunk_empty_text", lessonId: chunk.scenarioId, exerciseId: chunk.id, detail: `Chunk "${chunk.id}" has empty text` });
+    }
+    if (!chunk.englishGloss?.trim()) {
+      violations.push({ rule: "scenario_chunk_empty_gloss", lessonId: chunk.scenarioId, exerciseId: chunk.id, detail: `Chunk "${chunk.id}" has empty englishGloss` });
+    }
+
+    // Rule sc-7: dependsOn entries must reference known skill or chunk IDs
+    if (skills.length > 0 || chunkIdSet.size > 0) {
+      for (const dep of chunk.dependsOn) {
+        if (!skillIdSet.has(dep) && !chunkIdSet.has(dep)) {
+          violations.push({ rule: "scenario_chunk_unknown_dep", lessonId: chunk.scenarioId, exerciseId: chunk.id, detail: `Chunk "${chunk.id}" depends on "${dep}" which is not a known skill or chunk ID` });
+        }
+      }
+    }
+  }
+
+  // Rule sc-8: every scenario must have at least one Tier 0 or Tier 1 chunk (entry point for learners)
+  const tierMap = new Map<string, number>(); // scenarioId → min tier
+  for (const chunk of scenarioChunks) {
+    const current = tierMap.get(chunk.scenarioId) ?? Infinity;
+    if (chunk.vocabTier < current) tierMap.set(chunk.scenarioId, chunk.vocabTier);
+  }
+  for (const s of scenarios) {
+    const minTier = tierMap.get(s.id) ?? Infinity;
+    if (minTier > 1) {
+      violations.push({ rule: "scenario_missing_low_tier_chunk", lessonId: s.id, exerciseId: "", detail: `Scenario "${s.label}" has no Tier 0 or Tier 1 chunks — learners need accessible entry points before Tier 2+ material` });
+    }
+  }
+
+  return violations;
+}
+
+// ---------------------------------------------------------------------------
 // main — script entry point (only runs when executed directly, not on import)
 // ---------------------------------------------------------------------------
 
 function main() {
-  const { exercises, lessons, languageItems, grammarPatterns, skills, misconceptions, scenarioChunks } = initialState;
-  const violations = checkViolations(
-    lessons,
-    exercises,
-    REQUIRED_TERM_GROUPS,
-    LESSONS_WITH_CONVERSATION,
-    lessonConvId,
-    languageItems,
-    grammarPatterns,
-    skills,
-    misconceptions,
-    scenarioChunks,
-  );
+  const { exercises, lessons, languageItems, grammarPatterns, skills, misconceptions, scenarioChunks, scenarios } = initialState;
+  const violations = [
+    ...checkViolations(
+      lessons,
+      exercises,
+      REQUIRED_TERM_GROUPS,
+      LESSONS_WITH_CONVERSATION,
+      lessonConvId,
+      languageItems,
+      grammarPatterns,
+      skills,
+      misconceptions,
+      scenarioChunks,
+    ),
+    ...checkScenarioViolations(scenarios, scenarioChunks, skills),
+  ];
 
   if (violations.length === 0) {
-    console.log(`✓ All ${lessons.length} lessons valid`);
+    console.log(`✓ All ${lessons.length} lessons and ${scenarios.length} scenarios valid`);
     process.exit(0);
   } else {
     console.error(`\n${violations.length} lesson content violation(s) found:\n`);

@@ -28,6 +28,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "validate:ai": "tsx scripts/sense-check-exercises.ts",
+    "validate:ai:scenarios": "tsx scripts/sense-check-scenarios.ts",
     "test:grader": "vitest run tests/grader"
   },
   "dependencies": {

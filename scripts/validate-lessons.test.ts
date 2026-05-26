@@ -6,8 +6,8 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { checkViolations } from "@/scripts/validate-lessons";
-import type { Exercise, InstructCard, Lesson, Skill } from "@/lib/types";
+import { checkViolations, checkScenarioViolations } from "@/scripts/validate-lessons";
+import type { Exercise, InstructCard, Lesson, Scenario, ScenarioChunk, Skill } from "@/lib/types";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
@@ -1256,5 +1256,255 @@ describe("misconception targetSkillId integrity", () => {
       initialState.misconceptions,
     );
     expect(byRule(violations, "unknown_misconception_skill_id")).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// checkScenarioViolations — fixture builders
+// ---------------------------------------------------------------------------
+
+function makeScenario(overrides: Partial<Scenario> & { id: string }): Scenario {
+  return {
+    languageId: DEFAULT_LANGUAGE_ID,
+    label: "Test Scenario",
+    description: "A test scenario for validation.",
+    cefrTarget: "B1",
+    communicativeFunctions: ["Make a request", "Respond politely"],
+    requiredSkills: ["nl.grammar.word_order.v2"],
+    version: 1,
+    ...overrides,
+  };
+}
+
+function makeChunk(overrides: Partial<ScenarioChunk> & { id: string; scenarioId: string }): ScenarioChunk {
+  return {
+    languageId: DEFAULT_LANGUAGE_ID,
+    type: "phrase_chunk",
+    text: "Ik wil een afspraak maken.",
+    englishGloss: "I would like to make an appointment.",
+    vocabTier: 1,
+    targetModes: { recognition: "A2", production: "B1" },
+    dependsOn: [],
+    ...overrides,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// checkScenarioViolations — tests
+// ---------------------------------------------------------------------------
+
+describe("checkScenarioViolations — clean data", () => {
+  it("returns no violations for well-formed scenario and chunks", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const chunk = makeChunk({
+      id: "nl.scenario.test.chunk.afspraak",
+      scenarioId: "nl.scenario.test",
+      vocabTier: 1,
+    });
+    const result = checkScenarioViolations([scenario], [chunk]);
+    expect(result).toHaveLength(0);
+  });
+
+  it("returns no violations for the real initialState scenarios", async () => {
+    const { initialState } = await import("@/lib/data");
+    const result = checkScenarioViolations(
+      initialState.scenarios,
+      initialState.scenarioChunks,
+      initialState.skills,
+    );
+    expect(byRule(result, "scenario_duplicate_id")).toHaveLength(0);
+    expect(byRule(result, "scenario_duplicate_chunk_id")).toHaveLength(0);
+    expect(byRule(result, "scenario_chunk_empty_text")).toHaveLength(0);
+    expect(byRule(result, "scenario_chunk_empty_gloss")).toHaveLength(0);
+    expect(byRule(result, "scenario_chunk_invalid_scenario_ref")).toHaveLength(0);
+    expect(byRule(result, "scenario_chunk_id_format")).toHaveLength(0);
+    expect(byRule(result, "scenario_missing_low_tier_chunk")).toHaveLength(0);
+  });
+});
+
+describe("checkScenarioViolations — rule: scenario_duplicate_id", () => {
+  it("flags duplicate scenario IDs", () => {
+    const s1 = makeScenario({ id: "nl.scenario.dupe" });
+    const s2 = makeScenario({ id: "nl.scenario.dupe", label: "Duplicate" });
+    const result = checkScenarioViolations([s1, s2], []);
+    expect(byRule(result, "scenario_duplicate_id")).toHaveLength(1);
+  });
+
+  it("does not flag unique scenario IDs", () => {
+    const s1 = makeScenario({ id: "nl.scenario.a" });
+    const s2 = makeScenario({ id: "nl.scenario.b" });
+    const result = checkScenarioViolations([s1, s2], []);
+    expect(byRule(result, "scenario_duplicate_id")).toHaveLength(0);
+  });
+});
+
+describe("checkScenarioViolations — rule: scenario_duplicate_chunk_id", () => {
+  it("flags duplicate chunk IDs", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const c1 = makeChunk({ id: "nl.scenario.test.chunk.a", scenarioId: "nl.scenario.test" });
+    const c2 = makeChunk({ id: "nl.scenario.test.chunk.a", scenarioId: "nl.scenario.test" });
+    const result = checkScenarioViolations([scenario], [c1, c2]);
+    expect(byRule(result, "scenario_duplicate_chunk_id")).toHaveLength(1);
+  });
+});
+
+describe("checkScenarioViolations — rule: scenario_chunk_empty_text / empty_gloss", () => {
+  it("flags a chunk with empty text", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const chunk = makeChunk({ id: "nl.scenario.test.chunk.empty", scenarioId: "nl.scenario.test", text: "" });
+    const result = checkScenarioViolations([scenario], [chunk]);
+    expect(byRule(result, "scenario_chunk_empty_text")).toHaveLength(1);
+  });
+
+  it("flags a chunk with whitespace-only gloss", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const chunk = makeChunk({ id: "nl.scenario.test.chunk.nogloss", scenarioId: "nl.scenario.test", englishGloss: "   " });
+    const result = checkScenarioViolations([scenario], [chunk]);
+    expect(byRule(result, "scenario_chunk_empty_gloss")).toHaveLength(1);
+  });
+});
+
+describe("checkScenarioViolations — rule: scenario_chunk_invalid_scenario_ref", () => {
+  it("flags a chunk referencing a non-existent scenario", () => {
+    const scenario = makeScenario({ id: "nl.scenario.real" });
+    const chunk = makeChunk({
+      id: "nl.scenario.ghost.chunk.a",
+      scenarioId: "nl.scenario.ghost",
+    });
+    const result = checkScenarioViolations([scenario], [chunk]);
+    expect(byRule(result, "scenario_chunk_invalid_scenario_ref")).toHaveLength(1);
+  });
+});
+
+describe("checkScenarioViolations — rule: scenario_chunk_id_format", () => {
+  it("flags a chunk whose ID does not start with {scenarioId}.chunk.", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const chunk = makeChunk({
+      id: "nl.scenario.test.afspraak",  // missing '.chunk.'
+      scenarioId: "nl.scenario.test",
+    });
+    const result = checkScenarioViolations([scenario], [chunk]);
+    expect(byRule(result, "scenario_chunk_id_format")).toHaveLength(1);
+  });
+
+  it("flags a chunk with correct prefix but empty slug", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const chunk = makeChunk({
+      id: "nl.scenario.test.chunk.",  // empty slug
+      scenarioId: "nl.scenario.test",
+    });
+    const result = checkScenarioViolations([scenario], [chunk]);
+    expect(byRule(result, "scenario_chunk_id_format")).toHaveLength(1);
+  });
+
+  it("does not flag a correctly formed chunk ID", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const chunk = makeChunk({ id: "nl.scenario.test.chunk.afspraak", scenarioId: "nl.scenario.test" });
+    const result = checkScenarioViolations([scenario], [chunk]);
+    expect(byRule(result, "scenario_chunk_id_format")).toHaveLength(0);
+  });
+});
+
+describe("checkScenarioViolations — rule: scenario_missing_low_tier_chunk", () => {
+  it("flags a scenario whose chunks are all Tier 2+", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const chunk = makeChunk({ id: "nl.scenario.test.chunk.a", scenarioId: "nl.scenario.test", vocabTier: 2 });
+    const result = checkScenarioViolations([scenario], [chunk]);
+    expect(byRule(result, "scenario_missing_low_tier_chunk")).toHaveLength(1);
+  });
+
+  it("does not flag a scenario with a Tier 1 chunk", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const tier1 = makeChunk({ id: "nl.scenario.test.chunk.a", scenarioId: "nl.scenario.test", vocabTier: 1 });
+    const tier2 = makeChunk({ id: "nl.scenario.test.chunk.b", scenarioId: "nl.scenario.test", vocabTier: 2 });
+    const result = checkScenarioViolations([scenario], [tier1, tier2]);
+    expect(byRule(result, "scenario_missing_low_tier_chunk")).toHaveLength(0);
+  });
+
+  it("does not flag a scenario with a Tier 0 chunk", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const tier0 = makeChunk({ id: "nl.scenario.test.chunk.a", scenarioId: "nl.scenario.test", vocabTier: 0 });
+    const result = checkScenarioViolations([scenario], [tier0]);
+    expect(byRule(result, "scenario_missing_low_tier_chunk")).toHaveLength(0);
+  });
+});
+
+describe("checkScenarioViolations — rule: scenario_chunk_unknown_dep", () => {
+  it("flags a chunk whose dependsOn references an unknown skill or chunk", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const skill: Skill = {
+      id: "nl.grammar.word_order.v2",
+      languageId: DEFAULT_LANGUAGE_ID,
+      label: "Word order",
+      category: "grammar",
+      cefrBand: "A2 Consolidation",
+      description: "Basic word order",
+      examples: [],
+      prerequisites: [],
+      version: 1,
+    };
+    const chunk = makeChunk({
+      id: "nl.scenario.test.chunk.a",
+      scenarioId: "nl.scenario.test",
+      dependsOn: ["nl.grammar.word_order.v2", "nl.nonexistent.skill"],
+    });
+    const result = checkScenarioViolations([scenario], [chunk], [skill]);
+    const dep = byRule(result, "scenario_chunk_unknown_dep");
+    expect(dep).toHaveLength(1);
+    expect(dep[0].detail).toContain("nl.nonexistent.skill");
+  });
+
+  it("does not flag a dependsOn that references a known skill", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const skill: Skill = {
+      id: "nl.grammar.word_order.v2",
+      languageId: DEFAULT_LANGUAGE_ID,
+      label: "Word order",
+      category: "grammar",
+      cefrBand: "A2 Consolidation",
+      description: "Basic word order",
+      examples: [],
+      prerequisites: [],
+      version: 1,
+    };
+    const chunk = makeChunk({
+      id: "nl.scenario.test.chunk.a",
+      scenarioId: "nl.scenario.test",
+      dependsOn: ["nl.grammar.word_order.v2"],
+    });
+    const result = checkScenarioViolations([scenario], [chunk], [skill]);
+    expect(byRule(result, "scenario_chunk_unknown_dep")).toHaveLength(0);
+  });
+
+  it("does not flag a dependsOn that references a sibling chunk ID", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test" });
+    const chunkA = makeChunk({ id: "nl.scenario.test.chunk.a", scenarioId: "nl.scenario.test", dependsOn: [] });
+    const chunkB = makeChunk({
+      id: "nl.scenario.test.chunk.b",
+      scenarioId: "nl.scenario.test",
+      dependsOn: ["nl.scenario.test.chunk.a"],
+    });
+    const result = checkScenarioViolations([scenario], [chunkA, chunkB]);
+    expect(byRule(result, "scenario_chunk_unknown_dep")).toHaveLength(0);
+  });
+});
+
+describe("checkScenarioViolations — rule: scenario_missing_communicative_functions / required_skills", () => {
+  it("flags a scenario with no communicative functions", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test", communicativeFunctions: [] });
+    const result = checkScenarioViolations([scenario], []);
+    expect(byRule(result, "scenario_missing_communicative_functions")).toHaveLength(1);
+  });
+
+  it("flags a scenario with no required skills", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test", requiredSkills: [] });
+    const result = checkScenarioViolations([scenario], []);
+    expect(byRule(result, "scenario_missing_required_skills")).toHaveLength(1);
+  });
+
+  it("flags a scenario with empty description", () => {
+    const scenario = makeScenario({ id: "nl.scenario.test", description: "" });
+    const result = checkScenarioViolations([scenario], []);
+    expect(byRule(result, "scenario_empty_description")).toHaveLength(1);
   });
 });

@@ -3031,7 +3031,7 @@ const huisartsV1Exercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 3,
-      scenario: "You called the GP surgery and described a simple symptom. The receptionist asks one or two short follow-up questions: how long have you felt this way, and whether you can come in today. Respond in short A2 sentences.",
+      scenario: "You are the receptionist at a GP surgery. The learner has just called to report a simple symptom. Ask one or two short follow-up questions in Dutch — how long they have felt this way, and whether they can come in today. Keep your language very simple (A2 level).",
       suggestedResponses: [
         "Ik heb sinds gisteren koorts.",
         "Ja, ik kan vandaag komen.",
@@ -3165,7 +3165,7 @@ const huisartsExercises: Exercise[] = [
     targetItemIds: [],
     conversationConfig: {
       turns: 4,
-      scenario: "You are calling the GP surgery. The receptionist confirms your complaint and asks follow-up questions about your symptoms, when they started, and how severe they are. Respond in Dutch, using 'last hebben van' and related complaint vocabulary naturally.",
+      scenario: "You are the receptionist at a GP surgery. The learner is calling to report a complaint. Confirm that you've heard their symptom, then ask follow-up questions in Dutch: when it started and how severe it is. Encourage the learner to use 'last hebben van' and related vocabulary naturally.",
       suggestedResponses: [
         "Ja, het gaat maar niet over. Ik heb er al een week last van.",
         "Het begon vorige week maandag. Ik heb pijn aan de rechterkant van mijn hoofd.",

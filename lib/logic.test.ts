@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview } from "@/lib/logic";
+import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant } from "@/lib/logic";
 import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS, DEFAULT_LANGUAGE_ID } from "@/lib/types";
 import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID, initialState } from "@/lib/data";
@@ -2195,5 +2195,114 @@ describe("B11 — scheduleChunkReview", () => {
     expect(result.scenarioChunkId).toBe("chunk-abc");
     expect(result.id).toBe(progress.id);
     expect(result.userId).toBe(progress.userId);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// pickScenarioVariant — scenario-family selection
+// ---------------------------------------------------------------------------
+
+describe("pickScenarioVariant", () => {
+  const USER = "test-user-variant";
+  const SC = "nl.scenario.test";
+
+  function makeFamilyState(opts: {
+    completions?: number;
+    productionByChunk?: Record<string, number>;
+  }): AppState {
+    const lessons: Lesson[] = [
+      { id: "lv1", sectionId: "s", title: "v1", cefrBand: "A2 Consolidation", lessonGenre: "scenario_attempt", scenarioId: SC, scenarioVariantOrder: 1, targetSkills: [], prerequisiteTags: [], published: true, chapterLabel: "", itemIds: [], grammarPatternIds: [], exerciseIds: [], stretchPreview: false },
+      { id: "lv2", sectionId: "s", title: "v2", cefrBand: "B1 Bridge", lessonGenre: "scenario_attempt", scenarioId: SC, scenarioVariantOrder: 2, targetSkills: [], prerequisiteTags: [], published: true, chapterLabel: "", itemIds: [], grammarPatternIds: [], exerciseIds: [], stretchPreview: false },
+      { id: "lv3", sectionId: "s", title: "v3", cefrBand: "B1 Bridge", lessonGenre: "scenario_attempt", scenarioId: SC, scenarioVariantOrder: 3, targetSkills: [], prerequisiteTags: [], published: true, chapterLabel: "", itemIds: [], grammarPatternIds: [], exerciseIds: [], stretchPreview: false },
+    ];
+    const scenarioChunks = [
+      { id: `${SC}.chunk.a`, scenarioId: SC, languageId: DEFAULT_LANGUAGE_ID, type: "phrase_chunk" as const, text: "A", englishGloss: "A", vocabTier: 1 as const, targetModes: { recognition: "A1", production: "A2" }, dependsOn: [], introducedInVariant: 1 },
+      { id: `${SC}.chunk.b`, scenarioId: SC, languageId: DEFAULT_LANGUAGE_ID, type: "phrase_chunk" as const, text: "B", englishGloss: "B", vocabTier: 2 as const, targetModes: { recognition: "A2", production: "B1" }, dependsOn: [], introducedInVariant: 2 },
+      { id: `${SC}.chunk.c`, scenarioId: SC, languageId: DEFAULT_LANGUAGE_ID, type: "phrase_chunk" as const, text: "C", englishGloss: "C", vocabTier: 3 as const, targetModes: { recognition: "B1", production: "B1" }, dependsOn: [], introducedInVariant: 3 },
+    ];
+    const learnerChunkProgress = Object.entries(opts.productionByChunk ?? {}).map(
+      ([chunkId, production]) => ({
+        id: `lcp-${USER}-${chunkId}`,
+        userId: USER,
+        scenarioChunkId: chunkId,
+        recognition: 0,
+        production,
+        lastReviewedAt: null,
+        dueAt: null,
+        updatedAt: "2026-01-01T00:00:00Z",
+      })
+    );
+    const learnerScenarioProgress = opts.completions
+      ? [{
+          id: `lsp-${USER}-${SC}`,
+          userId: USER,
+          languageId: DEFAULT_LANGUAGE_ID,
+          scenarioId: SC,
+          attempts: opts.completions,
+          completions: opts.completions,
+          mastery: 0.1 * opts.completions,
+          lastPractisedAt: "2026-01-01T00:00:00Z",
+          updatedAt: "2026-01-01T00:00:00Z",
+        }]
+      : [];
+    return { ...initialState, lessons, scenarioChunks, learnerChunkProgress, learnerScenarioProgress };
+  }
+
+  it("returns 1 when learner has no progress", () => {
+    const state = makeFamilyState({});
+    expect(pickScenarioVariant(state, USER, SC)).toBe(1);
+  });
+
+  it("returns 1 when learner has CEFR mastery but never completed a variant", () => {
+    // Strong production on all chunks but completions === 0 — must still start at v1
+    const state = makeFamilyState({
+      productionByChunk: { [`${SC}.chunk.a`]: 1, [`${SC}.chunk.b`]: 1, [`${SC}.chunk.c`]: 1 },
+    });
+    expect(pickScenarioVariant(state, USER, SC)).toBe(1);
+  });
+
+  it("returns 2 when learner completed v1 and mastered its chunks", () => {
+    const state = makeFamilyState({
+      completions: 1,
+      productionByChunk: { [`${SC}.chunk.a`]: 0.8 },
+    });
+    expect(pickScenarioVariant(state, USER, SC)).toBe(2);
+  });
+
+  it("stays at v1 when learner completed v1 but did NOT master its chunks", () => {
+    const state = makeFamilyState({
+      completions: 1,
+      productionByChunk: { [`${SC}.chunk.a`]: 0.4 },
+    });
+    expect(pickScenarioVariant(state, USER, SC)).toBe(1);
+  });
+
+  it("returns 3 when learner completed v1+v2 and mastered chunks through v2", () => {
+    const state = makeFamilyState({
+      completions: 2,
+      productionByChunk: { [`${SC}.chunk.a`]: 0.8, [`${SC}.chunk.b`]: 0.8 },
+    });
+    expect(pickScenarioVariant(state, USER, SC)).toBe(3);
+  });
+
+  it("clamps at maxVariant — never returns beyond the authored ladder", () => {
+    const state = makeFamilyState({
+      completions: 99,
+      productionByChunk: { [`${SC}.chunk.a`]: 1, [`${SC}.chunk.b`]: 1, [`${SC}.chunk.c`]: 1 },
+    });
+    expect(pickScenarioVariant(state, USER, SC)).toBe(3);
+  });
+
+  it("returns 1 for a scenario with no authored variants (legacy single-lesson)", () => {
+    const legacy: AppState = {
+      ...initialState,
+      lessons: [
+        { id: "legacy", sectionId: "s", title: "legacy", cefrBand: "B1 Bridge", lessonGenre: "scenario_attempt", scenarioId: "nl.scenario.legacy", targetSkills: [], prerequisiteTags: [], published: true, chapterLabel: "", itemIds: [], grammarPatternIds: [], exerciseIds: [], stretchPreview: false },
+      ],
+      scenarioChunks: [],
+      learnerChunkProgress: [],
+      learnerScenarioProgress: [],
+    };
+    expect(pickScenarioVariant(legacy, USER, "nl.scenario.legacy")).toBe(1);
   });
 });

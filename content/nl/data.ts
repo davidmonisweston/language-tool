@@ -2692,6 +2692,30 @@ const borrelLesson: Lesson = {
   languageId: 'nl',
 };
 
+const huisartsVariant1Lesson: Lesson = {
+  id: "nl-a2-huisarts-scenario-v1",
+  sectionId: "a2-ch-4",
+  title: "At the GP: a simple complaint",
+  cefrBand: "A2 Consolidation",
+  lessonGenre: "scenario_attempt",
+  scenarioId: "nl.scenario.huisarts",
+  scenarioVariantOrder: 1,
+  chapterLabel: "A2 Chapter 4: Health and basic complaints",
+  targetSkills: ["speaking", "writing"],
+  prerequisiteTags: ["health"],
+  published: true,
+  itemIds: [],
+  grammarPatternIds: [],
+  exerciseIds: [
+    "huisarts-v1-instruct", "huisarts-v1-production", "huisarts-v1-feedback",
+    "huisarts-v1-focus-on-form", "huisarts-v1-controlled-practice", "huisarts-v1-transfer",
+    "huisarts-v1-speaking", "huisarts-v1-conversation", "huisarts-v1-reflection",
+  ],
+  stretchPreview: false,
+  contentVersion: 1,
+  languageId: 'nl',
+};
+
 const huisartsLesson: Lesson = {
   id: "nl-b1-huisarts-scenario-001",
   sectionId: "b1-ch-4",
@@ -2699,6 +2723,7 @@ const huisartsLesson: Lesson = {
   cefrBand: "B1 Bridge",
   lessonGenre: "scenario_attempt",
   scenarioId: "nl.scenario.huisarts",
+  scenarioVariantOrder: 2,
   chapterLabel: "B1 Chapter 4: Health, wellbeing, and appointments",
   targetSkills: ["speaking", "writing"],
   prerequisiteTags: ["health", "services"],
@@ -2709,6 +2734,30 @@ const huisartsLesson: Lesson = {
     "huisarts-instruct", "huisarts-production", "huisarts-feedback",
     "huisarts-focus-on-form", "huisarts-controlled-practice", "huisarts-transfer",
     "huisarts-speaking", "huisarts-conversation", "huisarts-reflection",
+  ],
+  stretchPreview: false,
+  contentVersion: 1,
+  languageId: 'nl',
+};
+
+const huisartsVariant3Lesson: Lesson = {
+  id: "nl-b1-huisarts-scenario-v3",
+  sectionId: "b1-ch-4",
+  title: "At the GP: referral and test results",
+  cefrBand: "B1 Bridge",
+  lessonGenre: "scenario_attempt",
+  scenarioId: "nl.scenario.huisarts",
+  scenarioVariantOrder: 3,
+  chapterLabel: "B1 Chapter 4: Health, wellbeing, and appointments",
+  targetSkills: ["speaking", "writing"],
+  prerequisiteTags: ["health", "services"],
+  published: true,
+  itemIds: [],
+  grammarPatternIds: [],
+  exerciseIds: [
+    "huisarts-v3-instruct", "huisarts-v3-production", "huisarts-v3-feedback",
+    "huisarts-v3-focus-on-form", "huisarts-v3-controlled-practice", "huisarts-v3-transfer",
+    "huisarts-v3-speaking", "huisarts-v3-conversation", "huisarts-v3-reflection",
   ],
   stretchPreview: false,
   contentVersion: 1,
@@ -2738,7 +2787,7 @@ const dinerLesson: Lesson = {
   languageId: 'nl',
 };
 
-const scenarioLessons: Lesson[] = [borrelLesson, huisartsLesson, dinerLesson];
+const scenarioLessons: Lesson[] = [borrelLesson, huisartsVariant1Lesson, huisartsLesson, huisartsVariant3Lesson, dinerLesson];
 
 // ── Borrel scenario exercises ─────────────────────────────────────────────────
 
@@ -2869,6 +2918,143 @@ const borrelExercises: Exercise[] = [
   },
 ];
 
+// ── Huisarts variant 1 exercises (A2, simple symptom) ────────────────────────
+
+const huisartsV1Exercises: Exercise[] = [
+  {
+    id: "huisarts-v1-instruct",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "instruct",
+    prompt: "Read the situation, then attempt the conversation.",
+    expectedOutputs: [],
+    allowedVariants: [],
+    scoringMode: "exact",
+    targetItemIds: [],
+    instructCards: [
+      {
+        title: "De situatie",
+        body: "You feel unwell. You phone the GP surgery (huisartsenpraktijk) to describe how you feel. Keep it short and clear.",
+        exampleText: "Receptionist: 'Goedemiddag, huisartsenpraktijk Van den Berg. Waarmee kan ik u helpen?'",
+      },
+      {
+        title: "Wat je wilt zeggen",
+        body: "You want to say what is wrong. Use simple short sentences like 'Ik heb koorts' or 'Ik voel me niet goed'.",
+        exampleText: "Ik heb koorts. Ik voel me niet goed.",
+      },
+    ],
+  },
+  {
+    id: "huisarts-v1-production",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "production",
+    prompt: "The receptionist says: **'Waarmee kan ik u helpen?'** — respond in Dutch with one or two simple symptom sentences.",
+    expectedOutputs: ["Ik heb koorts en ik voel me niet goed."],
+    allowedVariants: ["ik heb koorts", "ik voel me niet goed", "ik ben verkouden", "mijn voet doet pijn"],
+    scoringMode: "rubric",
+    targetItemIds: [
+      "nl.scenario.huisarts.chunk.ik_heb_koorts",
+      "nl.scenario.huisarts.chunk.ik_voel_me_niet_goed",
+    ],
+    hint: "Use simple sentences. Start with 'Ik heb…' or 'Ik ben…' or 'Mijn … doet pijn'.",
+    skillId: "nl.function.describe_health",
+    secondarySkillIds: ["nl.register.formal_u"],
+  },
+  {
+    id: "huisarts-v1-feedback",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "feedback",
+    prompt: "Herzie je vorige antwoord met deze feedback.",
+    expectedOutputs: ["revised"],
+    allowedVariants: [],
+    scoringMode: "rubric",
+    targetItemIds: [],
+  },
+  {
+    id: "huisarts-v1-focus-on-form",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "focus_on_form",
+    prompt: "Schrijf zinnen met **'ik heb'** + symptoom. Translate: *I have a fever.* → ___",
+    expectedOutputs: ["Ik heb koorts."],
+    allowedVariants: ["ik heb koorts"],
+    scoringMode: "variant",
+    targetItemIds: ["nl.scenario.huisarts.chunk.ik_heb_koorts"],
+    hint: "Pattern: Ik heb + symptom noun (koorts, hoofdpijn, buikpijn).",
+    skillId: "nl.function.describe_health",
+  },
+  {
+    id: "huisarts-v1-controlled-practice",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "controlled_practice",
+    prompt: "Vul in: 'Mijn voet ___ pijn.' (Which verb form?)",
+    expectedOutputs: ["doet"],
+    allowedVariants: ["doet"],
+    scoringMode: "variant",
+    targetItemIds: ["nl.scenario.huisarts.chunk.mijn_voet_doet_pijn"],
+    hint: "Use the 3rd-person singular of 'doen'.",
+    skillId: "nl.function.describe_health",
+  },
+  {
+    id: "huisarts-v1-transfer",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "transfer",
+    prompt: "Now write a short text message to a Dutch friend explaining you can't meet today because you feel unwell. 2 short sentences.",
+    expectedOutputs: [],
+    allowedVariants: [],
+    scoringMode: "rubric",
+    targetItemIds: ["nl.scenario.huisarts.chunk.ik_voel_me_niet_goed"],
+    requiredTerms: ["voel", "niet goed"],
+    hint: "Try 'ik voel me niet goed' as your core phrase.",
+    skillId: "nl.function.describe_health",
+  },
+  {
+    id: "huisarts-v1-speaking",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "production",
+    interactionMode: "speak_response",
+    prompt: "Now say it aloud: **'Waarmee kan ik u helpen?'** — speak two short symptom sentences.",
+    expectedOutputs: ["Ik heb koorts. Ik voel me niet goed."],
+    allowedVariants: ["ik heb koorts", "ik voel me niet goed", "ik ben verkouden"],
+    scoringMode: "rubric",
+    targetItemIds: [
+      "nl.scenario.huisarts.chunk.ik_heb_koorts",
+      "nl.scenario.huisarts.chunk.ik_voel_me_niet_goed",
+    ],
+  },
+  {
+    id: "huisarts-v1-conversation",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "conversation",
+    prompt: "Continue with the receptionist. They will ask one or two simple follow-up questions about your symptoms — respond naturally.",
+    expectedOutputs: [],
+    allowedVariants: [],
+    scoringMode: "rubric",
+    targetItemIds: [],
+    conversationConfig: {
+      turns: 3,
+      scenario: "You called the GP surgery and described a simple symptom. The receptionist asks one or two short follow-up questions: how long have you felt this way, and whether you can come in today. Respond in short A2 sentences.",
+      suggestedResponses: [
+        "Ik heb sinds gisteren koorts.",
+        "Ja, ik kan vandaag komen.",
+      ],
+    },
+  },
+  {
+    id: "huisarts-v1-reflection",
+    lessonId: "nl-a2-huisarts-scenario-v1",
+    stepType: "reflection",
+    prompt: "Scenario complete. Which simple complaint phrase felt most natural? Which one will you remember tomorrow?",
+    expectedOutputs: [],
+    allowedVariants: [],
+    scoringMode: "rubric",
+    targetItemIds: [
+      "nl.scenario.huisarts.chunk.ik_heb_koorts",
+      "nl.scenario.huisarts.chunk.mijn_voet_doet_pijn",
+      "nl.scenario.huisarts.chunk.ik_ben_verkouden",
+      "nl.scenario.huisarts.chunk.ik_voel_me_niet_goed",
+    ],
+  },
+];
+
 // ── Huisarts scenario exercises ───────────────────────────────────────────────
 
 const huisartsExercises: Exercise[] = [
@@ -2995,6 +3181,145 @@ const huisartsExercises: Exercise[] = [
     allowedVariants: [],
     scoringMode: "rubric",
     targetItemIds: ["item-afspraak-maken", "item-last-van", "item-al-een-week", "item-gaat-niet-over"],
+  },
+];
+
+// ── Huisarts variant 3 exercises (B1, referral & test results) ───────────────
+
+const huisartsV3Exercises: Exercise[] = [
+  {
+    id: "huisarts-v3-instruct",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "instruct",
+    prompt: "Read the situation, then attempt the conversation.",
+    expectedOutputs: [],
+    allowedVariants: [],
+    scoringMode: "exact",
+    targetItemIds: [],
+    instructCards: [
+      {
+        title: "De situatie",
+        body: "The GP has done a blood test (bloedonderzoek) for you. You phone the surgery to discuss the results and ask about a referral to a specialist.",
+        exampleText: "Receptionist: 'Huisartsenpraktijk Van den Berg. Waarmee kan ik u helpen?'",
+      },
+      {
+        title: "Wat je wilt zeggen",
+        body: "You want to discuss the results of your blood test, request a referral to the specialist, and check whether your prescription is ready to pick up.",
+        exampleText: "Ik wil de uitslag van mijn bloedonderzoek bespreken en graag een doorverwijzing naar de specialist.",
+      },
+    ],
+  },
+  {
+    id: "huisarts-v3-production",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "production",
+    prompt: "The receptionist says: **'Waarmee kan ik u helpen?'** — respond in Dutch. Mention the blood test results AND request a referral.",
+    expectedOutputs: ["Ik wil graag de uitslag van mijn bloedonderzoek bespreken en een doorverwijzing naar de specialist."],
+    allowedVariants: ["uitslag bespreken", "doorverwijzing naar de specialist", "bloedonderzoek"],
+    scoringMode: "rubric",
+    targetItemIds: [
+      "nl.scenario.huisarts.chunk.uitslag_bespreken",
+      "nl.scenario.huisarts.chunk.doorverwijzing_naar_specialist",
+    ],
+    hint: "Combine 'uitslag bespreken' with 'doorverwijzing naar de specialist'. Mention which test (bloedonderzoek).",
+    skillId: "nl.function.make_appointment",
+    secondarySkillIds: ["nl.register.formal_u"],
+  },
+  {
+    id: "huisarts-v3-feedback",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "feedback",
+    prompt: "Herzie je vorige antwoord met deze feedback.",
+    expectedOutputs: ["revised"],
+    allowedVariants: [],
+    scoringMode: "rubric",
+    targetItemIds: [],
+  },
+  {
+    id: "huisarts-v3-focus-on-form",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "focus_on_form",
+    prompt: "Schrijf een zin met **'doorverwijzing naar'** + specialist. Translate: *I would like a referral to a cardiologist.* → ___",
+    expectedOutputs: ["Ik wil graag een doorverwijzing naar een cardioloog."],
+    allowedVariants: ["doorverwijzing naar een cardioloog", "doorverwijzing naar de cardioloog"],
+    scoringMode: "variant",
+    targetItemIds: ["nl.scenario.huisarts.chunk.doorverwijzing_naar_specialist"],
+    hint: "Pattern: doorverwijzing naar + (de/een) + specialist.",
+    skillId: "nl.function.make_appointment",
+    secondarySkillIds: ["nl.register.formal_u"],
+  },
+  {
+    id: "huisarts-v3-controlled-practice",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "controlled_practice",
+    prompt: "Vul in met het separable verb: 'Kan ik mijn recept ___?' (pick up)",
+    expectedOutputs: ["ophalen"],
+    allowedVariants: ["ophalen"],
+    scoringMode: "variant",
+    targetItemIds: ["nl.scenario.huisarts.chunk.recept_ophalen"],
+    hint: "Separable verb 'ophalen' — at end of the clause as an infinitive after a modal.",
+    skillId: "nl.grammar.separable_verbs",
+  },
+  {
+    id: "huisarts-v3-transfer",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "transfer",
+    prompt: "Write a short formal email to the GP requesting a written referral letter (verwijsbrief) for an MRI scan because your symptoms persist. Use 3–4 sentences in 'u'-register.",
+    expectedOutputs: [],
+    allowedVariants: [],
+    scoringMode: "rubric",
+    targetItemIds: ["nl.scenario.huisarts.chunk.doorverwijzing_naar_specialist"],
+    requiredTerms: ["doorverwijzing", "MRI"],
+    hint: "Transfer 'doorverwijzing naar de specialist' to a written email context. Stay formal.",
+    skillId: "nl.function.make_appointment",
+    secondarySkillIds: ["nl.register.formal_u"],
+  },
+  {
+    id: "huisarts-v3-speaking",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "production",
+    interactionMode: "speak_response",
+    prompt: "Now say it aloud: **'Waarmee kan ik u helpen?'** — speak your request: discuss the results AND ask for a referral.",
+    expectedOutputs: ["Ik wil de uitslag van mijn bloedonderzoek bespreken en een doorverwijzing naar de specialist."],
+    allowedVariants: ["uitslag bespreken", "doorverwijzing", "bloedonderzoek"],
+    scoringMode: "rubric",
+    targetItemIds: [
+      "nl.scenario.huisarts.chunk.uitslag_bespreken",
+      "nl.scenario.huisarts.chunk.doorverwijzing_naar_specialist",
+    ],
+  },
+  {
+    id: "huisarts-v3-conversation",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "conversation",
+    prompt: "Continue with the receptionist. They will ask which specialist you need and when you'd like to come in — handle the back-and-forth over 4 turns.",
+    expectedOutputs: [],
+    allowedVariants: [],
+    scoringMode: "rubric",
+    targetItemIds: [],
+    conversationConfig: {
+      turns: 4,
+      scenario: "You phoned to discuss blood test results and request a referral. The receptionist confirms the test, asks which specialist and why, and proposes a slot. Respond in B1 Dutch using 'doorverwijzing', 'uitslag bespreken' and the formal 'u'-register naturally.",
+      suggestedResponses: [
+        "Ik wil graag een doorverwijzing naar de internist, want ik heb al weken vermoeidheidsklachten.",
+        "Donderdagmiddag zou goed uitkomen, dank u wel.",
+      ],
+    },
+  },
+  {
+    id: "huisarts-v3-reflection",
+    lessonId: "nl-b1-huisarts-scenario-v3",
+    stepType: "reflection",
+    prompt: "Scenario complete. Which specialist-vocabulary chunk felt most useful? Which still needs more practice?",
+    expectedOutputs: [],
+    allowedVariants: [],
+    scoringMode: "rubric",
+    targetItemIds: [
+      "nl.scenario.huisarts.chunk.doorverwijzing_naar_specialist",
+      "nl.scenario.huisarts.chunk.uitslag_bespreken",
+      "nl.scenario.huisarts.chunk.recept_ophalen",
+      "nl.scenario.huisarts.chunk.bloedonderzoek_nodig",
+    ],
   },
 ];
 
@@ -3129,7 +3454,9 @@ const dinerExercises: Exercise[] = [
 
 const scenarioExercises: Exercise[] = [
   ...borrelExercises,
+  ...huisartsV1Exercises,
   ...huisartsExercises,
+  ...huisartsV3Exercises,
   ...dinerExercises,
 ];
 

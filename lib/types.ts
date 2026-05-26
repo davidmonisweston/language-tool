@@ -84,6 +84,7 @@ export interface ScenarioChunk {
   targetModes: { recognition: string; production: string };
   dependsOn: string[];      // skill IDs and other chunk IDs
   languageId: LanguageId;
+  introducedInVariant?: number; // which scenario variant first introduces this chunk; absent = variant 1
 }
 
 export interface Scenario {
@@ -398,6 +399,7 @@ export interface Lesson {
   cefrBand: CEFRBand;
   lessonGenre?: LessonGenre; // defaults to "standard" when absent
   scenarioId?: string;       // links scenario_attempt lessons to their Scenario definition
+  scenarioVariantOrder?: number; // 1..N within a scenario family; absent = legacy single-variant
   unitIntro?: LessonIntro;
   targetSkills: string[];
   prerequisiteTags: string[];
@@ -579,6 +581,8 @@ export interface NextExercise {
   skillId?: string;         // for repair_drill, transfer_task
   cardIds?: string[];       // for srs_review (scenarioChunkId or vocab item IDs)
   frame?: string;           // for free_production — a sentence starter or context
+  lessonId?: string;        // for scenario_continue/transfer_task — concrete lesson to start
+  variantOrder?: number;    // for scenario_continue/transfer_task — which variant in the family
   rationale: string;        // plain-English explanation of why this was chosen (for debugging/logging)
 }
 

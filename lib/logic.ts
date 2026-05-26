@@ -1435,11 +1435,17 @@ export function chooseNextExercise(
       );
       const remaining = eligibleChunks.filter((c) => !practisedChunkIds.has(c.id));
       if (remaining.length > 0) {
+        const variantOrder = pickScenarioVariant(state, ctx.userId, ctx.currentScenarioId);
+        const variantLesson = state.lessons.find(
+          (l) => l.scenarioId === ctx.currentScenarioId && l.scenarioVariantOrder === variantOrder
+        ) ?? state.lessons.find((l) => l.scenarioId === ctx.currentScenarioId);
         return {
           kind: "scenario_continue",
           scenarioId: ctx.currentScenarioId,
           stepId: remaining[0].id,
-          rationale: `Scenario has ${remaining.length} unlocked chunk(s) not yet practised at production level`,
+          lessonId: variantLesson?.id,
+          variantOrder: variantLesson?.scenarioVariantOrder,
+          rationale: `Scenario has ${remaining.length} unlocked chunk(s) not yet practised at production level${variantLesson?.scenarioVariantOrder ? ` (variant ${variantLesson.scenarioVariantOrder})` : ""}`,
         };
       }
     }
@@ -1504,6 +1510,60 @@ export function getUnlockedVocabTier(
   if (avgProduction(1) < 0.6) return 1;  // Tier 2 not yet unlocked
   if (avgProduction(2) < 0.6) return 2;  // Tier 3 not yet unlocked
   return 3;
+}
+
+/**
+ * Pick which scenario variant a learner should attempt next.
+ *
+ * A "scenario family" is a set of scenario_attempt lessons sharing the same
+ * scenarioId, ordered by Lesson.scenarioVariantOrder. The learner advances
+ * through the ladder when they have both COMPLETED the current variant and
+ * MASTERED its chunks (avg production >= 0.6 on chunks where
+ * introducedInVariant <= current variant).
+ *
+ * Returns the scenarioVariantOrder of the variant to attempt next (clamped to
+ * the highest authored variant). For scenarios without variants, returns 1
+ * (callers should fall back to legacy single-lesson behavior).
+ */
+export function pickScenarioVariant(
+  state: AppState,
+  userId: string,
+  scenarioId: string
+): number {
+  const variants = state.lessons
+    .filter((l) => l.scenarioId === scenarioId && typeof l.scenarioVariantOrder === "number")
+    .sort((a, b) => (a.scenarioVariantOrder ?? 0) - (b.scenarioVariantOrder ?? 0));
+  if (variants.length === 0) return 1;
+  const maxOrder = variants[variants.length - 1].scenarioVariantOrder ?? 1;
+
+  const completedCount = state.learnerScenarioProgress
+    .find((p) => p.userId === userId && p.scenarioId === scenarioId)?.completions ?? 0;
+
+  const chunkProgress = new Map(
+    state.learnerChunkProgress
+      .filter((lcp) => lcp.userId === userId)
+      .map((lcp) => [lcp.scenarioChunkId, lcp])
+  );
+
+  function masteredThroughVariant(v: number): boolean {
+    const chunks = state.scenarioChunks.filter(
+      (c) => c.scenarioId === scenarioId && (c.introducedInVariant ?? 1) <= v
+    );
+    if (chunks.length === 0) return true;
+    const total = chunks.reduce((sum, c) => sum + (chunkProgress.get(c.id)?.production ?? 0), 0);
+    return total / chunks.length >= 0.6;
+  }
+
+  let current = 1;
+  for (const variant of variants) {
+    const order = variant.scenarioVariantOrder ?? 1;
+    if (completedCount >= order && masteredThroughVariant(order)) {
+      current = order + 1;
+    } else {
+      break;
+    }
+  }
+  return Math.min(current, maxOrder);
 }
 
 function findWeakestScenario(state: AppState, userId: string): string | undefined {

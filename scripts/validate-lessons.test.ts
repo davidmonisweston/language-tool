@@ -1508,3 +1508,104 @@ describe("checkScenarioViolations — rule: scenario_missing_communicative_funct
     expect(byRule(result, "scenario_empty_description")).toHaveLength(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Scenario family rules
+// ---------------------------------------------------------------------------
+
+function makeFamilyLesson(overrides: Partial<Lesson> & { id: string; scenarioVariantOrder: number; scenarioId: string }): Lesson {
+  return makeLesson({
+    lessonGenre: "scenario_attempt",
+    cefrBand: "B1 Bridge",
+    ...overrides,
+  });
+}
+
+describe("checkScenarioViolations — scenario family rules", () => {
+  const scenario = makeScenario({ id: "nl.scenario.test" });
+  const goodChunk = makeChunk({
+    id: "nl.scenario.test.chunk.entry",
+    scenarioId: "nl.scenario.test",
+    vocabTier: 1,
+    introducedInVariant: 1,
+  });
+
+  it("does not flag a contiguous 1..3 family with non-decreasing CEFR", () => {
+    const lessons: Lesson[] = [
+      makeFamilyLesson({ id: "l1", scenarioVariantOrder: 1, scenarioId: "nl.scenario.test", cefrBand: "A2 Consolidation" }),
+      makeFamilyLesson({ id: "l2", scenarioVariantOrder: 2, scenarioId: "nl.scenario.test", cefrBand: "B1 Bridge" }),
+      makeFamilyLesson({ id: "l3", scenarioVariantOrder: 3, scenarioId: "nl.scenario.test", cefrBand: "B1 Bridge" }),
+    ];
+    const result = checkScenarioViolations([scenario], [goodChunk], [], lessons);
+    expect(byRule(result, "scenario_family_non_contiguous_variants")).toHaveLength(0);
+    expect(byRule(result, "scenario_family_cefr_decreases")).toHaveLength(0);
+    expect(byRule(result, "scenario_family_v1_missing_low_tier")).toHaveLength(0);
+  });
+
+  it("flags a family with a gap in variant orders (1, 3 — missing 2)", () => {
+    const lessons: Lesson[] = [
+      makeFamilyLesson({ id: "l1", scenarioVariantOrder: 1, scenarioId: "nl.scenario.test" }),
+      makeFamilyLesson({ id: "l3", scenarioVariantOrder: 3, scenarioId: "nl.scenario.test" }),
+    ];
+    const result = checkScenarioViolations([scenario], [goodChunk], [], lessons);
+    expect(byRule(result, "scenario_family_non_contiguous_variants")).toHaveLength(1);
+  });
+
+  it("flags a family with duplicate variant orders", () => {
+    const lessons: Lesson[] = [
+      makeFamilyLesson({ id: "l1a", scenarioVariantOrder: 1, scenarioId: "nl.scenario.test" }),
+      makeFamilyLesson({ id: "l1b", scenarioVariantOrder: 1, scenarioId: "nl.scenario.test" }),
+    ];
+    const result = checkScenarioViolations([scenario], [goodChunk], [], lessons);
+    expect(byRule(result, "scenario_family_non_contiguous_variants")).toHaveLength(1);
+  });
+
+  it("flags a family where CEFR decreases across variants", () => {
+    const lessons: Lesson[] = [
+      makeFamilyLesson({ id: "l1", scenarioVariantOrder: 1, scenarioId: "nl.scenario.test", cefrBand: "B1 Bridge" }),
+      makeFamilyLesson({ id: "l2", scenarioVariantOrder: 2, scenarioId: "nl.scenario.test", cefrBand: "A2 Consolidation" }),
+    ];
+    const result = checkScenarioViolations([scenario], [goodChunk], [], lessons);
+    expect(byRule(result, "scenario_family_cefr_decreases")).toHaveLength(1);
+  });
+
+  it("flags variant 1 having no Tier 0/1 chunk introduced in it", () => {
+    const tier2OnlyV1 = makeChunk({
+      id: "nl.scenario.test.chunk.hard",
+      scenarioId: "nl.scenario.test",
+      vocabTier: 2,
+      introducedInVariant: 1,
+    });
+    const lessons: Lesson[] = [
+      makeFamilyLesson({ id: "l1", scenarioVariantOrder: 1, scenarioId: "nl.scenario.test" }),
+    ];
+    const result = checkScenarioViolations([scenario], [tier2OnlyV1], [], lessons);
+    expect(byRule(result, "scenario_family_v1_missing_low_tier")).toHaveLength(1);
+  });
+
+  it("flags a chunk whose introducedInVariant is beyond the authored ladder", () => {
+    const orphan = makeChunk({
+      id: "nl.scenario.test.chunk.future",
+      scenarioId: "nl.scenario.test",
+      vocabTier: 1,
+      introducedInVariant: 5,
+    });
+    const lessons: Lesson[] = [
+      makeFamilyLesson({ id: "l1", scenarioVariantOrder: 1, scenarioId: "nl.scenario.test" }),
+      makeFamilyLesson({ id: "l2", scenarioVariantOrder: 2, scenarioId: "nl.scenario.test" }),
+    ];
+    const result = checkScenarioViolations([scenario], [goodChunk, orphan], [], lessons);
+    expect(byRule(result, "scenario_family_chunk_orphaned_variant")).toHaveLength(1);
+  });
+
+  it("ignores chunks with introducedInVariant when scenario has no variants", () => {
+    const orphan = makeChunk({
+      id: "nl.scenario.test.chunk.x",
+      scenarioId: "nl.scenario.test",
+      vocabTier: 1,
+      introducedInVariant: 3,
+    });
+    const result = checkScenarioViolations([scenario], [orphan], [], []);
+    expect(byRule(result, "scenario_family_chunk_orphaned_variant")).toHaveLength(0);
+  });
+});

@@ -877,6 +877,7 @@ export function checkScenarioViolations(
   scenarios: Scenario[],
   scenarioChunks: ScenarioChunk[],
   skills: Skill[] = [],
+  lessons: Lesson[] = [],
 ): Violation[] {
   const violations: Violation[] = [];
 
@@ -963,6 +964,92 @@ export function checkScenarioViolations(
     }
   }
 
+  // -----------------------------------------------------------------
+  // Scenario-family rules — operate on the set of scenario_attempt lessons
+  // sharing the same scenarioId and a scenarioVariantOrder.
+  // -----------------------------------------------------------------
+
+  const CEFR_RANK: Record<string, number> = {
+    "Intro": 0,
+    "A1 Review": 1,
+    "A2 Consolidation": 2,
+    "B1 Bridge": 3,
+  };
+
+  const families = new Map<string, Lesson[]>();
+  for (const lesson of lessons) {
+    if (lesson.lessonGenre !== "scenario_attempt") continue;
+    if (typeof lesson.scenarioVariantOrder !== "number") continue;
+    if (!lesson.scenarioId) continue;
+    const group = families.get(lesson.scenarioId) ?? [];
+    group.push(lesson);
+    families.set(lesson.scenarioId, group);
+  }
+
+  for (const [scenarioId, familyLessons] of families) {
+    const sorted = [...familyLessons].sort(
+      (a, b) => (a.scenarioVariantOrder ?? 0) - (b.scenarioVariantOrder ?? 0)
+    );
+    const orders = sorted.map((l) => l.scenarioVariantOrder!);
+
+    // Rule sf-1: variant orders must form a contiguous 1..N sequence with no gaps/dupes
+    const expected = orders.map((_, i) => i + 1);
+    if (orders.join(",") !== expected.join(",")) {
+      violations.push({
+        rule: "scenario_family_non_contiguous_variants",
+        lessonId: scenarioId,
+        exerciseId: "",
+        detail: `Scenario "${scenarioId}" variants must form a contiguous 1..N sequence. Got [${orders.join(", ")}]`,
+      });
+    }
+
+    // Rule sf-2: cefrBand non-decreasing as variantOrder rises
+    for (let i = 1; i < sorted.length; i++) {
+      const prevRank = CEFR_RANK[sorted[i - 1].cefrBand] ?? 99;
+      const currRank = CEFR_RANK[sorted[i].cefrBand] ?? 99;
+      if (currRank < prevRank) {
+        violations.push({
+          rule: "scenario_family_cefr_decreases",
+          lessonId: sorted[i].id,
+          exerciseId: "",
+          detail: `Variant ${sorted[i].scenarioVariantOrder} cefrBand "${sorted[i].cefrBand}" is below variant ${sorted[i - 1].scenarioVariantOrder} band "${sorted[i - 1].cefrBand}"`,
+        });
+        break;
+      }
+    }
+
+    // Rule sf-3: variant 1 must reference at least one Tier 0/1 chunk introduced
+    //           in variant 1 (accessible entry point for new learners)
+    const v1Chunks = scenarioChunks.filter(
+      (c) => c.scenarioId === scenarioId && (c.introducedInVariant ?? 1) === 1
+    );
+    if (v1Chunks.length > 0 && !v1Chunks.some((c) => c.vocabTier <= 1)) {
+      violations.push({
+        rule: "scenario_family_v1_missing_low_tier",
+        lessonId: scenarioId,
+        exerciseId: "",
+        detail: `Scenario "${scenarioId}" variant 1 introduces no Tier 0/1 chunks — beginners need an accessible entry point`,
+      });
+    }
+  }
+
+  // Rule sf-4: chunks with introducedInVariant must reference a real variant
+  //           (introducedInVariant ≤ maxVariant in the family)
+  for (const chunk of scenarioChunks) {
+    if (typeof chunk.introducedInVariant !== "number") continue;
+    const familyLessons = families.get(chunk.scenarioId) ?? [];
+    if (familyLessons.length === 0) continue; // scenario has no variants → unrestricted
+    const maxOrder = Math.max(...familyLessons.map((l) => l.scenarioVariantOrder ?? 0));
+    if (chunk.introducedInVariant > maxOrder) {
+      violations.push({
+        rule: "scenario_family_chunk_orphaned_variant",
+        lessonId: chunk.scenarioId,
+        exerciseId: chunk.id,
+        detail: `Chunk "${chunk.id}" has introducedInVariant=${chunk.introducedInVariant} but scenario only has ${maxOrder} authored variants`,
+      });
+    }
+  }
+
   return violations;
 }
 
@@ -985,7 +1072,7 @@ function main() {
       misconceptions,
       scenarioChunks,
     ),
-    ...checkScenarioViolations(scenarios, scenarioChunks, skills),
+    ...checkScenarioViolations(scenarios, scenarioChunks, skills, lessons),
   ];
 
   if (violations.length === 0) {

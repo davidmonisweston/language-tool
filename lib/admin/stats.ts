@@ -90,6 +90,41 @@ export type PronunciationScoreStats = {
   avgProsody: number | null;
 };
 
+// ── Phase B types ──────────────────────────────────────────────────────────────
+
+export type SkillMasteryStats = {
+  totalRecords: number;
+  learnersWithData: number;
+  byStatus: Record<string, number>;
+  hardestSkills: Array<{
+    skillId: string;
+    learnerCount: number;
+    avgMastery: number;
+    avgErrorRate: number;
+  }>;
+};
+
+export type ScenarioEngagementRow = {
+  scenarioId: string;
+  learnerCount: number;
+  completionCount: number;
+  avgMastery: number;
+};
+
+export type ChunkSrsStats = {
+  totalCards: number;
+  dueNow: number;
+  learnersWithDueCards: number;
+};
+
+export type RepairStats = {
+  totalStepAttempts: number;
+  retriedAttempts: number;
+  retryRate: number | null;
+  firstAttemptSuccessRate: number | null;
+  retrySuccessRate: number | null;
+};
+
 export type AdminStats = {
   // Users
   totalUsers: number;
@@ -119,6 +154,11 @@ export type AdminStats = {
   vocabCardStates: Record<string, number>;
   conversationStats: ConversationStats;
   pronunciationScoreStats: PronunciationScoreStats;
+  // Phase B — mastery overlay
+  skillMasteryStats: SkillMasteryStats;
+  scenarioEngagement: ScenarioEngagementRow[];
+  chunkSrsStats: ChunkSrsStats;
+  repairStats: RepairStats;
   // API usage
   usageByOperation: UsageByOperation[];
   // Orgs
@@ -185,6 +225,8 @@ export async function getAdminStats(): Promise<AdminStats> {
     orgsRes, membershipsRes,
     referralCodesRes, attributionsRes,
     consentsRes, deletionReqRes,
+    // Phase B
+    allPrefsRes, stepAttemptsRes,
   ] = await Promise.all([
     // Existing 11
     db.from("profiles").select("*", { count: "exact", head: true }),
@@ -215,6 +257,9 @@ export async function getAdminStats(): Promise<AdminStats> {
     db.from("user_attributions").select("utm_source"),
     db.from("user_consents").select("consent_type, granted"),
     db.from("data_deletion_requests").select("status"),
+    // Phase B — 2 new
+    db.from("profiles").select("id, preferences"),
+    db.from("step_attempts").select("user_id, attempt_number, is_correct"),
   ]);
 
   // ── Billable usage aggregation ─────────────────────────────────────────────
@@ -364,6 +409,115 @@ export async function getAdminStats(): Promise<AdminStats> {
   // ── Deletion requests ──────────────────────────────────────────────────────
   const deletionRequests = countBy((deletionReqRes.data ?? []) as Array<{ status: string }>, "status");
 
+  // ── Phase B: skill mastery aggregation (from profiles.preferences JSONB) ──
+  type PrefRow = { id: string; preferences: Record<string, unknown> | null };
+  type SkillRec = { skillId: string; mastery: number; errorCount: number; evidenceCount: number; status: string };
+  type ScenRec  = { scenarioId: string; mastery: number; completions: number };
+  type ChunkRec = { scenarioChunkId: string; dueAt: string | null };
+
+  const allPrefs = (allPrefsRes.data ?? []) as PrefRow[];
+  const nowMs = Date.now();
+
+  // Skill mastery
+  const skillAccum = new Map<string, { totalMastery: number; totalError: number; evidenceSum: number; count: number }>();
+  const statusCounts: Record<string, number> = {};
+  let skillTotalRecords = 0;
+  let learnersWithSkillData = 0;
+
+  // Chunk SRS
+  let chunkTotalCards = 0;
+  let chunkDueNow = 0;
+  const learnersWithDue = new Set<string>();
+
+  // Scenario engagement
+  const scenAccum = new Map<string, { totalMastery: number; completions: number; learnerCount: number }>();
+
+  for (const row of allPrefs) {
+    const prefs = row.preferences ?? {};
+    const skillProgress = (prefs.learnerSkillProgress as SkillRec[] | undefined) ?? [];
+    const scenProgress  = (prefs.learnerScenarioProgress as ScenRec[] | undefined) ?? [];
+    const chunkProgress = (prefs.learnerChunkProgress as ChunkRec[] | undefined) ?? [];
+
+    if (skillProgress.length > 0) learnersWithSkillData++;
+
+    for (const s of skillProgress) {
+      skillTotalRecords++;
+      const key = s.skillId;
+      const e = skillAccum.get(key) ?? { totalMastery: 0, totalError: 0, evidenceSum: 0, count: 0 };
+      e.totalMastery += s.mastery;
+      e.totalError += s.errorCount;
+      e.evidenceSum += s.evidenceCount;
+      e.count++;
+      skillAccum.set(key, e);
+      statusCounts[s.status] = (statusCounts[s.status] ?? 0) + 1;
+    }
+
+    for (const sc of scenProgress) {
+      const e = scenAccum.get(sc.scenarioId) ?? { totalMastery: 0, completions: 0, learnerCount: 0 };
+      e.totalMastery += sc.mastery;
+      e.completions += sc.completions;
+      e.learnerCount++;
+      scenAccum.set(sc.scenarioId, e);
+    }
+
+    for (const c of chunkProgress) {
+      chunkTotalCards++;
+      if (c.dueAt !== null && new Date(c.dueAt).getTime() <= nowMs) {
+        chunkDueNow++;
+        learnersWithDue.add(row.id);
+      }
+    }
+  }
+
+  const hardestSkills = [...skillAccum.entries()]
+    .map(([skillId, e]) => ({
+      skillId,
+      learnerCount: e.count,
+      avgMastery: e.totalMastery / e.count,
+      avgErrorRate: e.evidenceSum > 0 ? e.totalError / e.evidenceSum : 0,
+    }))
+    .sort((a, b) => a.avgMastery - b.avgMastery)
+    .slice(0, 10);
+
+  const skillMasteryStats: SkillMasteryStats = {
+    totalRecords: skillTotalRecords,
+    learnersWithData: learnersWithSkillData,
+    byStatus: statusCounts,
+    hardestSkills,
+  };
+
+  const scenarioEngagement: ScenarioEngagementRow[] = [...scenAccum.entries()]
+    .map(([scenarioId, e]) => ({
+      scenarioId,
+      learnerCount: e.learnerCount,
+      completionCount: e.completions,
+      avgMastery: e.learnerCount > 0 ? e.totalMastery / e.learnerCount : 0,
+    }))
+    .sort((a, b) => b.learnerCount - a.learnerCount);
+
+  const chunkSrsStats: ChunkSrsStats = {
+    totalCards: chunkTotalCards,
+    dueNow: chunkDueNow,
+    learnersWithDueCards: learnersWithDue.size,
+  };
+
+  // ── Phase B: step attempt / repair stats ───────────────────────────────────
+  type StepAttemptRow = { user_id: string; attempt_number: number; is_correct: boolean };
+  const stepRows = (stepAttemptsRes.data ?? []) as StepAttemptRow[];
+  const firstAttempts = stepRows.filter((r) => r.attempt_number === 1);
+  const retryAttempts = stepRows.filter((r) => r.attempt_number > 1);
+  const repairStats: RepairStats = {
+    totalStepAttempts: stepRows.length,
+    retriedAttempts: retryAttempts.length,
+    retryRate: stepRows.length > 0 ? (100 * retryAttempts.length) / stepRows.length : null,
+    firstAttemptSuccessRate: firstAttempts.length > 0
+      ? (100 * firstAttempts.filter((r) => r.is_correct).length) / firstAttempts.length
+      : null,
+    retrySuccessRate: retryAttempts.length > 0
+      ? (100 * retryAttempts.filter((r) => r.is_correct).length) / retryAttempts.length
+      : null,
+  };
+
   return {
     totalUsers: profilesTotal.count ?? 0,
     newUsersLast7d: profilesNew.count ?? 0,
@@ -387,6 +541,10 @@ export async function getAdminStats(): Promise<AdminStats> {
     vocabCardStates,
     conversationStats,
     pronunciationScoreStats: pronScoreStats,
+    skillMasteryStats,
+    scenarioEngagement,
+    chunkSrsStats,
+    repairStats,
     orgs,
     referralCodes,
     utmSources,

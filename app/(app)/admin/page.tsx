@@ -14,6 +14,10 @@ import {
   type ConversationStats,
   type PronunciationScoreStats,
   type WauRow,
+  type SkillMasteryStats,
+  type ScenarioEngagementRow,
+  type ChunkSrsStats,
+  type RepairStats,
 } from "@/lib/admin/stats";
 
 export const dynamic = "force-dynamic";
@@ -299,6 +303,116 @@ function DistributionTable({ data, label }: { data: Record<string, number>; labe
   );
 }
 
+// ── Phase B: Hardest skills table ────────────────────────────────────────────
+
+function HardestSkillsTable({ stats }: { stats: SkillMasteryStats }) {
+  if (stats.hardestSkills.length === 0) {
+    return <p className="muted small">No skill mastery data yet — complete some lessons to see this.</p>;
+  }
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+        <thead>
+          <tr style={{ borderBottom: "2px solid var(--border)" }}>
+            {["Skill", "Learners", "Avg mastery", "Avg error rate"].map((h) => (
+              <th key={h} style={{ textAlign: h === "Skill" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {stats.hardestSkills.map((row) => (
+            <tr key={row.skillId} style={{ borderTop: "1px solid var(--border)" }}>
+              <td style={{ padding: "8px 10px", fontFamily: "monospace", fontSize: "0.8rem" }}>{row.skillId}</td>
+              <td style={{ padding: "8px 10px", textAlign: "right" }}>{row.learnerCount}</td>
+              <td style={{ padding: "8px 10px", textAlign: "right" }}>
+                <span style={{ fontWeight: 600, color: row.avgMastery < 0.3 ? "var(--danger, #FC8181)" : row.avgMastery < 0.6 ? "var(--warn, #ED8936)" : "var(--success, #48BB78)" }}>
+                  {Math.round(row.avgMastery * 100)}%
+                </span>
+              </td>
+              <td style={{ padding: "8px 10px", textAlign: "right" }}>{Math.round(row.avgErrorRate * 100)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ── Phase B: Scenario engagement table ───────────────────────────────────────
+
+function ScenarioEngagementTable({ rows }: { rows: ScenarioEngagementRow[] }) {
+  if (rows.length === 0) {
+    return <p className="muted small">No scenario engagement yet.</p>;
+  }
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+        <thead>
+          <tr style={{ borderBottom: "2px solid var(--border)" }}>
+            {["Scenario", "Learners", "Completions", "Avg mastery"].map((h) => (
+              <th key={h} style={{ textAlign: h === "Scenario" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.scenarioId} style={{ borderTop: "1px solid var(--border)" }}>
+              <td style={{ padding: "8px 10px", fontFamily: "monospace", fontSize: "0.8rem" }}>{row.scenarioId}</td>
+              <td style={{ padding: "8px 10px", textAlign: "right" }}>{row.learnerCount}</td>
+              <td style={{ padding: "8px 10px", textAlign: "right" }}>{row.completionCount}</td>
+              <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600 }}>{Math.round(row.avgMastery * 100)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ── Phase B: Repair / retry stat cards ───────────────────────────────────────
+
+function RepairStatCards({ stats }: { stats: RepairStats }) {
+  return (
+    <div className="grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+      {[
+        { label: "Step attempts", value: stats.totalStepAttempts.toLocaleString(), sub: "all time" },
+        { label: "Retry rate", value: stats.retryRate !== null ? `${Math.round(stats.retryRate)}%` : "—", sub: `${stats.retriedAttempts} retried` },
+        { label: "1st-attempt pass", value: stats.firstAttemptSuccessRate !== null ? `${Math.round(stats.firstAttemptSuccessRate)}%` : "—", sub: "correct on first try" },
+        { label: "Retry pass rate", value: stats.retrySuccessRate !== null ? `${Math.round(stats.retrySuccessRate)}%` : "—", sub: "correct after retry" },
+      ].map(({ label, value, sub }) => (
+        <div key={label}>
+          <div className="muted small">{label}</div>
+          <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{value}</div>
+          <div className="muted small">{sub}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Phase B: Chunk SRS stat cards ─────────────────────────────────────────────
+
+function ChunkSrsCards({ stats }: { stats: ChunkSrsStats }) {
+  return (
+    <div className="grid cols-3">
+      <div>
+        <div className="muted small">Total chunk cards</div>
+        <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{stats.totalCards}</div>
+      </div>
+      <div>
+        <div className="muted small">Due for review now</div>
+        <div style={{ fontSize: "1.4rem", fontWeight: 800, color: stats.dueNow > 0 ? "var(--warn, #ED8936)" : undefined }}>
+          {stats.dueNow}
+        </div>
+      </div>
+      <div>
+        <div className="muted small">Learners with due cards</div>
+        <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{stats.learnersWithDueCards}</div>
+      </div>
+    </div>
+  );
+}
+
 // ── WAU table ─────────────────────────────────────────────────────────────────
 
 function WauTable({ rows }: { rows: WauRow[] }) {
@@ -555,6 +669,38 @@ export default async function AdminDashboardPage() {
           <PronScoreCards stats={stats.pronunciationScoreStats} />
         </SectionCard>
       )}
+
+      {/* ── Phase B: Repair / retry quality ── */}
+      <SectionCard title="Step attempt quality" subtitle="First-attempt pass rate and repair loop effectiveness across all learners">
+        <RepairStatCards stats={stats.repairStats} />
+      </SectionCard>
+
+      {/* ── Phase B: Skill mastery overview ── */}
+      <div className="grid cols-2">
+        <SectionCard
+          title="Skill mastery — status distribution"
+          subtitle={`${stats.skillMasteryStats.totalRecords} records across ${stats.skillMasteryStats.learnersWithData} learners`}
+        >
+          <DistributionTable data={stats.skillMasteryStats.byStatus} label="skill mastery status" />
+        </SectionCard>
+
+        <SectionCard title="Chunk SRS health" subtitle="Spaced-repetition cards across all learners">
+          <ChunkSrsCards stats={stats.chunkSrsStats} />
+        </SectionCard>
+      </div>
+
+      {/* ── Phase B: Hardest skills ── */}
+      <SectionCard
+        title="Hardest skills (bottom 10 by avg mastery)"
+        subtitle="Skills where learners struggle most — ranked by average mastery score ascending"
+      >
+        <HardestSkillsTable stats={stats.skillMasteryStats} />
+      </SectionCard>
+
+      {/* ── Phase B: Scenario engagement ── */}
+      <SectionCard title="Scenario engagement" subtitle="Which scenarios learners are practising, completions, and average mastery">
+        <ScenarioEngagementTable rows={stats.scenarioEngagement} />
+      </SectionCard>
 
       {/* ── API usage & costs ── */}
       <SectionCard title="API usage &amp; costs" subtitle="All-time, broken down by provider and operation. Input/output units are tokens (Anthropic/OpenAI) or audio seconds (Azure).">

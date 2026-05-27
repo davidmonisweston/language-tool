@@ -41,4 +41,4 @@ Grades map to FSRS operations:
 ## Enforcement
 
 - `lib/logic.ts` is the single FSRS implementation; no other file should contain stability/interval calculations
-- `PEDAGOGY.md` documents the grade semantics for content authors
+- `docs/PEDAGOGY.md` documents the grade semantics for content authors

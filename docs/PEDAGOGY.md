@@ -2,7 +2,7 @@
 
 This document describes the learning model, instructional design principles, SRS algorithm, and evidence base behind the Dutch language tutor. It is the single reference for *why* the app is built the way it is.
 
-For *where* things are implemented, see `ARCHITECTURE.md`. For content quality rules, see `scripts/validate-lessons.ts`.
+For *where* things are implemented, see `docs/ARCHITECTURE.md`. For content quality rules, see `scripts/validate-lessons.ts`.
 
 ---
 

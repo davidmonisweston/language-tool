@@ -85,7 +85,7 @@ docs/adr/            — Architecture Decision Records
 docs/INFRA.md        — Supabase projects, Vercel deployments, migration discipline
 ```
 
-Full module map, canonical locations, boundary rules, and data-flow diagram: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+Full module map, canonical locations, boundary rules, and data-flow diagram: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 **Key invariants:**
 - `lib/logic.ts` is pure — no I/O, no `process.env`. Fully unit-testable.
@@ -100,7 +100,7 @@ Full module map, canonical locations, boundary rules, and data-flow diagram: [`A
 
 Lessons follow a seven-stage loop: retrieval → comprehensible input → noticing → form focus → controlled practice → free production → transfer. Feedback uses a prompt-first repair sequence (hint → retry → model → explain). Spaced repetition uses **FSRS-5**.
 
-Full algorithm details: [`PEDAGOGY.md`](PEDAGOGY.md).
+Full algorithm details: [`docs/PEDAGOGY.md`](docs/PEDAGOGY.md).
 
 ---
 

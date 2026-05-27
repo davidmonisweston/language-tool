@@ -1,5 +1,5 @@
 /**
- * Enforces the module boundaries defined in ARCHITECTURE.md.
+ * Enforces the module boundaries defined in docs/ARCHITECTURE.md.
  * Run via: npm run arch-check
  * Each rule names the boundary it protects so violations are self-documenting.
  */

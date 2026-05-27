@@ -42,8 +42,15 @@ Where to find things:
 | Grader-confirmed terms | `FeedbackEvent.confirmedTerms` | Populated by `lib/anthropic.ts` rubric grader |
 | FSRS scheduling logic | `lib/logic.ts` → `computeNextSchedule`, `updateReviewSchedule` | |
 | Lesson content rules | `scripts/validate-lessons.ts` + `memory/lesson-content-quality-rules.md` | |
-| Lesson genre (standard vs classroom_language) | `lib/types.ts` → `LessonGenre`, `Lesson.lessonGenre` | Defaults to `"standard"` when absent |
-| Instruct card structure | `lib/types.ts` → `InstructCard` | Used by `instruct` step type in classroom_language genre |
+| Lesson genre (standard / classroom_language / scenario_attempt) | `lib/types.ts` → `LessonGenre`, `Lesson.lessonGenre` | Defaults to `"standard"` when absent |
+| Instruct card structure | `lib/types.ts` → `InstructCard` | Used by `instruct` step type in classroom_language and scenario_attempt genres |
+| Scenario + scenario chunk types | `lib/types.ts` → `Scenario`, `ScenarioChunk`, `LearnerScenarioProgress`, `LearnerChunkProgress` | Chunks drive SRS independently of lessons |
+| Authored scenarios + chunks | `content/nl/scenarios.ts` | One `Scenario` per real-world situation; shared chunk pool |
+| Fixed step order for scenario_attempt lessons | `lib/types.ts` → `SCENARIO_ATTEMPT_STEP_ORDER` | `instruct → production → feedback → focus_on_form → controlled_practice → transfer → production → conversation → reflection` |
+| Scenario variant family selection | `lib/logic.ts` → `pickScenarioVariant()` | Returns the variantOrder a learner should attempt next |
+| Variant ladder bookkeeping | `Lesson.scenarioVariantOrder`, `ScenarioChunk.introducedInVariant` | Both optional; absence = legacy single-variant scenario |
+| Chunk SRS scheduling | `lib/logic.ts` → `scheduleChunkReview()` | Called from `computeMasteryUpdates` when an exercise targets a chunk |
+| Practice room page | `app/(app)/practice-room/page.tsx` | Groups scenario_attempt lessons into families; one tile per family |
 | Why a decision was made | `docs/adr/` | |
 
 ---
@@ -121,8 +128,19 @@ When adding a new structural invariant, add a check to `scripts/check-architectu
 |---|---|---|
 | `standard` | All existing A1–B1 lessons. Fixed canonical step order enforced. | Full rule set applied |
 | `classroom_language` | Lessons that explicitly teach Dutch instructional vocabulary. Must have at least one `instruct` step. | Canonical step order and productive-ratio rules skipped |
+| `scenario_attempt` | Practice-room lessons that drop the learner into a real-world communicative situation (huisarts call, work borrel, family dinner). Fixed 9-step arc; learner attempts the situation before receiving any model text. | `SCENARIO_ATTEMPT_STEP_ORDER` enforced; `input` and `comprehension_task` forbidden (would reveal model text pre-attempt); standard-genre rules skipped |
 
-`instruct` step type is only valid in `classroom_language` lessons. It renders as a card carousel (no attempt submission).
+`instruct` step type is valid in both `classroom_language` and `scenario_attempt` lessons. It renders as a card carousel (no attempt submission).
+
+### Practice Room: scenarios, chunks, and variant ladders
+
+Scenarios are real-world communicative situations (e.g. `nl.scenario.huisarts` — calling the GP). Each scenario has:
+
+- A `Scenario` definition (communicative functions, required skills, CEFR target).
+- A shared pool of `ScenarioChunk` items — reusable phrases/words tagged with `vocabTier` 0–3. Chunks are the SRS unit for scenarios; they outlive any single lesson and resurface in `/review` based on learner-specific `dueAt`.
+- One or more `scenario_attempt` lessons. When a scenario has multiple authored difficulty levels, each lesson sets `scenarioVariantOrder: 1..N` and forms a **scenario family**. Chunks can be tagged with `introducedInVariant` so harder vocabulary only enters the pool at the matching variant.
+
+`pickScenarioVariant(state, userId, scenarioId)` is the single decision point for "which variant should this learner attempt next?" — it advances a learner up the ladder only when they have **both** completed the current variant **and** mastered (production ≥ 0.6) the chunks introduced up to it. Both the Practice Room tile router and the `scenario_continue` branch of `chooseNextExercise` call it; nothing else picks variants. See ADR-012 for the scenario/chunk model and ADR-013 for the variant ladder.
 
 ---
 

@@ -13,15 +13,20 @@ import path from "path";
 // Same spirit as the Dutch/locale struct-check rules: pin the invariant so a
 // future regression fails CI on every Vercel deploy.
 //
-// Heuristic, by design: it matches `>Text</` (a JSX text node that begins with
-// a letter and is immediately followed by a closing tag), which avoids matching
-// comparisons/generics/arrows. It intentionally errs toward false-negatives
-// (it won't catch text that precedes a nested element, or hardcoded attribute
-// strings) so it never blocks a legitimate change. It is a backstop, not a proof.
+// Heuristic, by design. It catches two common cases:
+//   • JSX text nodes: `>Text</` (text that begins with a letter, immediately
+//     followed by a closing tag — avoids matching comparisons/generics/arrows).
+//   • User-facing attribute string literals: placeholder/aria-label/alt/title.
+// It intentionally errs toward false-negatives — it won't catch text that
+// precedes a nested element, string literals inside {…} expressions, or
+// thrown/toast messages. Catching those reliably needs an AST (ts-morph /
+// eslint-plugin-i18next); see docs/i18n. This is a backstop, not a proof.
 
 const ROOT = process.cwd();
 const I18N_IMPORT = /from\s+["']@\/lib\/i18n\/t["']/;
 const HARDCODED_JSX_TEXT = />([A-Za-z][^<>{}]*?)<\//g;
+const HARDCODED_ATTR = /\b(?:placeholder|aria-label|alt|title)\s*=\s*"([^"]*[A-Za-z]{2,}[^"]*)"/g;
+const HAS_WORD = /[A-Za-z]{2,}/;
 
 function adoptedFiles(): string[] {
   return [
@@ -38,14 +43,14 @@ describe("i18n adoption ratchet", () => {
     expect(files.length).toBeGreaterThan(0);
   });
 
-  it.each(files)("%s has no hardcoded user-facing JSX text", (rel) => {
+  it.each(files)("%s has no hardcoded user-facing JSX text or attributes", (rel) => {
     const content = readFileSync(path.join(ROOT, rel), "utf8");
-    const hits = [...content.matchAll(HARDCODED_JSX_TEXT)]
-      .map((m) => m[1].trim())
-      .filter((text) => /[A-Za-z]{2,}/.test(text));
+    const textHits = [...content.matchAll(HARDCODED_JSX_TEXT)].map((m) => m[1].trim());
+    const attrHits = [...content.matchAll(HARDCODED_ATTR)].map((m) => m[1].trim());
+    const hits = [...textHits, ...attrHits].filter((text) => HAS_WORD.test(text));
     expect(
       hits,
-      `${rel} imports t() but has hardcoded JSX text — route these through t(): ${JSON.stringify(hits)}`
+      `${rel} imports t() but has hardcoded user-facing strings — route these through t(): ${JSON.stringify(hits)}`
     ).toEqual([]);
   });
 });

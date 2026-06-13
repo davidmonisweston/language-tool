@@ -110,7 +110,7 @@ export default async function DashboardPage({
       <div className="card stack">
         <div className="row between">
           <div>
-            <h2>{t("dashboard.practiceRoom.heading")}</h2>
+            <h2>{t("dashboard.practiceRoom.chunkHeading")}</h2>
             <p className="muted small">{t("dashboard.practiceRoom.body")}</p>
           </div>
           <Link href="/review" className="button secondary sm">{t("dashboard.practiceRoom.chunkButton")}</Link>
@@ -179,7 +179,7 @@ export default async function DashboardPage({
         <div className="card stack">
           <div className="row between">
             <div>
-              <h2>{t("dashboard.practiceRoom.heading")}</h2>
+              <h2>{t("dashboard.practiceRoom.scenarioHeading")}</h2>
               <p className="muted small" style={{ marginTop: 4 }}>
                 {t("dashboard.practiceRoom.scenarioBody")}
               </p>

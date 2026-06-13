@@ -113,6 +113,53 @@ describe("checkViolations — rule: transfer_prompt_equals_production_prompt", (
   });
 });
 
+describe("checkViolations — rule: cloze_answer_does_not_fit_blank", () => {
+  // Reproduces the live huisarts-controlled-practice bug: the blank sits where
+  // "er" goes, but one accepted answer puts the noun at the end of the sentence
+  // so it cannot be produced by filling that blank.
+  it("reports a violation for an answer that cannot fill the blank", () => {
+    const ex = makeExercise({
+      id: "ex-cloze-bad",
+      lessonId: "lesson-cloze",
+      stepType: "controlled_practice",
+      prompt: "Fill in the blank: 'Ik heb _____ al een week last van.' (my back)",
+      expectedOutputs: ["Ik heb er al een week last van.", "Ik heb al een week last van mijn rug."],
+      scoringMode: "variant",
+    });
+    const result = checkViolations([], [ex], noTermGroups, [], defaultConvId);
+    const filtered = byRule(result, "cloze_answer_does_not_fit_blank");
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0].exerciseId).toBe("ex-cloze-bad");
+    expect(filtered[0].detail).toContain("mijn rug");
+  });
+
+  it("does not fire when every accepted answer fits the blank", () => {
+    const ex = makeExercise({
+      id: "ex-cloze-ok",
+      lessonId: "lesson-cloze",
+      stepType: "controlled_practice",
+      prompt: "Fill in the blank: 'Ik heb _____ al een week last van.'",
+      expectedOutputs: ["Ik heb er al een week last van."],
+      scoringMode: "variant",
+    });
+    const result = checkViolations([], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(result, "cloze_answer_does_not_fit_blank")).toHaveLength(0);
+  });
+
+  it("does not fire when answers are only the missing word (word-only convention)", () => {
+    const ex = makeExercise({
+      id: "ex-cloze-word",
+      lessonId: "lesson-cloze",
+      stepType: "controlled_practice",
+      prompt: "Fill in the blank: 'Ik heb _____ al een week last van.'",
+      expectedOutputs: ["er"],
+      scoringMode: "variant",
+    });
+    const result = checkViolations([], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(result, "cloze_answer_does_not_fit_blank")).toHaveLength(0);
+  });
+});
+
 describe("checkViolations — rule: comprehension_task_kijk_naar_in_hint", () => {
   it("reports 1 violation when comprehension_task hint contains 'Kijk naar de passage'", () => {
     const lesson = makeLesson({ id: "lesson-kijk", exerciseIds: ["ex-comp"] });

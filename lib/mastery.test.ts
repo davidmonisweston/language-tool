@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { computeMasteryUpdates } from "@/lib/logic";
 import { initialState, DEMO_USER_ID } from "@/lib/data";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
@@ -114,11 +114,22 @@ describe("computeMasteryUpdates", () => {
     const chunk = initialState.scenarioChunks[0];
     if (!chunk) return;
     const exercise = makeExercise({ stepType: "production", targetItemIds: [chunk.id] });
-    const good = computeMasteryUpdates(initialState, exercise, { correct: true, retried: false }, TEST_USER);
-    const bad  = computeMasteryUpdates(initialState, exercise, { correct: false, retried: false }, TEST_USER);
-    const goodDue = new Date(good.chunkProgress[0].dueAt!).getTime();
-    const badDue  = new Date(bad.chunkProgress[0].dueAt!).getTime();
-    expect(goodDue).toBeGreaterThanOrEqual(badDue);
+    // Freeze the clock so both computations stamp dueAt from the same `now`.
+    // computeMasteryUpdates reads Date.now() internally; without a fixed clock,
+    // `bad` is computed a moment after `good`, so when the SRS intervals are
+    // equal it lands ~1ms later and fails the comparison spuriously. Freezing
+    // the clock isolates the property under test: the good interval ≥ the bad one.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+    try {
+      const good = computeMasteryUpdates(initialState, exercise, { correct: true, retried: false }, TEST_USER);
+      const bad  = computeMasteryUpdates(initialState, exercise, { correct: false, retried: false }, TEST_USER);
+      const goodDue = new Date(good.chunkProgress[0].dueAt!).getTime();
+      const badDue  = new Date(bad.chunkProgress[0].dueAt!).getTime();
+      expect(goodDue).toBeGreaterThanOrEqual(badDue);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uses recognition mode for non-production step types", () => {

@@ -852,6 +852,75 @@ export function checkViolations(
   }
 
   // -----------------------------------------------------------------
+  // Rule cloze-1: every accepted answer to a fill-in-the-blank prompt must
+  // actually fit the blank.
+  //
+  // Discovered via live testing (huisarts-controlled-practice): the template
+  // "Ik heb _____ al een week last van." accepted both
+  // "Ik heb er al een week last van." (fits the blank) and
+  // "Ik heb al een week last van mijn rug." (puts the noun at the END — it
+  // cannot be produced by filling that blank). A learner who follows the
+  // "(my back)" clue and types "mijn rug" into the blank produces the
+  // ungrammatical "Ik heb mijn rug al een week last van" and is marked wrong.
+  //
+  // The prompt carries a quoted template containing a blank (a run of 2+
+  // underscores). We split it into the fixed text before/after the blank. An
+  // exercise that has at least one expectedOutput which DOES fit the template
+  // (so it follows the full-sentence cloze convention) but also one that does
+  // NOT fit is internally inconsistent and is flagged. Exercises whose answers
+  // are only the missing word (no answer reproduces the surrounding text) use a
+  // different convention and are out of scope.
+  // -----------------------------------------------------------------
+  const QUOTE_CHARS = "['\"‘’“”]";
+  const CLOZE_TEMPLATE_RE = new RegExp(
+    `${QUOTE_CHARS}([^'"‘’“”]*_{2,}[^'"‘’“”]*)${QUOTE_CHARS}`,
+  );
+  const clozeTokens = (text: string): string[] =>
+    text
+      .toLowerCase()
+      .replace(/[.,!?;:'"‘’“”]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .split(" ")
+      .filter(Boolean);
+  const tokensEqual = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((t, i) => t === b[i]);
+
+  for (const exercise of exercises) {
+    const templateMatch = exercise.prompt.match(CLOZE_TEMPLATE_RE);
+    if (!templateMatch) continue;
+    const template = templateMatch[1];
+    const around = template.split(/_{2,}/);
+    if (around.length !== 2) continue; // 0 or 2+ blanks — out of scope
+    const prefixTokens = clozeTokens(around[0]);
+    const suffixTokens = clozeTokens(around[1]);
+    if (prefixTokens.length === 0 && suffixTokens.length === 0) continue;
+
+    const fitsBlank = (output: string): boolean => {
+      const out = clozeTokens(output);
+      if (out.length < prefixTokens.length + suffixTokens.length) return false;
+      const startOk = tokensEqual(out.slice(0, prefixTokens.length), prefixTokens);
+      const endOk =
+        suffixTokens.length === 0 ||
+        tokensEqual(out.slice(out.length - suffixTokens.length), suffixTokens);
+      return startOk && endOk;
+    };
+
+    const fitting = exercise.expectedOutputs.filter(fitsBlank);
+    const nonFitting = exercise.expectedOutputs.filter((o) => !fitsBlank(o));
+    if (fitting.length > 0 && nonFitting.length > 0) {
+      for (const bad of nonFitting) {
+        violations.push({
+          rule: "cloze_answer_does_not_fit_blank",
+          lessonId: exercise.lessonId,
+          exerciseId: exercise.id,
+          detail: `Accepted answer "${bad}" cannot be produced by filling the blank in template "${template}". The fixed text is "${around[0].trim()} ___ ${around[1].trim()}".`,
+        });
+      }
+    }
+  }
+
+  // -----------------------------------------------------------------
   // v1 rule 6: Multi-word retrieval variant exercises must be in REQUIRED_TERM_GROUPS
   // -----------------------------------------------------------------
   for (const exercise of exercises) {

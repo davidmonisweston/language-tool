@@ -1667,7 +1667,7 @@ export async function startLesson(userId: string, lessonId: string | null = null
   if (active) {
     const done = completedLessonIds(state, user.id);
     if (!lessonId && !done.has(active.lessonId)) {
-      return { resumed: true, sessionId: active.id, lessonId: active.lessonId };
+      return { resumed: true, sessionId: active.id, lessonId: active.lessonId, session: active };
     }
     active.state = "completed";
     active.updatedAt = new Date().toISOString();
@@ -1693,7 +1693,7 @@ export async function startLesson(userId: string, lessonId: string | null = null
       updatedAt: now,
     };
     await saveLessonSession(session, { organisationId: null, cohortId: null });
-    return { resumed: false, sessionId: session.id, lessonId: pinned.id };
+    return { resumed: false, sessionId: session.id, lessonId: pinned.id, session };
   }
 
   const { lessonId: selectedLessonId, isReview } = picked;
@@ -1711,16 +1711,18 @@ export async function startLesson(userId: string, lessonId: string | null = null
     updatedAt: now,
   };
   await saveLessonSession(session, { organisationId: null, cohortId: null });
-  return { resumed: false, sessionId: session.id, lessonId: selectedLessonId, isReview };
+  return { resumed: false, sessionId: session.id, lessonId: selectedLessonId, isReview, session };
 }
 
-export async function getSessionView(sessionId: string, userId: string) {
+export async function getSessionView(sessionId: string, userId: string, knownSession?: LessonSession) {
   const state = await getAppStateForUser(userId);
-  const session = state.lessonSessions.find((entry) => entry.id === sessionId);
+  // Prefer the caller-supplied session. /lessons/current creates a session and
+  // immediately renders it; the DB read can lag behind that just-committed write
+  // (read-after-write), so re-finding it by id would intermittently throw
+  // "Lesson session not found". Lessons/exercises/items below come from static
+  // content, not the DB, so a known session needs no read-back.
+  const session = knownSession ?? state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) {
-    // Diagnostic: localise whether the just-created session is absent from the
-    // fresh read (write-not-visible) vs the read returning a non-empty set that
-    // simply lacks this id. Logs the requested id, the count read, and a sample.
     const ids = state.lessonSessions.slice(0, 8).map((s) => `${s.id}:${s.state}`).join(", ");
     console.error(
       `[getSessionView] session ${sessionId} not found for user ${userId}. ` +

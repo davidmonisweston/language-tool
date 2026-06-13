@@ -7,8 +7,11 @@ export const dynamic = "force-dynamic";
 export default async function CurrentLessonPage() {
   const userId = await requireAuth();
 
-  const { sessionId } = await startLesson(userId, null);
-  const sessionView = await getSessionView(sessionId, userId);
+  const { sessionId, session } = await startLesson(userId, null);
+  // Pass the freshly-created/resumed session straight through: the DB read in
+  // getSessionView can lag behind this just-committed write (read-after-write),
+  // which previously surfaced as a "Lesson session not found" 500.
+  const sessionView = await getSessionView(sessionId, userId, session);
   return (
     <LessonPlayer
       lesson={sessionView.lesson}

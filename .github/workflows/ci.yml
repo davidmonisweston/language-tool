@@ -39,12 +39,27 @@ jobs:
       - name: Run full check suite
         run: npm run check
 
+  # The `secrets` context cannot be used in a job-level `if` — only github,
+  # needs, vars and inputs are available there. Read the secret inside a step
+  # (allowed) and expose whether it is set as a job output, so `rls` can gate
+  # on it. Without this the whole workflow is rejected ("No jobs were run").
+  detect-secrets:
+    name: Detect available secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      has_supabase: ${{ steps.check.outputs.has_supabase }}
+    steps:
+      - id: check
+        run: echo "has_supabase=${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}" >> "$GITHUB_OUTPUT"
+
   rls:
     name: RLS / schema integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Only run when Supabase secrets are available (skipped on forks/dependabot PRs)
-    if: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+    needs: detect-secrets
+    if: needs.detect-secrets.outputs.has_supabase == 'true'
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}

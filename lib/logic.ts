@@ -1670,7 +1670,7 @@ export async function startLesson(userId: string, lessonId: string | null = null
     // recreate the session on every refresh — the lesson never advanced past
     // its first step, and orphaned "active" sessions piled up.
     if (!lessonId) {
-      return { resumed: true, sessionId: active.id, lessonId: active.lessonId, session: active };
+      return { resumed: true, sessionId: active.id, lessonId: active.lessonId };
     }
     active.state = "completed";
     active.updatedAt = new Date().toISOString();
@@ -1696,7 +1696,7 @@ export async function startLesson(userId: string, lessonId: string | null = null
       updatedAt: now,
     };
     await saveLessonSession(session, { organisationId: null, cohortId: null });
-    return { resumed: false, sessionId: session.id, lessonId: pinned.id, session };
+    return { resumed: false, sessionId: session.id, lessonId: pinned.id };
   }
 
   const { lessonId: selectedLessonId, isReview } = picked;
@@ -1714,17 +1714,12 @@ export async function startLesson(userId: string, lessonId: string | null = null
     updatedAt: now,
   };
   await saveLessonSession(session, { organisationId: null, cohortId: null });
-  return { resumed: false, sessionId: session.id, lessonId: selectedLessonId, isReview, session };
+  return { resumed: false, sessionId: session.id, lessonId: selectedLessonId, isReview };
 }
 
-export async function getSessionView(sessionId: string, userId: string, knownSession?: LessonSession) {
+export async function getSessionView(sessionId: string, userId: string) {
   const state = await getAppStateForUser(userId);
-  // Prefer the caller-supplied session. /lessons/current creates a session and
-  // immediately renders it; the DB read can lag behind that just-committed write
-  // (read-after-write), so re-finding it by id would intermittently throw
-  // "Lesson session not found". Lessons/exercises/items below come from static
-  // content, not the DB, so a known session needs no read-back.
-  const session = knownSession ?? state.lessonSessions.find((entry) => entry.id === sessionId);
+  const session = state.lessonSessions.find((entry) => entry.id === sessionId);
   if (!session) throw new Error("Lesson session not found.");
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
   if (!lesson) throw new Error("Lesson not found.");

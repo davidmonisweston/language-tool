@@ -167,7 +167,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
 
   const db = serviceClient();
 
-  const [lessonAttemptsRes, stepAttemptsRes, profileRes] =
+  const [{ data: lessonAttempts }, { data: stepAttempts }, { data: profile }] =
     await Promise.all([
       db
         .from("lesson_attempts")
@@ -185,23 +185,6 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
         .eq("id", userId)
         .single(),
     ]);
-
-  // Surface read failures instead of swallowing them via `?? []`. A failed
-  // lesson_attempts/step_attempts read would otherwise yield an empty state,
-  // surfacing downstream as the misleading "Lesson session not found".
-  // The profile read uses .single() and is tolerated (a missing row falls back
-  // to defaults), so it is not treated as fatal.
-  if (lessonAttemptsRes.error) {
-    console.error(`[getAppStateForUser] lesson_attempts read failed for ${userId}: ${lessonAttemptsRes.error.message}`, lessonAttemptsRes.error);
-    throw new Error(`Failed to load lesson sessions: ${lessonAttemptsRes.error.message}`);
-  }
-  if (stepAttemptsRes.error) {
-    console.error(`[getAppStateForUser] step_attempts read failed for ${userId}: ${stepAttemptsRes.error.message}`, stepAttemptsRes.error);
-    throw new Error(`Failed to load step attempts: ${stepAttemptsRes.error.message}`);
-  }
-  const lessonAttempts = lessonAttemptsRes.data;
-  const stepAttempts = stepAttemptsRes.data;
-  const profile = profileRes.data;
 
   const lessonSessions: LessonSession[] = ((lessonAttempts ?? []) as LessonAttemptRow[]).map(
     (row) => ({
@@ -308,7 +291,7 @@ export async function saveLessonSession(
   }
 
   const db = serviceClient();
-  const { error } = await db.from("lesson_attempts").upsert(
+  await db.from("lesson_attempts").upsert(
     {
       id: session.id,
       user_id: session.userId,
@@ -329,13 +312,6 @@ export async function saveLessonSession(
     },
     { onConflict: "id" }
   );
-  // Surface write failures instead of swallowing them. A silently-dropped
-  // upsert here makes startLesson return a session id that was never persisted,
-  // which then surfaces downstream as the misleading "Lesson session not found".
-  if (error) {
-    console.error(`[saveLessonSession] upsert failed for session ${session.id}: ${error.message}`, error);
-    throw new Error(`Failed to save lesson session: ${error.message}`);
-  }
 }
 
 /** Record a single step attempt (or append to JSON store if flag is off). */

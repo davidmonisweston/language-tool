@@ -1662,11 +1662,14 @@ export function pickNextLesson(
 
 export async function startLesson(userId: string, lessonId: string | null = null, opts: { sessionId?: string } = {}) {
   const state = await getAppStateForUser(userId);
-  const user = getUser(state, userId);
   const active = state.lessonSessions.find((session) => session.userId === userId && session.state === "active");
   if (active) {
-    const done = completedLessonIds(state, user.id);
-    if (!lessonId && !done.has(active.lessonId)) {
+    // Always resume an in-progress session when no specific lesson is requested.
+    // A review session's lessonId is a previously-completed lesson, so gating
+    // resume on "lesson not yet completed" made /lessons/current abandon and
+    // recreate the session on every refresh — the lesson never advanced past
+    // its first step, and orphaned "active" sessions piled up.
+    if (!lessonId) {
       return { resumed: true, sessionId: active.id, lessonId: active.lessonId, session: active };
     }
     active.state = "completed";
@@ -1722,14 +1725,7 @@ export async function getSessionView(sessionId: string, userId: string, knownSes
   // "Lesson session not found". Lessons/exercises/items below come from static
   // content, not the DB, so a known session needs no read-back.
   const session = knownSession ?? state.lessonSessions.find((entry) => entry.id === sessionId);
-  if (!session) {
-    const ids = state.lessonSessions.slice(0, 8).map((s) => `${s.id}:${s.state}`).join(", ");
-    console.error(
-      `[getSessionView] session ${sessionId} not found for user ${userId}. ` +
-        `Read ${state.lessonSessions.length} sessions: [${ids}]`
-    );
-    throw new Error("Lesson session not found.");
-  }
+  if (!session) throw new Error("Lesson session not found.");
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
   if (!lesson) throw new Error("Lesson not found.");
   const exercises = lesson.exerciseIds

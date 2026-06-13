@@ -557,6 +557,12 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     setSoundCuePlaying(false);
     clearAudioState();
     setClientError("");
+    // Clear feedback at the step boundary too. Without this, feedback from the
+    // previous step survives in-app navigation, so TermChips receives
+    // inputText=undefined (via `feedback ? undefined : inputText`) and the
+    // required-word pills stop highlighting live until the next submit. A full
+    // page refresh masked the bug because feedback starts null on mount.
+    setFeedback(null);
     setFeedbackAnswer("");
     setFeedbackQuestion("");
     setTranscriptVisible(false);

@@ -921,6 +921,39 @@ export function checkViolations(
   }
 
   // -----------------------------------------------------------------
+  // Rule speak-prompt-1: "say it aloud: '<X>'" must have X as an expected answer.
+  //
+  // Discovered via live testing (huisarts speaking steps): the prompt
+  // "Now say it aloud: 'Waarmee kan ik u helpen?' — speak your request..."
+  // reads as an instruction to UTTER that question, but the question is the
+  // receptionist's line and the learner is meant to RESPOND to it (the expected
+  // answer is a symptom/appointment sentence). When the phrase the learner is
+  // told to say aloud is not among the accepted answers, it is almost always the
+  // interlocutor's prompt mistakenly framed as the target utterance. Reframe as
+  // "The receptionist asks: '<X>' — now answer aloud: ...". A genuine
+  // "say it aloud: '<X>'" drill is exempt because there X is an accepted answer.
+  // -----------------------------------------------------------------
+  const SAY_ALOUD_QUOTED_RE =
+    /\bsay\b[^.?!]*\baloud\b\s*:?\s*\*{0,2}['"‘’“”]([^'"‘’“”]+?)['"‘’“”]/i;
+  for (const ex of exercises) {
+    const m = ex.prompt.match(SAY_ALOUD_QUOTED_RE);
+    if (!m) continue;
+    const quotedNorm = normalizeText(m[1]);
+    const answers = [...ex.expectedOutputs, ...(ex.allowedVariants ?? [])].map(normalizeText);
+    const isAnswer = answers.some(
+      (a) => a === quotedNorm || a.includes(quotedNorm) || quotedNorm.includes(a),
+    );
+    if (!isAnswer) {
+      violations.push({
+        rule: "speak_aloud_prompt_quotes_non_answer",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `Prompt tells the learner to say aloud "${m[1].trim()}", but that phrase is not among the expected answers — it is likely the interlocutor's line, and the learner is meant to respond to it. Reframe as "The receptionist asks: '${m[1].trim()}' — now answer aloud: …".`,
+      });
+    }
+  }
+
+  // -----------------------------------------------------------------
   // v1 rule 6: Multi-word retrieval variant exercises must be in REQUIRED_TERM_GROUPS
   // -----------------------------------------------------------------
   for (const exercise of exercises) {

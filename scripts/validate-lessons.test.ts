@@ -113,6 +113,55 @@ describe("checkViolations — rule: transfer_prompt_equals_production_prompt", (
   });
 });
 
+describe("checkViolations — rule: speak_aloud_prompt_quotes_non_answer", () => {
+  // Reproduces the live huisarts-speaking bug: the prompt tells the learner to
+  // say the receptionist's question aloud, but the expected answer is a response.
+  it("flags a 'say aloud' prompt whose quoted phrase is not an expected answer", () => {
+    const ex = makeExercise({
+      id: "ex-speak-bad",
+      lessonId: "lesson-speak",
+      stepType: "production",
+      interactionMode: "speak_response",
+      prompt: "Now say it aloud: **'Waarmee kan ik u helpen?'** — speak two short symptom sentences.",
+      expectedOutputs: ["Ik heb koorts. Ik voel me niet goed."],
+      allowedVariants: ["ik heb koorts"],
+      scoringMode: "rubric",
+    });
+    const result = checkViolations([], [ex], noTermGroups, [], defaultConvId);
+    const filtered = byRule(result, "speak_aloud_prompt_quotes_non_answer");
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0].exerciseId).toBe("ex-speak-bad");
+  });
+
+  it("does not flag a reframed prompt ('the receptionist asks … now answer aloud')", () => {
+    const ex = makeExercise({
+      id: "ex-speak-reframed",
+      lessonId: "lesson-speak",
+      stepType: "production",
+      interactionMode: "speak_response",
+      prompt: "The receptionist asks: **'Waarmee kan ik u helpen?'** — now answer aloud: request an appointment and describe your symptoms.",
+      expectedOutputs: ["Ik wil een afspraak maken."],
+      scoringMode: "rubric",
+    });
+    const result = checkViolations([], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(result, "speak_aloud_prompt_quotes_non_answer")).toHaveLength(0);
+  });
+
+  it("does not flag a genuine 'say it aloud' drill where the quoted phrase IS the answer", () => {
+    const ex = makeExercise({
+      id: "ex-speak-drill",
+      lessonId: "lesson-speak",
+      stepType: "production",
+      interactionMode: "speak_response",
+      prompt: "Now say it aloud: **'Kunt u dat herhalen?'**",
+      expectedOutputs: ["Kunt u dat herhalen?"],
+      scoringMode: "rubric",
+    });
+    const result = checkViolations([], [ex], noTermGroups, [], defaultConvId);
+    expect(byRule(result, "speak_aloud_prompt_quotes_non_answer")).toHaveLength(0);
+  });
+});
+
 describe("checkViolations — rule: cloze_answer_does_not_fit_blank", () => {
   // Reproduces the live huisarts-controlled-practice bug: the blank sits where
   // "er" goes, but one accepted answer puts the noun at the end of the sentence

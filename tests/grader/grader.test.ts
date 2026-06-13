@@ -2,7 +2,7 @@
  * Grader integration tests — live Anthropic API calls.
  *
  * Run with:  npm run test:grader
- * Skipped automatically when ANTHROPIC_API_KEY is not set.
+ * Skipped automatically when ANTHROPIC_API_KEY is unset or a "placeholder" stub (as in CI).
  *
  * Purpose: verify that the AI grader correctly identifies communicative success
  * and failure for exercises at the A2/B1 boundary, covering:
@@ -17,7 +17,11 @@ import { describe, it, expect } from "vitest";
 import { evaluateRubricWithAnthropic } from "@/lib/providers/adapters/anthropic";
 import type { Exercise } from "@/lib/types";
 
-const hasApiKey = Boolean(process.env.ANTHROPIC_API_KEY);
+// A real key is required: these tests make live Anthropic API calls. CI sets a
+// "placeholder" stub to satisfy build-time env checks, so a set-but-placeholder
+// key must NOT count — otherwise the calls 401. Mirrors the store/rls skip gate.
+const apiKey = process.env.ANTHROPIC_API_KEY ?? "";
+const hasApiKey = Boolean(apiKey) && !apiKey.includes("placeholder");
 
 function exercise(partial: Partial<Exercise> & Pick<Exercise, "prompt" | "expectedOutputs">): Exercise {
   return {

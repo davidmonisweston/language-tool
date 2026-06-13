@@ -1717,7 +1717,17 @@ export async function startLesson(userId: string, lessonId: string | null = null
 export async function getSessionView(sessionId: string, userId: string) {
   const state = await getAppStateForUser(userId);
   const session = state.lessonSessions.find((entry) => entry.id === sessionId);
-  if (!session) throw new Error("Lesson session not found.");
+  if (!session) {
+    // Diagnostic: localise whether the just-created session is absent from the
+    // fresh read (write-not-visible) vs the read returning a non-empty set that
+    // simply lacks this id. Logs the requested id, the count read, and a sample.
+    const ids = state.lessonSessions.slice(0, 8).map((s) => `${s.id}:${s.state}`).join(", ");
+    console.error(
+      `[getSessionView] session ${sessionId} not found for user ${userId}. ` +
+        `Read ${state.lessonSessions.length} sessions: [${ids}]`
+    );
+    throw new Error("Lesson session not found.");
+  }
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
   if (!lesson) throw new Error("Lesson not found.");
   const exercises = lesson.exerciseIds

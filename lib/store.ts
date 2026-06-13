@@ -167,7 +167,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
 
   const db = serviceClient();
 
-  const [{ data: lessonAttempts }, { data: stepAttempts }, { data: profile }] =
+  const [lessonAttemptsRes, stepAttemptsRes, profileRes] =
     await Promise.all([
       db
         .from("lesson_attempts")
@@ -185,6 +185,23 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
         .eq("id", userId)
         .single(),
     ]);
+
+  // Surface read failures instead of swallowing them via `?? []`. A failed
+  // lesson_attempts/step_attempts read would otherwise yield an empty state,
+  // surfacing downstream as the misleading "Lesson session not found".
+  // The profile read uses .single() and is tolerated (a missing row falls back
+  // to defaults), so it is not treated as fatal.
+  if (lessonAttemptsRes.error) {
+    console.error(`[getAppStateForUser] lesson_attempts read failed for ${userId}: ${lessonAttemptsRes.error.message}`, lessonAttemptsRes.error);
+    throw new Error(`Failed to load lesson sessions: ${lessonAttemptsRes.error.message}`);
+  }
+  if (stepAttemptsRes.error) {
+    console.error(`[getAppStateForUser] step_attempts read failed for ${userId}: ${stepAttemptsRes.error.message}`, stepAttemptsRes.error);
+    throw new Error(`Failed to load step attempts: ${stepAttemptsRes.error.message}`);
+  }
+  const lessonAttempts = lessonAttemptsRes.data;
+  const stepAttempts = stepAttemptsRes.data;
+  const profile = profileRes.data;
 
   const lessonSessions: LessonSession[] = ((lessonAttempts ?? []) as LessonAttemptRow[]).map(
     (row) => ({

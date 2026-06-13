@@ -56,6 +56,14 @@ const CHECKS: Check[] = [
     ],
   },
   {
+    id: "no_mutations_in_page_render",
+    description:
+      "Page components (app/**/page.tsx) must not call lesson mutation/orchestration functions (startLesson, advanceLesson, saveLessonSession, recordStepAttempt, upsertUserPreferences, submitLessonAttempt). A render (GET) must be an idempotent read — starting/advancing a lesson is a command that belongs in a route handler (app/api/**) or a server action, triggered by user action. Regression source: /lessons/current ran startLesson() on every render, recreating sessions at step 0 and racing read-after-write. Use the POST /api/lessons/start → /lessons/<sessionId> pattern (StartLessonButton).",
+    pattern: "\\b(startLesson|advanceLesson|saveLessonSession|recordStepAttempt|upsertUserPreferences|submitLessonAttempt)\\b",
+    globs: ["app/**/page.tsx"],
+    allowList: [],
+  },
+  {
     id: "no_hardcoded_nl_nl_locale",
     description:
       "nl-NL locale must be read from lib/languages.ts (server) or lib/voice-defaults.ts (client) — not hardcoded inline (ADR-010). The settings locale-picker is allowed to surface raw BCP-47 tags as values.",

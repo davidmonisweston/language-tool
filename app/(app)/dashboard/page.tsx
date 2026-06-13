@@ -57,9 +57,7 @@ export default async function DashboardPage({
             <h3>Resume where you left off</h3>
             <p>You have an active lesson in progress.</p>
           </div>
-          <Link href="/lessons/current" className="button sm">
-            Continue →
-          </Link>
+          <StartLessonButton label="Continue →" className="button sm" />
         </div>
       )}
 
@@ -73,9 +71,7 @@ export default async function DashboardPage({
               <p>Your next session will include a spaced review of recently learned vocabulary.</p>
             )}
           </div>
-          <Link href="/lessons/current" className="button sm">
-            Start review →
-          </Link>
+          <StartLessonButton label="Start review →" className="button sm" />
         </div>
       )}
 
@@ -124,9 +120,7 @@ export default async function DashboardPage({
                 {dashboard.nextExercise.kind === "free_production" && "Open practice — respond naturally"}
               </p>
             </div>
-            <Link href="/lessons/current" className="button sm" style={{ flexShrink: 0 }}>
-              Start →
-            </Link>
+            <StartLessonButton label="Start →" className="button sm" style={{ flexShrink: 0 }} />
           </div>
         </div>
       )}

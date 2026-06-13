@@ -1,23 +1,10 @@
-import { LessonPlayer } from "@/components/lesson-player";
-import { startLesson, getSessionView } from "@/lib/logic";
-import { requireAuth } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function CurrentLessonPage() {
-  const userId = await requireAuth();
-
-  const { sessionId, session } = await startLesson(userId, null);
-  // Pass the freshly-created/resumed session straight through: the DB read in
-  // getSessionView can lag behind this just-committed write (read-after-write),
-  // which previously surfaced as a "Lesson session not found" 500.
-  const sessionView = await getSessionView(sessionId, userId, session);
-  return (
-    <LessonPlayer
-      lesson={sessionView.lesson}
-      session={sessionView.session}
-      exercises={sessionView.exercises}
-      languageItems={sessionView.languageItems}
-    />
-  );
+// Starting/resuming a lesson is a command, not a render. It now runs via
+// StartLessonButton → POST /api/lessons/start → /lessons/<sessionId> (a stable,
+// idempotent URL). This route used to run the start-lesson orchestration during
+// render, which mutated state on every GET/refresh and caused sessions to be
+// recreated at step 0. Kept only as a friendly redirect for old links/bookmarks.
+export default async function CurrentLessonRedirect() {
+  redirect("/dashboard");
 }

@@ -14,6 +14,7 @@ import { prompt as nlDiagnosticV1 } from "../content/nl/prompts/grading/diagnost
 import { prompt as nlConversationGradeV1 } from "../content/nl/prompts/conversation/grade-v1";
 import { prompt as nlConversationTutorSystemV1 } from "../content/nl/prompts/conversation/tutor-system-v1";
 import { prompt as nlConversationRealtimeInstructionsV1 } from "../content/nl/prompts/conversation/realtime-instructions-v1";
+import { prompt as nlTranscriptionSteerV1 } from "../content/nl/prompts/transcription/steer-v1";
 
 export type PromptEntry = {
   /** Language-neutral identifier (e.g. "rubric-grading"). */
@@ -39,6 +40,7 @@ export const promptRegistry: Record<string, PromptEntry> = Object.fromEntries(
     nlConversationGradeV1,
     nlConversationTutorSystemV1,
     nlConversationRealtimeInstructionsV1,
+    nlTranscriptionSteerV1,
   ].map((entry) => [key(entry.name, entry.targetLanguage, entry.version), entry])
 );
 
@@ -47,4 +49,9 @@ export function getPrompt(name: string, language: string, version: number): Prom
   const entry = promptRegistry[k];
   if (!entry) throw new Error(`Prompt not found: ${k}`);
   return entry;
+}
+
+/** Like getPrompt but returns null instead of throwing when absent. */
+export function getPromptIfExists(name: string, language: string, version: number): PromptEntry | null {
+  return promptRegistry[key(name, language, version)] ?? null;
 }

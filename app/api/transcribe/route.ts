@@ -4,8 +4,8 @@ import { badRequest } from "@/app/_lib/api";
 import { AUDIO_MAX_BASE64_BYTES } from "@/lib/limits";
 import { fetchWithTimeout } from "@/lib/providers/http";
 import { errorEnvelope } from "@/lib/errors";
-import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { MODELS } from "@/lib/providers/models";
+import { resolveTranscriptionLanguage, transcriptionSteerPrompt } from "@/lib/providers/transcription";
 
 // Per-blob byte ceiling that matches AUDIO_MAX_BASE64_BYTES once decoded
 // from base64. Base64 encodes 3 bytes per 4 characters, so the raw upload
@@ -31,16 +31,17 @@ export const POST = withApiAuth(async (request) => {
     return badRequest("audio_too_large", "Audio upload is too long. Please record a shorter clip.");
   }
 
-  // BCP-47-style two-letter codes only; falls back to the product default.
-  const requestedLanguage = formData.get("language");
-  const language = typeof requestedLanguage === "string" && /^[a-z]{2}$/.test(requestedLanguage)
-    ? requestedLanguage
-    : DEFAULT_LANGUAGE_ID;
+  const language = resolveTranscriptionLanguage(formData.get("language"));
 
   const outgoing = new FormData();
   outgoing.append("file", audio, "audio.webm");
   outgoing.append("model", MODELS.openaiTranscription);
   outgoing.append("language", language);
+  // Bias the transcription model toward the target language. The `language`
+  // param alone is underweighted for short clips and drifts to a close language
+  // (Dutch → Afrikaans); a representative steering prompt disambiguates.
+  const steer = transcriptionSteerPrompt(language);
+  if (steer) outgoing.append("prompt", steer);
 
   const res = await fetchWithTimeout("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",

@@ -291,7 +291,7 @@ export async function saveLessonSession(
   }
 
   const db = serviceClient();
-  await db.from("lesson_attempts").upsert(
+  const { error } = await db.from("lesson_attempts").upsert(
     {
       id: session.id,
       user_id: session.userId,
@@ -312,6 +312,13 @@ export async function saveLessonSession(
     },
     { onConflict: "id" }
   );
+  // Surface write failures instead of swallowing them. A silently-dropped
+  // upsert here makes startLesson return a session id that was never persisted,
+  // which then surfaces downstream as the misleading "Lesson session not found".
+  if (error) {
+    console.error(`[saveLessonSession] upsert failed for session ${session.id}: ${error.message}`, error);
+    throw new Error(`Failed to save lesson session: ${error.message}`);
+  }
 }
 
 /** Record a single step attempt (or append to JSON store if flag is off). */

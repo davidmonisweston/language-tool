@@ -53,6 +53,8 @@ const CHECKS: Check[] = [
       // Cron routes run server-side under a shared secret, not a user session,
       // so they legitimately need the service-role client.
       "app/api/cron/purge-audio/route.ts",
+      // Unit test mocks serviceClient to exercise saveLessonSession's error path.
+      "lib/store-save-session.test.ts",
     ],
   },
   {

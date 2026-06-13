@@ -167,7 +167,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
 
   const db = serviceClient();
 
-  const [{ data: lessonAttempts }, { data: stepAttempts }, { data: profile }] =
+  const [lessonAttemptsRes, stepAttemptsRes, profileRes] =
     await Promise.all([
       db
         .from("lesson_attempts")
@@ -185,6 +185,15 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
         .eq("id", userId)
         .single(),
     ]);
+
+  // Log read failures so a degraded (empty) state is diagnosable — but don't
+  // throw: a transient read error should degrade, not 500 every page. A failed
+  // lesson_attempts read would otherwise silently look like "no sessions".
+  if (lessonAttemptsRes.error) console.error(`[getAppStateForUser] lesson_attempts read error: ${lessonAttemptsRes.error.message}`);
+  if (stepAttemptsRes.error) console.error(`[getAppStateForUser] step_attempts read error: ${stepAttemptsRes.error.message}`);
+  const lessonAttempts = lessonAttemptsRes.data;
+  const stepAttempts = stepAttemptsRes.data;
+  const profile = profileRes.data;
 
   const lessonSessions: LessonSession[] = ((lessonAttempts ?? []) as LessonAttemptRow[]).map(
     (row) => ({
@@ -291,7 +300,7 @@ export async function saveLessonSession(
   }
 
   const db = serviceClient();
-  await db.from("lesson_attempts").upsert(
+  const { error } = await db.from("lesson_attempts").upsert(
     {
       id: session.id,
       user_id: session.userId,
@@ -312,6 +321,10 @@ export async function saveLessonSession(
     },
     { onConflict: "id" }
   );
+  // Log (don't throw) so a dropped write is diagnosable: a swallowed upsert
+  // error here is what makes startLesson return a session id that was never
+  // persisted, surfacing later as the misleading "Lesson session not found".
+  if (error) console.error(`[saveLessonSession] upsert error for session ${session.id}: ${error.message}`);
 }
 
 /** Record a single step attempt (or append to JSON store if flag is off). */

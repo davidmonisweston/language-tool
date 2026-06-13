@@ -13,7 +13,29 @@ export interface DashboardData {
   skillBalance: { reading: number; listening: number; speaking: number; writing: number };
   canDoStatements: CanDoStatement[];
   activeSession: LessonSession | null;
+  /** Plain-language context for the active session so the dashboard can say
+   *  exactly where the learner left off (lesson title + step progress). */
+  activeLesson: { title: string; currentStep: number; totalSteps: number } | null;
   nextExercise: NextExercise | null;
+}
+
+/**
+ * The single active session to resume for a user: the most-progressed one
+ * (highest step index), ties broken by most-recently created. Returns null if
+ * none. The dashboard ("resume where you left off") and startLesson both use
+ * this, so they always agree on which session is "active" — avoiding the split
+ * where the dashboard hid review sessions that startLesson would still resume.
+ */
+function pickActiveSession(state: AppState, userId: string): LessonSession | null {
+  const actives = state.lessonSessions.filter(
+    (s) => s.userId === userId && s.state === "active"
+  );
+  if (actives.length === 0) return null;
+  return actives.reduce((best, s) => {
+    if (s.currentStepIndex > best.currentStepIndex) return s;
+    if (s.currentStepIndex === best.currentStepIndex && s.createdAt > best.createdAt) return s;
+    return best;
+  });
 }
 
 export function normalize(text: string) {
@@ -1097,7 +1119,6 @@ function lessonReadiness(userBand: CEFRBand, lesson: Lesson, userOverride: boole
 export function computeDashboard(state: AppState, userId: string): DashboardData {
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error("User not found.");
-  const done = completedLessonIds(state, userId);
   const dueSchedules = state.reviewSchedules.filter((item) => new Date(item.dueAt).getTime() <= Date.now());
   const dueReviews = dueSchedules.length;
   const dueItemTexts = dueSchedules
@@ -1111,9 +1132,23 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
     speaking: state.lessons.filter((lesson) => lesson.targetSkills.includes("speaking")).length,
     writing: state.lessons.filter((lesson) => lesson.targetSkills.includes("writing")).length
   };
-  const activeSession = state.lessonSessions.find(
-    (session) => session.userId === userId && session.state === "active" && !done.has(session.lessonId)
-  ) ?? null;
+  const activeSession = pickActiveSession(state, userId);
+  let activeLesson: DashboardData["activeLesson"] = null;
+  if (activeSession) {
+    const lesson = state.lessons.find((l) => l.id === activeSession.lessonId);
+    if (lesson) {
+      // Count only resolvable exercises — the same denominator getSessionView /
+      // the player use — so "Step 5 / 7" can't disagree with the real playable
+      // step count when an exerciseId is dangling.
+      const exerciseIds = new Set(state.exercises.map((e) => e.id));
+      const totalSteps = lesson.exerciseIds.filter((id) => exerciseIds.has(id)).length;
+      activeLesson = {
+        title: lesson.title,
+        currentStep: Math.min(activeSession.currentStepIndex + 1, Math.max(totalSteps, 1)),
+        totalSteps,
+      };
+    }
+  }
 
   let nextExercise: NextExercise | null = null;
   try {
@@ -1136,6 +1171,7 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
     skillBalance,
     canDoStatements: state.canDoStatements,
     activeSession,
+    activeLesson,
     nextExercise,
   };
 }
@@ -1662,14 +1698,24 @@ export function pickNextLesson(
 
 export async function startLesson(userId: string, lessonId: string | null = null, opts: { sessionId?: string } = {}) {
   const state = await getAppStateForUser(userId);
-  const active = state.lessonSessions.find((session) => session.userId === userId && session.state === "active");
+  // Same definition of "the active session" the dashboard uses, so resume and
+  // "resume where you left off" never disagree. A review session's lessonId is a
+  // previously-completed lesson, so this intentionally does NOT gate on
+  // completion — gating there made /lessons/current recreate the session on
+  // every refresh and the lesson never advanced.
+  const active = pickActiveSession(state, userId);
   if (active) {
-    // Always resume an in-progress session when no specific lesson is requested.
-    // A review session's lessonId is a previously-completed lesson, so gating
-    // resume on "lesson not yet completed" made /lessons/current abandon and
-    // recreate the session on every refresh — the lesson never advanced past
-    // its first step, and orphaned "active" sessions piled up.
     if (!lessonId) {
+      // Enforce at-most-one active session: complete any other stale active
+      // sessions (orphans from earlier abandons) so resume stays deterministic
+      // and they don't accumulate.
+      for (const stale of state.lessonSessions) {
+        if (stale.userId === userId && stale.state === "active" && stale.id !== active.id) {
+          stale.state = "completed";
+          stale.updatedAt = new Date().toISOString();
+          await saveLessonSession(stale, { organisationId: null, cohortId: null });
+        }
+      }
       return { resumed: true, sessionId: active.id, lessonId: active.lessonId };
     }
     active.state = "completed";
@@ -1726,10 +1772,20 @@ export async function getSessionView(sessionId: string, userId: string) {
   const exercises = lesson.exerciseIds
     .map((exerciseId) => state.exercises.find((entry) => entry.id === exerciseId))
     .filter((entry): entry is Exercise => Boolean(entry));
-  const currentExercise = exercises[session.currentStepIndex];
+  // Clamp the step index defensively: if lesson content shrank under an
+  // in-flight session, an out-of-range index would make the player dereference
+  // an undefined exercise and crash. Clamp for display; the player reads
+  // currentStepIndex from this session object.
+  const safeStepIndex = exercises.length > 0
+    ? Math.min(Math.max(session.currentStepIndex, 0), exercises.length - 1)
+    : 0;
+  const safeSession = safeStepIndex === session.currentStepIndex
+    ? session
+    : { ...session, currentStepIndex: safeStepIndex };
+  const currentExercise = exercises[safeStepIndex];
   const targetItemIds = new Set(exercises.flatMap((e) => e.targetItemIds));
   const languageItems = state.languageItems.filter((item) => targetItemIds.has(item.id));
-  return { session, lesson, exercises, currentExercise, requiredOrder: CANONICAL_LESSON_STEP_ORDER, languageItems };
+  return { session: safeSession, lesson, exercises, currentExercise, requiredOrder: CANONICAL_LESSON_STEP_ORDER, languageItems };
 }
 
 export async function submitLessonAttempt(

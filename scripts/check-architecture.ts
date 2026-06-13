@@ -58,9 +58,9 @@ const CHECKS: Check[] = [
   {
     id: "no_mutations_in_page_render",
     description:
-      "Page components (app/**/page.tsx) must not call lesson mutation/orchestration functions (startLesson, advanceLesson, saveLessonSession, recordStepAttempt, upsertUserPreferences, submitLessonAttempt). A render (GET) must be an idempotent read — starting/advancing a lesson is a command that belongs in a route handler (app/api/**) or a server action, triggered by user action. Regression source: /lessons/current ran startLesson() on every render, recreating sessions at step 0 and racing read-after-write. Use the POST /api/lessons/start → /lessons/<sessionId> pattern (StartLessonButton).",
+      "Render components (app/**/{page,layout,template}.tsx) must not call lesson mutation/orchestration functions (startLesson, advanceLesson, saveLessonSession, recordStepAttempt, upsertUserPreferences, submitLessonAttempt). A render (GET) must be an idempotent read — starting/advancing a lesson is a command that belongs in a route handler (app/api/**) or a server action, triggered by user action. Regression source: /lessons/current ran startLesson() on every render, recreating sessions at step 0 and racing read-after-write. Use the POST /api/lessons/start → /lessons/<sessionId> pattern (StartLessonButton). Heuristic: this is a name-only line scan — it can be evaded by aliasing an import and does not inspect server components imported by a render. It is a backstop, not a proof.",
     pattern: "\\b(startLesson|advanceLesson|saveLessonSession|recordStepAttempt|upsertUserPreferences|submitLessonAttempt)\\b",
-    globs: ["app/**/page.tsx"],
+    globs: ["app/**/page.tsx", "app/**/layout.tsx", "app/**/template.tsx"],
     allowList: [],
   },
   {

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { t } from "@/lib/i18n/t";
 
 type Props = {
   lessonId?: string;
@@ -13,9 +14,11 @@ type Props = {
 export function StartLessonButton({ lessonId, label, className, style }: Props = {}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function handleStart() {
     setBusy(true);
+    setFailed(false);
     try {
       const response = await fetch("/api/lessons/start", {
         method: "POST",
@@ -28,13 +31,21 @@ export function StartLessonButton({ lessonId, label, className, style }: Props =
       // the POST above, so rendering /lessons/<id> is a pure read by id.
       router.push(`/lessons/${data.sessionId}`);
     } catch {
-      setBusy(false); // re-enable so the user can retry
+      setBusy(false);
+      setFailed(true); // surface the failure instead of a silent dead button
     }
   }
 
   return (
-    <button className={className ?? "button"} style={style} onClick={handleStart} disabled={busy}>
-      {busy ? "Starting..." : (label ?? "Start next lesson")}
-    </button>
+    <span style={{ display: "inline-flex", flexDirection: "column", gap: 4 }}>
+      <button className={className ?? "button"} style={style} onClick={handleStart} disabled={busy}>
+        {busy ? t("common.starting") : (label ?? t("dashboard.startNextLesson"))}
+      </button>
+      {failed ? (
+        <span className="small" role="alert" style={{ color: "var(--danger)" }}>
+          {t("common.startError")}
+        </span>
+      ) : null}
+    </span>
   );
 }

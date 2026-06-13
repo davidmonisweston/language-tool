@@ -324,14 +324,16 @@ describe("computeDashboard — active session", () => {
     expect(result.activeSession!.id).toBe("s-active");
   });
 
-  it("activeSession is null when the only session for that lesson is completed", () => {
-    // A completed session for l1 means done.has(l1) is true; an active session
-    // for l1 is therefore excluded (it covers the same lessonId as a completed one)
+  it("activeSession surfaces an active session even when its lesson was previously completed", () => {
+    // Reconciled with startLesson: any active session is resumable. A review
+    // session's lessonId is an already-completed lesson, so the old behavior
+    // (excluding it) is exactly what made the dashboard and startLesson disagree
+    // and left "Done" looping. The dashboard must now offer to resume it.
     const completedSession = makeStubSession("s-done", "l1", { state: "completed" });
     const activeForSameLesson = makeStubSession("s-active", "l1", { state: "active" });
     const state = makeDashboardState({ sessions: [completedSession, activeForSameLesson] });
     const result = computeDashboard(state, DEMO_USER_ID);
-    expect(result.activeSession).toBeNull();
+    expect(result.activeSession?.id).toBe("s-active");
   });
 });
 

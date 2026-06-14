@@ -17,6 +17,13 @@ export const BILLABLE_OPERATIONS = {
   // Standalone speech-to-text (OpenAI transcription) for the spoken-answer flow —
   // distinct from CONVERSATION_TURN, which bundles audio I/O.
   TRANSCRIPTION: "transcription",
+  // Admin/CI batch sense-check scripts (scripts/sense-check-*.ts). These write
+  // billable_usage rows with no user_id and are NEVER cap-enforced — they run
+  // outside any learner request, so there is no user to cap. The constants exist
+  // only so the `operation` column stays canonical and typo-proof for admin
+  // reporting, like every other writer.
+  SENSE_CHECK: "sense_check",
+  SENSE_CHECK_SCENARIO: "sense_check_scenario",
 } as const;
 
 export type BillableOperation =

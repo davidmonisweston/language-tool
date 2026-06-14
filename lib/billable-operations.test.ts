@@ -40,6 +40,11 @@ describe("BILLABLE_OPERATIONS — wire format", () => {
   it("conversation_realtime_session is the string for WebRTC session billing rows", () => {
     expect(BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION).toBe("conversation_realtime_session");
   });
+
+  it("sense_check / sense_check_scenario are the strings for the admin sense-check scripts", () => {
+    expect(BILLABLE_OPERATIONS.SENSE_CHECK).toBe("sense_check");
+    expect(BILLABLE_OPERATIONS.SENSE_CHECK_SCENARIO).toBe("sense_check_scenario");
+  });
 });
 
 describe("BillableOperation type", () => {

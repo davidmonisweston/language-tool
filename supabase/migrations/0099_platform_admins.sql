@@ -22,7 +22,10 @@ alter table platform_admins enable row level security;
 -- service_role only — authenticated/anon get nothing.
 grant select, insert, update, delete on public.platform_admins to service_role;
 
--- Seed the initial platform admin so /admin remains accessible after deploy.
+-- Seed the initial platform admin(s) so /admin remains accessible after deploy.
 insert into platform_admins (user_id)
-  select id from profiles where email = 'david.weston@purposefulventures.org'
+  select id from profiles where email in (
+    'davidaweston@gmail.com',                 -- primary admin login
+    'david.weston@purposefulventures.org'     -- secondary
+  )
   on conflict (user_id) do nothing;

@@ -620,7 +620,7 @@ const chapterSeed: LessonSeed[] = [
         }
       },
       focus_on_form: { prompt: "Gebruik 'ik vind dat' + bijzin: 'Ik vind dat winkels langer ___.' Kies het juiste werkwoord voor achteraan in de bijzin.", outputs: ["open moeten blijven", "openblijven", "open blijven", "open moeten zijn"], hint: "Na 'ik vind dat' staat het werkwoord achteraan in de bijzin." },
-      controlled_practice: { prompt: "Frame deze bewering als een mening met 'volgens mij': 'Scholen moeten gratis zijn.'", outputs: ["volgens mij moeten scholen gratis zijn", "volgens mij zijn scholen", "volgens mij"], hint: "Zet 'Volgens mij' voor de claim en pas eventueel de woordvolgorde aan." },
+      controlled_practice: { prompt: "Frame deze bewering als een mening met 'volgens mij': 'Scholen moeten gratis zijn.'", outputs: ["volgens mij moeten scholen gratis zijn"], hint: "Zet 'Volgens mij' voor de claim en pas eventueel de woordvolgorde aan." },
       production: { prompt: "Spreek of schrijf twee samenhangende opiniezinnen over een onderwerp dat jou interesseert. Gebruik een opiniefrase en een reden.", outputs: ["ik vind", "volgens mij", "want", "omdat", "naar mijn mening", "ik denk dat"], hint: "Opiniefrase + claim + reden (want/omdat)." },
       transfer: { prompt: "Spreek of schrijf een reactie op Ravi's post: geef jouw eigen mening over winkelsluitingstijden of een ander onderwerp, in 2–3 zinnen.", outputs: ["ik vind", "ik denk", "want", "maar", "naar mijn mening", "volgens mij"], hint: "Gebruik een andere opiniefrase dan Ravi.", requiredTerms: ["ik vind", "want"] },
       reflection: { prompt: "Schrijf één mening over iets in jouw leven met een opiniefrase.", outputs: [""] }
@@ -1041,7 +1041,7 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     focusPrompt: "Gebruik 'u moet ... vóór ...' in een zin over een deadline.",
     focusOutputs: ["u moet", "vóór"],
     practicePrompt: "Vul in: '___ uw paspoort mee naar de balie.' (meenemen, beleefde opdrachtvorm)",
-    practiceOutputs: ["Neem"]
+    practiceOutputs: ["Neem", "Neemt u"]
   },
   "b1-ch-11": {
     passageType: "article",
@@ -1109,8 +1109,8 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     retrievalOutputs: ["duurzaam", "zonnepanelen", "fietsen", "hernieuwbaar"],
     noticingPrompt: "Schrijf de drie eisen die de bewoners stellen aan de gemeente.",
     noticingOutputs: ["zonnepanelen", "fietsinfrastructuur", "groen", "bomen"],
-    focusPrompt: "Gebruik 'meer ... dan': schrijf een vergelijkende zin over duurzaamheid.",
-    focusOutputs: ["meer", "dan", "meer duurzaam dan"],
+    focusPrompt: "Gebruik de vergrotende trap met 'dan': schrijf een vergelijkende zin over duurzaamheid (bijv. '... is duurzamer dan ...').",
+    focusOutputs: ["duurzamer", "dan", "duurzamer dan"],
     practicePrompt: "Vul in: 'Een ___ wijk is beter voor het milieu en voor iedereen.' (duurzaam, juiste vorm)",
     practiceOutputs: ["duurzame"]
   },

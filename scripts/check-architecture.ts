@@ -31,7 +31,42 @@ interface Check {
   allowList?: string[];
 }
 
+// ── AI-call surface ───────────────────────────────────────────────────────────
+// Every call to a paid AI model MUST be recorded in billable_usage. We make that
+// a structural property (not a per-author habit) by confining raw AI provider
+// endpoints to a tiny, audited set of files:
+//   • the adapter layer (pure transport) — its provider-layer consumers in
+//     lib/providers/*.ts always writeBillableUsage(), which the cap check then
+//     forces to also enforceCaps();
+//   • a few sites where the call and the billing write co-locate (realtime
+//     session + transcribe routes, and the admin sense-check scripts).
+// A raw AI call ANYWHERE else fails arch-check — the author must route it through
+// an adapter or consciously add it here, which surfaces the "did you log it?"
+// question in review. Endpoints: Anthropic, OpenAI (incl. realtime), Azure Speech.
+const AI_ENDPOINT_PATTERN = "api\\.anthropic\\.com|api\\.openai\\.com|speech\\.microsoft\\.com";
+const AI_ADAPTER_SITES = [
+  "lib/providers/adapters/anthropic.ts",
+  "lib/providers/adapters/azure-speech.ts",
+  "lib/providers/adapters/openai.ts",
+];
+// Non-adapter call sites: here the AI call and the billable_usage write live in
+// the same file, so they additionally must log (enforced below).
+const AI_DIRECT_CALL_SITES = [
+  "app/api/conversation/session/route.ts",
+  "app/api/transcribe/route.ts",
+  "scripts/sense-check-exercises.ts",
+  "scripts/sense-check-scenarios.ts",
+];
+
 const CHECKS: Check[] = [
+  {
+    id: "ai_calls_confined_to_logged_sites",
+    description:
+      "AI provider endpoints (Anthropic/OpenAI/Azure Speech) may only be called from the adapter layer (lib/providers/adapters/**, whose provider consumers log + cap) or an explicitly-listed logged site (realtime-session + transcribe routes, sense-check scripts). A raw AI call anywhere else would bypass billable_usage logging — route it through an adapter or add it to AI_DIRECT_CALL_SITES with a billing write.",
+    pattern: AI_ENDPOINT_PATTERN,
+    globs: ["lib/**/*.ts", "app/**/*.ts", "app/**/*.tsx", "scripts/**/*.ts", "components/**/*.tsx"],
+    allowList: [...AI_ADAPTER_SITES, ...AI_DIRECT_CALL_SITES],
+  },
   {
     id: "no_service_client_outside_allowed",
     description:
@@ -276,6 +311,34 @@ const AUTH_EXEMPT = new Set(
   if (missing.length > 0) {
     console.error(`\narch-check FAIL [billable_writes_require_cap]: every function that records billable usage must also call enforceCaps (the cap chokepoint), so a paid op cannot run uncapped — and one capped function must not mask an uncapped sibling.`);
     for (const m of missing) console.error(`  ${m}: a function records billable usage without enforceCaps`);
+    failures++;
+  }
+}
+
+// The converse of the boundary check above: every NON-adapter AI call site (where
+// the call and the billing write co-locate) must actually write billable usage.
+// Adapters are exempt — they are pure transport and their provider-layer consumer
+// logs. Together with ai_calls_confined_to_logged_sites and billable_writes_require_cap
+// this closes the loop: an AI call is logged, and a logged op is capped.
+{
+  const missing: string[] = [];
+  for (const rel of AI_DIRECT_CALL_SITES) {
+    const file = path.resolve(ROOT, rel);
+    let contents: string;
+    try {
+      contents = readFileSync(file, "utf-8");
+    } catch {
+      // A listed site that no longer exists is itself a drift worth flagging.
+      missing.push(`${rel} (listed AI call site is missing)`);
+      continue;
+    }
+    if (!/\b(writeBillableUsage|recordSenseCheckUsage)\b/.test(contents)) {
+      missing.push(`${rel}: makes an AI call but never records billable usage`);
+    }
+  }
+  if (missing.length > 0) {
+    console.error(`\narch-check FAIL [ai_call_sites_must_log]: every non-adapter AI call site must write billable_usage (via writeBillableUsage / recordSenseCheckUsage) in the same file, so no paid AI call goes unlogged.`);
+    for (const m of missing) console.error(`  ${m}`);
     failures++;
   }
 }

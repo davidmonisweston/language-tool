@@ -15,10 +15,9 @@ export const settings = {
   timezoneLabel: "Timezone",
   interfaceLanguageLabel: "Interface language",
 
-  // Locale option labels (values stay as BCP-47 tags)
+  // Locale option labels (values stay as BCP-47 tags). Only locales in
+  // SUPPORTED_LOCALES are offered; add a label here when a locale ships.
   localeEnGb: "English (UK)",
-  localeEnUs: "English (US)",
-  localeNlNl: "Nederlands",
 
   // Deletion section
   deletionSuccess: "Your deletion request has been received. We will process it within 30 days.",

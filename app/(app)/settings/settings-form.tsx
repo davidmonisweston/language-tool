@@ -9,6 +9,7 @@ import {
 } from "./actions";
 import type { Profile } from "@/lib/types";
 import { useTranslations } from "next-intl";
+import { SUPPORTED_LOCALES } from "@/lib/i18n/locales";
 
 const TIMEZONES = [
   "Europe/London",
@@ -26,11 +27,10 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   const initialState: SettingsFormState = {};
   const [state, formAction, pending] = useActionState(updateProfileAction, initialState);
 
-  const LOCALES = [
-    { value: "en-GB", label: t("localeEnGb") },
-    { value: "en-US", label: t("localeEnUs") },
-    { value: "nl-NL", label: t("localeNlNl") },
-  ];
+  // Only offer locales that actually have a catalog (no false promises). Grows
+  // automatically as locales are added to SUPPORTED_LOCALES + messages/<locale>/.
+  const LOCALE_LABELS: Record<string, string> = { "en-GB": t("localeEnGb") };
+  const LOCALES = SUPPORTED_LOCALES.map((value) => ({ value, label: LOCALE_LABELS[value] ?? value }));
 
   return (
     <form action={formAction} className="settings-form">

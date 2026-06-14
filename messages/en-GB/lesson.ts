@@ -68,8 +68,6 @@ export const lesson = {
     yourAnswer: "Your answer",
     fillBlankSingular: "Fill the blank",
     fillBlankPlural: "Fill the blanks",
-    fillInTheForm: "Fill in the form",
-    fillInTheBlanks: "Fill in the blanks",
     blankLabel: "Blank {n, number}",
     formAriaLabel: "Fill in the form",
     blanksAriaLabel: "Fill in the blanks",
@@ -143,7 +141,6 @@ export const lesson = {
     fluencyLabel: "Fluency: ",
     completenessLabel: "Completeness: ",
     overallLabel: "Overall: ",
-    scoreOf100: "{score, number}/100",
     explainThis: "Explain this",
     explaining: "Explaining...",
     explainWhy: "Explain why this was marked wrong.",
@@ -164,7 +161,6 @@ export const lesson = {
     skipAndContinue: "Skip and continue",
     continue: "Continue",
     completeLesson: "Complete lesson",
-    continueButton: "Continue",
   },
   noticing: {
     referenceExchange: "Reference exchange",
@@ -175,8 +171,7 @@ export const lesson = {
     originalTask: "Original task",
   },
   recall: {
-    howWellRecalledPrefix: "How well did you recall ",
-    howWellRecalledSuffix: "?",
+    howWellRecalledKnown: "How well did you recall <strong>{target}</strong>?",
     howWellRecalledUnknown: "How well did you recall it?",
   },
 } as const;

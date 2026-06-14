@@ -1,10 +1,12 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { updateProfile } from "@/lib/auth/profile";
 import { requestDataDeletion, getActiveDeletionRequest } from "@/lib/auth/deletion";
 import { revalidatePath } from "next/cache";
 import { sendDeletionAlert } from "@/lib/email/send";
+import { isSupportedLocale } from "@/lib/i18n/locales";
 
 export type SettingsFormState = { error?: string; success?: string };
 
@@ -22,6 +24,13 @@ export async function updateProfileAction(
 
   const result = await updateProfile(user.id, { display_name, timezone, ui_locale });
   if (!result) return { error: "Could not save your changes. Please try again." };
+
+  // Drive next-intl: persist the chosen locale to the `locale` cookie the
+  // request config reads. Only set it for a supported locale so an unknown
+  // value can't strand the UI on a missing catalog (it falls back to en-GB).
+  if (isSupportedLocale(ui_locale)) {
+    (await cookies()).set("locale", ui_locale, { path: "/", maxAge: 60 * 60 * 24 * 365 });
+  }
 
   revalidatePath("/settings");
   return { success: "Profile updated." };

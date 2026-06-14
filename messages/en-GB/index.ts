@@ -16,7 +16,6 @@ import { placement } from "./placement";
 import { settings } from "./settings";
 import { lesson } from "./lesson";
 import { conversation } from "./conversation";
-import { errors } from "./errors";
 import { chunkReview } from "./chunkReview";
 import { repair } from "./repair";
 import { practiceRoom } from "./practiceRoom";
@@ -36,7 +35,6 @@ export const messages = {
   settings,
   lesson,
   conversation,
-  errors,
   chunkReview,
   repair,
   practiceRoom,

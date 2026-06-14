@@ -25,6 +25,6 @@ Enforcement: the regex ratchet is replaced by an **AST lint**, `i18next/no-liter
 ## Consequences
 
 - Plural/interpolation correctness and key type-safety are now structural, not conventions.
-- Enforcement is AST-based: hardcoded user-facing strings (including the `{…}`/attribute cases the regex missed) fail CI. It does not scan non-JSX sites (thrown/toast/API error strings); those route through error codes + the `errors` namespace by convention.
+- Enforcement is AST-based and catches hardcoded JSX text, inline `{…}` string/ternary literals, and the four user-facing attributes — the cases the old regex missed. **Known boundaries** (not closed): a string first assigned to a variable/object and then rendered (`const x = "…"; {x}`) is not tracked, and non-JSX sites are not scanned at all — thrown/toast strings and **server-action / API error strings** (e.g. in `app/(app)/settings/actions.ts`, `app/(auth)/actions.ts`) are currently hardcoded English and **not yet internationalised**. Internationalising those (return codes + a client-side map) is deferred follow-up, not done here.
 - One new runtime dependency (`next-intl`) and the i18n lint dependencies; the root layout becomes `async` to read the locale.
 - UI locale (`messages/`, next-intl) and target language (`lib/languages.ts`, ADR-010) are documented as separate concerns in `docs/ARCHITECTURE.md`.

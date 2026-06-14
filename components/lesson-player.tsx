@@ -1824,8 +1824,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                 if (ratingConfig.mode === "recall") {
                   const target = recallTarget(currentExercise.targetItemIds, languageItems);
                   questionNode = target
-                    ? <>{t("recall.howWellRecalledPrefix")}<strong>{target}</strong>{t("recall.howWellRecalledSuffix")}</>
-                    : <>{t("recall.howWellRecalledUnknown")}</>;
+                    ? t.rich("recall.howWellRecalledKnown", { target, strong: (chunks) => <strong>{chunks}</strong> })
+                    : t("recall.howWellRecalledUnknown");
                 } else {
                   questionNode = ratingConfig.questionTemplate;
                 }

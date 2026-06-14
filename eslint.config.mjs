@@ -10,6 +10,7 @@ export default [
       "research/**",
       "supabase/**",
       "public/**",
+      ".claude/**",
       "*.cjs",
     ],
   },
@@ -81,7 +82,7 @@ export default [
           words: {
             exclude: [
               /^[\p{P}\p{S}\p{N}\s]+$/u, // glyphs/symbols/numbers/punctuation/whitespace only (→ ✓ ✗ ▶ 🔊 · ♪, "100")
-              /^[A-Z0-9_-]+$/, // SCREAMING_CASE / acronyms / codes (GBP, CEFR, A1, A2, B1)
+              /^[A-C][12]$/, // CEFR band codes (A1, A2, B1, B2, C1, C2) — scoped, not a blanket all-caps pass
               /^var\(.+\)$/, // CSS custom-property values
               /^(2-digit|numeric|long|short|medium|full|narrow|none)$/, // Intl format tokens
             ],

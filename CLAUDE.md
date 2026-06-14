@@ -30,7 +30,9 @@ How to add/migrate strings:
 - Use **ICU** for anything dynamic: plurals `{count, plural, one{# item} other{# items}}`, and number interpolation `{n, number}` (a bare `{n}` is typed as `string` and won't accept a number). Don't assemble plurals/word-order in JSX.
 - Decorative glyphs (→ ✓ 🔊), CSS values, codes (A1/GBP), and dynamic data stay in JSX — they are not translatable copy.
 
-Enforcement is an **AST lint** (`i18next/no-literal-string` in `eslint.config.mjs`, scoped to `app/**`+`components/**` `.tsx`), at **error** level in `npm run check`. Any hardcoded user-facing JSX text, or a hardcoded `placeholder`/`aria-label`/`alt`/`title`, fails CI. Route **all** of a file's user-facing strings through next-intl, not just some. The only legitimate escape hatch is target-language **learning content** rendered in a component (e.g. Dutch email-header labels), via a scoped `eslint-disable i18next/no-literal-string` with a reason.
+Enforcement is an **AST lint** (`i18next/no-literal-string` in `eslint.config.mjs`, scoped to `app/**`+`components/**` `.tsx`), at **error** level in `npm run check`. Hardcoded JSX text, inline `{…}` string/ternary literals, and a hardcoded `placeholder`/`aria-label`/`alt`/`title` all fail CI. Route **all** of a file's user-facing strings through next-intl, not just some. The only legitimate escape hatch is target-language **learning content** rendered in a component (e.g. Dutch email-header labels), via a scoped `eslint-disable i18next/no-literal-string` with a reason.
+
+What the lint does **not** catch (so don't rely on it there): a string hoisted to a variable/object before rendering (`const x = "…"; {x}`), and any non-JSX site — thrown/`toast`/`setError` strings and **server-action / API error strings** (those are still hardcoded English and not yet internationalised). Put user-facing copy directly through `t()` at the JSX site, not via an intermediate variable.
 
 en-GB is currently the only catalog. Adding a real second UI locale is a content task: add a sibling `messages/<locale>/` directory and switch `request.ts` to import by locale — no component changes.
 

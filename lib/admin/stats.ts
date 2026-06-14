@@ -200,13 +200,15 @@ export type AdminStats = {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 export async function checkIsAdmin(userId: string): Promise<boolean> {
+  // Platform staff only — NOT organisation owners/admins. /admin renders GLOBAL,
+  // cross-tenant stats, so org membership must never grant access (that was a
+  // cross-tenant PII leak). Fails closed: if platform_admins is unreadable
+  // (e.g. migration not yet applied), no one is admin.
   const db = serviceClient();
   const { data } = await db
-    .from("organisation_memberships")
-    .select("id")
+    .from("platform_admins")
+    .select("user_id")
     .eq("user_id", userId)
-    .in("role", ["owner", "admin"])
-    .eq("status", "active")
     .limit(1);
   return (data?.length ?? 0) > 0;
 }

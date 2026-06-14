@@ -7,6 +7,7 @@
 import { initialState } from "@/lib/data";
 import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
+import { extractClozeTemplate } from "@/lib/markdown";
 import type { Strand } from "@/lib/logic";
 import { CANONICAL_LESSON_STEP_ORDER, SCENARIO_ATTEMPT_STEP_ORDER } from "@/lib/types";
 import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Misconception, Skill, ScenarioChunk, Scenario } from "@/lib/types";
@@ -183,6 +184,47 @@ export function checkViolations(
         lessonId: ex.lessonId,
         exerciseId: ex.id,
         detail: `expectedOutputs offer an optional slot filled by multiple uncued words [${[...ambiguous].join(", ")}] — one accepted form omits it and the prompt asks for none of them. A transform has one answer: pick the faithful rewrite and drop the arbitrary lexical choices. Prompt: "${ex.prompt}"`,
+      });
+    }
+  }
+
+  // Rule v1-7: an exact-scored fill-the-blank ("cloze") must be PASSABLE. The
+  // player reconstructs the learner's answer as the whole sentence (the fixed
+  // template parts + what they typed in the blanks) and exact-mode grading
+  // compares that full string to expectedOutputs (variant/allowedVariants are
+  // ignored in exact mode — see evaluateExerciseDeterministically). So if the
+  // author wrote expectedOutputs as just the blank-fill word, the reconstructed
+  // sentence can NEVER equal it and the exercise is unpassable. Real case:
+  // "Complete the sentence: Het _____ me heel goed hier." with
+  // expectedOutputs ["bevalt"] — the graded input is "Het bevalt me heel goed
+  // hier.", which never equals "bevalt".
+  //
+  // We mirror the player's own cloze detection (extractClozeTemplate +
+  // read_write interaction) and require the model answer to contain the fixed
+  // template parts in order — i.e. be the full sentence. Fix: write the full
+  // sentence in expectedOutputs, or use scoringMode "variant".
+  const clozeNorm = (text: string) => answerTokens(text).join(" ");
+  for (const ex of exercises) {
+    if (ex.scoringMode !== "exact") continue;
+    if ((ex.interactionMode ?? "read_write") !== "read_write") continue;
+    const template = extractClozeTemplate(ex.prompt);
+    if (template.length < 2) continue; // not a cloze
+    const fixedParts = template.map(clozeNorm).filter((p) => p.length > 0);
+    if (fixedParts.length === 0) continue; // bare blank, nothing fixed to match
+    const model = clozeNorm(ex.expectedOutputs[0] ?? "");
+    let cursor = 0;
+    let reachable = true;
+    for (const part of fixedParts) {
+      const idx = model.indexOf(part, cursor);
+      if (idx === -1) { reachable = false; break; }
+      cursor = idx + part.length;
+    }
+    if (!reachable) {
+      violations.push({
+        rule: "exact_cloze_answer_unreachable",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `Exact-scored cloze: expectedOutputs[0] "${ex.expectedOutputs[0] ?? ""}" is the blank-fill, not the full sentence. The player grades the reconstructed sentence "${template.join("___")}" against it, so exact match is impossible and the exercise cannot be passed. Write the full sentence in expectedOutputs (e.g. "${template.join(ex.expectedOutputs[0] ?? "___").trim()}") or use scoringMode "variant". Prompt: "${ex.prompt}"`,
       });
     }
   }

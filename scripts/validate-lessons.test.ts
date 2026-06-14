@@ -130,6 +130,49 @@ describe("checkViolations — rule: transform_optional_slot_variable_filler", ()
   });
 });
 
+describe("checkViolations — rule: exact_cloze_answer_unreachable", () => {
+  const RULE = "exact_cloze_answer_unreachable";
+  const clozePrompt = "Complete the sentence: 'Het _____ me heel goed hier.'";
+
+  it("flags an exact-scored cloze whose expectedOutputs is only the blank-fill", () => {
+    const lesson = makeLesson({ id: "lesson-x", exerciseIds: ["ex-cp"] });
+    const ex = makeExercise({
+      id: "ex-cp", lessonId: "lesson-x", stepType: "controlled_practice",
+      prompt: clozePrompt, expectedOutputs: ["bevalt"], allowedVariants: ["bevalt"], scoringMode: "exact",
+    });
+    const flagged = byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE);
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0].exerciseId).toBe("ex-cp");
+  });
+
+  it("does NOT flag when expectedOutputs is the full reconstructed sentence", () => {
+    const lesson = makeLesson({ id: "lesson-ok", exerciseIds: ["ex-cp"] });
+    const ex = makeExercise({
+      id: "ex-cp", lessonId: "lesson-ok", stepType: "controlled_practice",
+      prompt: clozePrompt, expectedOutputs: ["Het bevalt me heel goed hier."], scoringMode: "exact",
+    });
+    expect(byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE)).toHaveLength(0);
+  });
+
+  it("does NOT flag a variant-scored cloze (substring match makes the word reachable)", () => {
+    const lesson = makeLesson({ id: "lesson-var", exerciseIds: ["ex-cp"] });
+    const ex = makeExercise({
+      id: "ex-cp", lessonId: "lesson-var", stepType: "controlled_practice",
+      prompt: clozePrompt, expectedOutputs: ["bevalt"], allowedVariants: ["bevalt"], scoringMode: "variant",
+    });
+    expect(byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE)).toHaveLength(0);
+  });
+
+  it("does NOT flag a non-cloze exact exercise (no blank in the prompt)", () => {
+    const lesson = makeLesson({ id: "lesson-nb", exerciseIds: ["ex-fof"] });
+    const ex = makeExercise({
+      id: "ex-fof", lessonId: "lesson-nb", stepType: "focus_on_form",
+      prompt: "Translate: I am happy.", expectedOutputs: ["ik ben blij"], scoringMode: "exact",
+    });
+    expect(byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE)).toHaveLength(0);
+  });
+});
+
 describe("checkViolations — rule: comprehension_task_prompt_equals_input_prompt", () => {
   it("reports 1 violation when comprehension_task prompt equals input prompt", () => {
     const sharedPrompt = "Lees de tekst.";

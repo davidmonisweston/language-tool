@@ -1,35 +1,21 @@
 import { withApiAuth } from "@/app/_lib/withApiAuth";
-import {
-  requestDataDeletion,
-  getActiveDeletionRequest,
-} from "@/lib/auth/deletion";
+import { eraseUserAccount } from "@/lib/auth/deletion";
 import { getUserEmail } from "@/lib/auth/profile";
 import { sendDeletionAlert } from "@/lib/email/send";
-import { errorEnvelope } from "@/lib/errors";
 import { NextResponse } from "next/server";
 
 export const POST = withApiAuth(async (_req, { userId }) => {
-  const existing = await getActiveDeletionRequest(userId);
-  if (existing) {
-    return NextResponse.json({ ok: true, alreadyRequested: true });
-  }
+  // Capture the email and fire the admin alert BEFORE erasing — both are gone
+  // once the account is deleted. Alert is best-effort (must not block or throw).
+  const email = await getUserEmail(userId).catch(() => null);
+  sendDeletionAlert({
+    userId,
+    userEmail: email,
+    requestedAt: new Date().toISOString(),
+  }).catch(() => {});
 
-  const ok = await requestDataDeletion(userId);
-  if (!ok) {
-    return NextResponse.json(
-      errorEnvelope("unknown", "Could not submit your request. Please try again."),
-      { status: 500 }
-    );
-  }
+  // Irreversibly erase the account and all associated learner data.
+  await eraseUserAccount(userId);
 
-  // Best-effort admin alert — fire-and-forget, must not block or throw.
-  getUserEmail(userId).then((email) =>
-    sendDeletionAlert({
-      userId,
-      userEmail: email,
-      requestedAt: new Date().toISOString(),
-    }).catch(() => {})
-  ).catch(() => {});
-
-  return NextResponse.json({ ok: true, alreadyRequested: false });
+  return NextResponse.json({ ok: true, deleted: true });
 });

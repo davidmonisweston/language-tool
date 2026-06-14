@@ -76,7 +76,7 @@ export default async function DashboardPage({
       )}
 
       {!dashboard.activeSession && dashboard.dueReviews > 0 && (
-        <div className="continue-banner" style={{ background: "var(--warn-light)", borderColor: "var(--warn)" }}>
+        <div className="continue-banner warn">
           <div className="continue-text">
             <h3>🔄 {t("dueReviews.heading", { count: dashboard.dueReviews })}</h3>
             {dashboard.dueItemTexts && dashboard.dueItemTexts.length > 0 ? (

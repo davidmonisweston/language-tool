@@ -1129,9 +1129,18 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
   if (!user) throw new Error("User not found.");
   const dueSchedules = state.reviewSchedules.filter((item) => new Date(item.dueAt).getTime() <= Date.now());
   const dueReviews = dueSchedules.length;
+  // A due schedule's itemId is either a language item or a scenario chunk —
+  // resolve both to a human-readable phrase. Never surface the raw id (e.g.
+  // "nl.scenario.huisarts.chunk.ik_ben_verkouden"); drop unresolved ones so the
+  // banner shows real phrases and folds the rest into the "+N more" count.
   const dueItemTexts = dueSchedules
-    .slice(0, 3)
-    .map((r) => state.languageItems.find((i) => i.id === r.itemId)?.text ?? r.itemId);
+    .map((r) =>
+      state.languageItems.find((i) => i.id === r.itemId)?.text
+      ?? state.scenarioChunks.find((c) => c.id === r.itemId)?.text
+      ?? null
+    )
+    .filter((text): text is string => text !== null)
+    .slice(0, 3);
   const recentAttempts = state.attempts.slice(-5);
   const completedLessons = state.lessonSessions.filter((session) => session.state === "completed").length;
   const skillBalance = {

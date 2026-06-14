@@ -962,6 +962,19 @@ img { max-width: 100%; }
   flex-shrink: 0;
 }
 
+/* Warn variant (e.g. the due-reviews prompt): the pale --warn-light background
+   needs dark text — the base banner's white-on-gradient would be invisible.
+   Colours mirror .pill.warn for a consistent, high-contrast warm palette. */
+.continue-banner.warn {
+  background: var(--warn-light);
+  border: 1px solid var(--warn);
+  color: #9C4221;
+  box-shadow: 0 8px 24px rgba(237, 137, 54, 0.18);
+}
+.continue-banner.warn p { opacity: 1; }
+.continue-banner.warn .button { background: var(--warn); color: white; }
+.continue-banner.warn .button:hover:not(:disabled) { background: #DD7324; }
+
 .continue-banner .button:hover:not(:disabled) {
   background: var(--primary-light);
   transform: translateY(-1px);

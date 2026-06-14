@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant, buildFeedback } from "@/lib/logic";
 import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS, DEFAULT_LANGUAGE_ID } from "@/lib/types";
-import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
+import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LanguageItem, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, ScenarioChunk, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID, initialState } from "@/lib/data";
 import { migrateState } from "@/lib/store";
 
@@ -227,12 +227,14 @@ function makeDashboardState(overrides: {
   attempts?: Attempt[];
   reviews?: ReviewSchedule[];
   canDos?: CanDoStatement[];
+  languageItems?: LanguageItem[];
+  scenarioChunks?: ScenarioChunk[];
 } = {}): AppState {
   return {
     users: [makeUserProfile()],
     courseSections: [],
     lessons: overrides.lessons ?? [],
-    languageItems: [],
+    languageItems: overrides.languageItems ?? [],
     grammarPatterns: [],
     exercises: [],
     lessonSessions: overrides.sessions ?? [],
@@ -244,7 +246,7 @@ function makeDashboardState(overrides: {
     placementTasks: [],
     skills: [],
     scenarios: [],
-    scenarioChunks: [],
+    scenarioChunks: overrides.scenarioChunks ?? [],
     misconceptions: [],
     learnerSkillProgress: [],
     learnerScenarioProgress: [],
@@ -312,6 +314,51 @@ describe("computeDashboard — SRS items due today", () => {
     const state = makeDashboardState({ reviews: [futureReview] });
     const result = computeDashboard(state, DEMO_USER_ID);
     expect(result.dueReviews).toBe(0);
+  });
+});
+
+describe("computeDashboard — dueItemTexts are human-readable", () => {
+  function dueReview(id: string, itemId: string): ReviewSchedule {
+    return {
+      id, itemId, userId: DEMO_USER_ID, status: "exposed", intervalDays: 1,
+      dueAt: new Date(Date.now() - 1000).toISOString(), lastResult: "success",
+      timesSeen: 1, consecutiveSuccesses: 1, lapsesCount: 0,
+    };
+  }
+  const chunk: ScenarioChunk = {
+    id: "nl.scenario.huisarts.chunk.ik_ben_verkouden",
+    scenarioId: "nl.scenario.huisarts", type: "phrase_chunk",
+    text: "Ik ben verkouden.", englishGloss: "I have a cold.",
+    vocabTier: 1, targetModes: { recognition: "", production: "" },
+    dependsOn: [], languageId: DEFAULT_LANGUAGE_ID,
+  };
+  const item: LanguageItem = {
+    id: "item-gegaan", text: "gegaan", translation: "gone", lemma: "gaan", pos: "verb",
+    cefr: "A2", source: "custom", tags: [], introducedAt: new Date(0).toISOString(),
+    notes: "", languageId: DEFAULT_LANGUAGE_ID,
+  };
+
+  it("resolves a scenario-chunk itemId to its phrase, never the raw id", () => {
+    const state = makeDashboardState({
+      reviews: [dueReview("r1", chunk.id)],
+      scenarioChunks: [chunk],
+    });
+    const result = computeDashboard(state, DEMO_USER_ID);
+    expect(result.dueItemTexts).toEqual(["Ik ben verkouden."]);
+    expect(result.dueItemTexts.join(" ")).not.toContain("nl.scenario");
+  });
+
+  it("resolves language items and chunks together, dropping any unresolved id", () => {
+    const state = makeDashboardState({
+      reviews: [dueReview("r1", "item-gegaan"), dueReview("r2", chunk.id), dueReview("r3", "ghost-id")],
+      languageItems: [item],
+      scenarioChunks: [chunk],
+    });
+    const result = computeDashboard(state, DEMO_USER_ID);
+    // dueReviews still counts all three; only resolvable ones get a label.
+    expect(result.dueReviews).toBe(3);
+    expect(result.dueItemTexts).toEqual(["gegaan", "Ik ben verkouden."]);
+    expect(result.dueItemTexts.some((t) => t.includes("ghost-id"))).toBe(false);
   });
 });
 

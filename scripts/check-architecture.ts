@@ -44,6 +44,7 @@ const CHECKS: Check[] = [
       "lib/auth/profile.ts",
       "lib/auth/deletion.ts",
       "lib/auth/context.ts",
+      "lib/auth/consent.ts",
       "lib/languages.ts",
       "lib/config/brand.server.ts",
       "lib/config/features.server.ts",
@@ -56,6 +57,7 @@ const CHECKS: Check[] = [
       // Unit tests mock serviceClient to exercise their target functions.
       "lib/admin/stats.test.ts",
       "lib/auth/deletion.test.ts",
+      "lib/auth/consent.test.ts",
     ],
   },
   {

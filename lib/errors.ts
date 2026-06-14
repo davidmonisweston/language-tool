@@ -13,6 +13,7 @@ export type LearnerErrorCode =
   | "input_too_long"
   | "not_found"
   | "unauthorized"
+  | "consent_required"
   | "unknown";
 
 // ── Standard envelope ─────────────────────────────────────────────────────────

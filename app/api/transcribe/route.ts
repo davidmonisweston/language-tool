@@ -8,6 +8,7 @@ import { MODELS } from "@/lib/providers/models";
 import { resolveTranscriptionLanguage, transcriptionSteerPrompt } from "@/lib/providers/transcription";
 import { writeBillableUsage } from "@/lib/store";
 import { enforceCaps } from "@/lib/caps";
+import { hasConsent } from "@/lib/auth/consent";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { computeOpenAiTranscriptionCost } from "@/lib/providers/pricing";
 import { getActiveCohortContext } from "@/lib/auth/context";
@@ -34,6 +35,15 @@ export const POST = withApiAuth(async (request, { userId }) => {
   }
   if (audio.size > AUDIO_UPLOAD_MAX_BYTES) {
     return badRequest("audio_too_large", "Audio upload is too long. Please record a shorter clip.");
+  }
+
+  // Require speech-processing consent before sending the learner's audio to a
+  // third party. This consent is optional at onboarding and can be revoked.
+  if (!(await hasConsent(userId, "speech_processing"))) {
+    return NextResponse.json(
+      errorEnvelope("consent_required", "Transcription needs your consent to process audio. Enable speech processing in Settings."),
+      { status: 403 }
+    );
   }
 
   // Enforce caps before spending on transcription.

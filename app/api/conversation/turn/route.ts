@@ -5,6 +5,8 @@ import { emit } from "@/lib/analytics/events";
 import { getRequestContext } from "@/app/_lib/withRequestContext";
 import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { badRequest } from "@/app/_lib/api";
+import { errorEnvelope } from "@/lib/errors";
+import { hasConsent } from "@/lib/auth/consent";
 
 export const POST = withApiAuth(async (request, { userId }) => {
   const { history, learnerAudioBase64, scenario, targetGrammarNote, openingInstruction, isOpening } = await request.json() as {
@@ -37,6 +39,15 @@ export const POST = withApiAuth(async (request, { userId }) => {
   }
   if (learnerAudioBase64.length > AUDIO_MAX_BASE64_BYTES) {
     return badRequest("audio_too_large", "Audio submission is too long. Please record a shorter clip.");
+  }
+
+  // Require speech-processing consent before sending the learner's audio to a
+  // third party (optional at onboarding, and revocable).
+  if (!(await hasConsent(userId, "speech_processing"))) {
+    return NextResponse.json(
+      errorEnvelope("consent_required", "Speaking practice needs your consent to process audio. Enable speech processing in Settings."),
+      { status: 403 }
+    );
   }
 
   const result = await submitLearnerTurn(history ?? [], learnerAudioBase64, scenario, targetGrammarNote, { userId });

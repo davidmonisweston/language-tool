@@ -35,6 +35,7 @@
     "@huggingface/transformers": "^3.8.1",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.49.8",
+    "@swc/helpers": "^0.5.23",
     "next": "^16.2.6",
     "next-intl": "^4.13.0",
     "react": "19.0.0",

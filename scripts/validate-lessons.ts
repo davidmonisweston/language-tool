@@ -491,6 +491,32 @@ export function checkViolations(
       });
     }
 
+    // NOTE: issue #12 (Theme 1) recommended a rule flagging transfer.expectedOutputs
+    // identical to production.expectedOutputs. We deliberately did NOT add it: in every
+    // current case the expectedOutputs are the TARGET FORM (a verb / set of modals /
+    // connectors), not a model answer, and a transfer legitimately drills the same target
+    // in a new context ("same skill, new context" is what transfer IS). A structural
+    // "must differ" check false-positives on that valid design. "Weak transfer" is a
+    // fuzzy quality judgment — left to the advisory Haiku sense-check sweep, not a gate.
+
+    // Rule v1-2e: a reflection step must carry no keyword scoring. Reflection is
+    // open-ended (the learner reviews/consolidates), so any real expected output means
+    // it was mis-authored as a scored step (issue #12, Theme 2). Empty-string placeholders
+    // ([""]) are the baseline convention and carry no scoring, so they are not flagged —
+    // only genuine tokens are.
+    for (const ex of exs) {
+      if (ex.stepType !== "reflection") continue;
+      const scoredOutputs = ex.expectedOutputs.filter((o) => normalizeText(o).length > 0);
+      if (scoredOutputs.length > 0) {
+        violations.push({
+          rule: "reflection_has_expected_outputs",
+          lessonId: lesson.id,
+          exerciseId: ex.id,
+          detail: `reflection step carries keyword scoring [${scoredOutputs.join(", ")}] — reflection is open-ended and must not score expected outputs (use [] or [""])`,
+        });
+      }
+    }
+
     // Rule v1-2b: noticing and focus_on_form must not share identical expectedOutputs
     // unless focus_on_form is clearly a sentence-production task (writing sentences *with*
     // the target form). Identical outputs on non-production focus steps mean the same

@@ -272,7 +272,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Vertaal naar het Nederlands: 'She went to school yesterday.'", outputs: ["Zij is gisteren naar school gegaan", "Ze is gisteren naar school gegaan"], hint: "Gebruik zijn + gegaan + tijdsadverbium." },
       production: { prompt: "Describe one movement action you did yesterday in Dutch.", outputs: ["gisteren", "ben", "gegaan"], hint: "Time phrase + ben + past participle." },
       transfer: { prompt: "Now write about a friend who went somewhere yesterday. Switch to third person.", outputs: ["is", "gegaan"], hint: "Use is instead of ben for third person singular.", requiredTerms: ["is", "gegaan"] },
-      reflection: { prompt: "Ben je gisteren ergens naartoe gegaan? Schrijf één zin.", outputs: ["ben", "gegaan"] }
+      reflection: { prompt: "Ben je gisteren ergens naartoe gegaan? Schrijf één zin.", outputs: [""] }
     }
   },
   {
@@ -362,7 +362,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Beschrijf twee dingen in jouw kamer met 'er is' of 'er zijn'.", outputs: ["er is", "er zijn"], hint: "Schrijf twee losse zinnen." },
       production: { prompt: "Schrijf 3–4 zinnen over jouw huis of kamer. Gebruik er is, er zijn en er is geen.", outputs: ["er is", "er zijn", "kamer"], hint: "Beschrijf wat er wel en niet is." },
       transfer: { prompt: "Beschrijf de ideale woning voor jou. Wat is er wel en niet? Gebruik er is, er zijn en er is geen.", outputs: ["er is", "er zijn", "er is geen"], hint: "Jouw droomhuis: positief én negatief.", requiredTerms: ["er is", "er zijn", "er is geen"] },
-      reflection: { prompt: "Schrijf één zin over jouw kamer met er is of er zijn.", outputs: ["er is", "er zijn"] }
+      reflection: { prompt: "Schrijf één zin over jouw kamer met er is of er zijn.", outputs: [""] }
     }
   },
   {
@@ -391,7 +391,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Schrijf drie zinnen: één met kan, één met moet, één met wil. Zet in elke zin een infinitief aan het eind.", outputs: ["kan", "moet", "wil"], hint: "Onderwerp + modal + ... + infinitief." },
       production: { prompt: "Schrijf 3–4 zinnen over wat jij deze week kan, moet en wil doen.", outputs: ["kan", "moet", "wil"], hint: "Gebruik de drie modale werkwoorden." },
       transfer: { prompt: "Schrijf een korte e-mail aan je manager over jouw schema deze week. Gebruik minstens twee modale werkwoorden.", outputs: ["kan", "moet", "wil"], hint: "Gebruik een informele of formele toon.", requiredTerms: ["kan", "moet"] },
-      reflection: { prompt: "Schrijf één zin: wat moet jij vandaag doen?", outputs: ["moet"] }
+      reflection: { prompt: "Schrijf één zin: wat moet jij vandaag doen?", outputs: [""] }
     }
   },
   {
@@ -420,7 +420,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Schrijf twee zinnen die beginnen met een tijdswoord: één met 'morgen' en één met 'soms'.", outputs: ["morgen", "soms"], hint: "Tijdswoord + werkwoord + onderwerp + rest." },
       production: { prompt: "Beschrijf jouw dagelijkse routine in 3–4 zinnen. Begin minstens twee zinnen met een tijdswoord.", outputs: ["elke", "dan", "daarna", "soms"], hint: "Gebruik: elke dag, daarna, soms, altijd." },
       transfer: { prompt: "Schrijf een bericht over het dagschema van een collega of vriend. Begin minstens twee zinnen met een tijdswoord.", outputs: ["elke", "daarna", "dan"], hint: "Gebruik de derde persoon en tijdswoorden.", requiredTerms: ["daarna", "elke"] },
-      reflection: { prompt: "Schrijf één zin die begint met 'Morgen...'", outputs: ["morgen"] }
+      reflection: { prompt: "Schrijf één zin die begint met 'Morgen...'", outputs: [""] }
     }
   },
   {
@@ -448,7 +448,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Schrijf: 'Gisteren ___ ik brood ___.' (kopen)", outputs: ["heb", "gekocht"], hint: "Heb + voltooid deelwoord aan het eind." },
       production: { prompt: "Schrijf 3–4 zinnen over wat jij dit weekend hebt gedaan. Gebruik hebben + voltooid deelwoord.", outputs: ["heb", "hebben", "gekocht", "gezien"], hint: "Gebruik minstens twee verschillende deelwoorden." },
       transfer: { prompt: "Vertel in 2–3 zinnen over het weekend van een vriend of vriendin. Gebruik de derde persoon.", outputs: ["heeft", "hebben"], hint: "Derde persoon enkelvoud: heeft + deelwoord.", requiredTerms: ["heeft", "gedaan"] },
-      reflection: { prompt: "Schrijf één zin over iets dat je gisteren hebt gedaan.", outputs: ["heb", "heeft"] }
+      reflection: { prompt: "Schrijf één zin over iets dat je gisteren hebt gedaan.", outputs: [""] }
     }
   },
   {
@@ -477,7 +477,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Schrijf: 'Ik ___ graag naar Spanje gaan.' Gebruik de hypothetische werkwoordsvorm.", outputs: ["zou"], hint: "Zou + graag + infinitief." },
       production: { prompt: "Schrijf 2–3 zinnen over wat jij zou doen met een vrije week. Gebruik zou of zou graag.", outputs: ["zou", "graag"], hint: "Hypothetisch of als wens." },
       transfer: { prompt: "Reageer op Yasmins post: schrijf een reactie van 2–3 zinnen op haar vraag 'Wat zou jij doen met een vrije week?' Adresseer haar direct en voeg een eigen wens toe met 'ik zou graag...'.", outputs: ["zou graag", "yasmin", "ik zou"], hint: "Adresseer Yasmin direct en sluit af met een eigen wens of tegenvraag.", requiredTerms: ["zou", "graag"] },
-      reflection: { prompt: "Schrijf één wens met 'Ik zou graag...' die echt voor jou geldt.", outputs: ["zou graag"] }
+      reflection: { prompt: "Schrijf één wens met 'Ik zou graag...' die echt voor jou geldt.", outputs: [""] }
     }
   },
   {
@@ -585,7 +585,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Herschrijf deze informele zin formeel: 'Hey, stuur me de info!'", outputs: ["zou u mij de informatie kunnen sturen", "kunt u de informatie sturen", "zou u de informatie willen sturen", "kunt u mij de informatie sturen", "zou u", "kunt u"], hint: "Gebruik 'zou u' of 'kunt u', en vervang 'info' door 'informatie'." },
       production: { prompt: "Spreek of schrijf een formele e-mail aan een instelling over één vraag of probleem. Gebruik u, geachte en een formele afsluiting.", outputs: ["u", "geachte", "vriendelijke groet", "zou u", "kunt u"], hint: "Drie onderdelen: aanhef, vraag/probleem, afsluiting." },
       transfer: { prompt: "Spreek of schrijf nu hetzelfde verzoek als een informeel bericht aan een vriend.", outputs: ["hey", "hoi", "kun je", "tuurlijk", "stuur", "help"], hint: "Informeel: korter, directer, geen formele afsluiting.", requiredTerms: ["hey", "kun je"] },
-      reflection: { prompt: "Wanneer gebruik je 'u' en wanneer 'jij'? Schrijf een vuistregel in één zin.", outputs: ["u", "jij"] }
+      reflection: { prompt: "Wanneer gebruik je 'u' en wanneer 'jij'? Schrijf een vuistregel in één zin.", outputs: [""] }
     }
   },
   {
@@ -623,7 +623,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Frame deze bewering als een mening met 'volgens mij': 'Scholen moeten gratis zijn.'", outputs: ["volgens mij moeten scholen gratis zijn", "volgens mij zijn scholen", "volgens mij"], hint: "Zet 'Volgens mij' voor de claim en pas eventueel de woordvolgorde aan." },
       production: { prompt: "Spreek of schrijf twee samenhangende opiniezinnen over een onderwerp dat jou interesseert. Gebruik een opiniefrase en een reden.", outputs: ["ik vind", "volgens mij", "want", "omdat", "naar mijn mening", "ik denk dat"], hint: "Opiniefrase + claim + reden (want/omdat)." },
       transfer: { prompt: "Spreek of schrijf een reactie op Ravi's post: geef jouw eigen mening over winkelsluitingstijden of een ander onderwerp, in 2–3 zinnen.", outputs: ["ik vind", "ik denk", "want", "maar", "naar mijn mening", "volgens mij"], hint: "Gebruik een andere opiniefrase dan Ravi.", requiredTerms: ["ik vind", "want"] },
-      reflection: { prompt: "Schrijf één mening over iets in jouw leven met een opiniefrase.", outputs: ["ik vind", "volgens mij", "naar mijn mening"] }
+      reflection: { prompt: "Schrijf één mening over iets in jouw leven met een opiniefrase.", outputs: [""] }
     }
   },
   {
@@ -690,7 +690,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Vul in: 'Haar kinderen zijn ___ in België.' (opgroeien, perfectum)", outputs: ["opgegroeid"], hint: "Zijn + opgegroeid." },
       production: { prompt: "Schrijf 3–4 zinnen over jouw afkomst en waar je je thuis voelt. Gebruik 'opgegroeid' en 'ik voel me thuis in'.", outputs: ["opgegroeid", "thuis", "voel me", "maar"], hint: "Verbind verleden met heden; gebruik maar of toch." },
       transfer: { prompt: "Schrijf een kort portret van iemand die je kent of een fictief persoon die ergens anders is opgegroeid dan waar hij/zij nu woont.", outputs: ["opgegroeid in", "woont nu in", "thuis", "maar"], hint: "Derde persoon: is opgegroeid in, woont nu in, voelt zich...", requiredTerms: ["opgegroeid", "woont nu", "maar"] },
-      reflection: { prompt: "Wat betekent 'thuis' voor jou? Schrijf één zin in het Nederlands.", outputs: ["thuis", "voel me"] }
+      reflection: { prompt: "Wat betekent 'thuis' voor jou? Schrijf één zin in het Nederlands.", outputs: [""] }
     }
   },
   {
@@ -727,7 +727,7 @@ const chapterSeed: LessonSeed[] = [
       controlled_practice: { prompt: "Vul in: 'Ik ___ van ___ om dit jaar een cursus te volgen.' Gebruik de werkwoorden die passen bij 'ik ben van plan'.", outputs: ["ben", "plan"], hint: "Ik ben van plan om..." },
       production: { prompt: "Schrijf 3–4 zinnen over jouw plannen voor de komende twee jaar. Gebruik minstens twee toekomstuitdrukkingen.", outputs: ["van plan", "hoop", "wil", "ga"], hint: "Gebruik: van plan om, ik hoop te, daarna wil ik..." },
       transfer: { prompt: "Schrijf een kort forumbericht over jouw grootste ambitie en de stappen daarheen (4–5 zinnen).", outputs: ["van plan", "hoop", "eerst", "daarna", "uiteindelijk"], hint: "Chronologisch: eerst..., daarna..., uiteindelijk hoop ik...", requiredTerms: ["van plan", "daarna", "uiteindelijk"] },
-      reflection: { prompt: "Schrijf één ambitie met 'Ik hoop ooit om...' die echt voor jou geldt.", outputs: ["hoop"] }
+      reflection: { prompt: "Schrijf één ambitie met 'Ik hoop ooit om...' die echt voor jou geldt.", outputs: [""] }
     }
   },
   {

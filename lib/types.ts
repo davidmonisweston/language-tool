@@ -346,6 +346,43 @@ export function matchesTerm(term: string, input: string): boolean {
   return termToRegex(term).test(input);
 }
 
+/**
+ * Pick which of a lesson's items an exercise actually exercises, by matching each
+ * item's taught surface form (`text`) against the exercise's prompt and expected
+ * outputs (whole-word, diacritic-preserving). Used to set Exercise.targetItemIds
+ * per step instead of letting every step inherit the whole lesson's item list.
+ *
+ * Why it matters: targetItemIds drives BOTH the recall self-rating label ("How well
+ * did you recall X?") AND the SRS update (every targeted item's schedule is graded
+ * with the attempt). If a single-item retrieval inherits all lesson items, the label
+ * reads "X and Y" and Y's schedule gets graded on a recall of X — neither is correct.
+ *
+ * Conservative by design: it only narrows when at least one item's form is positively
+ * found in the exercise. If none match (e.g. free-production/reflection steps that name
+ * no specific taught form), it returns the full lesson list unchanged, so no item loses
+ * review coverage it should have. Whole-word matching (not substring) so e.g. the lemma
+ * fragment "zien" does not spuriously match inside "gezien".
+ */
+export function deriveTargetItemIds(
+  lessonItemIds: string[],
+  items: Pick<LanguageItem, "id" | "text">[],
+  references: string[],
+): string[] {
+  const haystack = references.filter((r) => Boolean(r && r.trim()));
+  if (haystack.length === 0) return [...lessonItemIds];
+  const wordMatch = (form: string, text: string): boolean => {
+    const escaped = form.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (!escaped) return false;
+    return new RegExp(`(^|[^\\p{L}])${escaped}([^\\p{L}]|$)`, "iu").test(text);
+  };
+  const referenced = lessonItemIds.filter((id) => {
+    const item = items.find((it) => it.id === id);
+    if (!item) return false;
+    return haystack.some((ref) => wordMatch(item.text, ref));
+  });
+  return referenced.length > 0 ? referenced : [...lessonItemIds];
+}
+
 export type PronunciationErrorType = "None" | "Omission" | "Insertion" | "Mispronunciation";
 
 export interface PronunciationPhoneme {

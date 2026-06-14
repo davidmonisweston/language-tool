@@ -1,4 +1,4 @@
-import { CEFRBand, CanDoStatement, CourseSection, ErrorProfile, Exercise, GrammarPattern, LanguageItem, Lesson, LessonGenre, LessonIntro, PassageType, PlacementTask, UserProfile, DEFAULT_LANGUAGE_ID } from "@/lib/types";
+import { CEFRBand, CanDoStatement, CourseSection, ErrorProfile, Exercise, GrammarPattern, LanguageItem, Lesson, LessonGenre, LessonIntro, PassageType, PlacementTask, UserProfile, DEFAULT_LANGUAGE_ID, deriveTargetItemIds } from "@/lib/types";
 import { skills } from "./skills";
 import { scenarios, scenarioChunks } from "./scenarios";
 
@@ -1842,7 +1842,15 @@ const _exercisesRaw = lessonSeed.flatMap((lesson) => [
     targetItemIds: [...lesson.itemIds],
   }
 ]);
-export const exercises: Exercise[] = (_exercisesRaw as Exercise[]).map(e => ({ ...e, contentVersion: 1 as const, languageId: 'nl' as const }));
+export const exercises: Exercise[] = (_exercisesRaw as Exercise[]).map(e => ({
+  ...e,
+  // Narrow the lesson-wide itemIds to the item(s) this step actually exercises, so
+  // the recall label and the SRS update reflect what was tested (not the whole lesson).
+  // See deriveTargetItemIds in lib/types.ts for the why.
+  targetItemIds: deriveTargetItemIds(e.targetItemIds, languageItems, [e.prompt, ...(e.expectedOutputs ?? [])]),
+  contentVersion: 1 as const,
+  languageId: 'nl' as const,
+}));
 
 export const canDoStatements: CanDoStatement[] = [
   { id: "cando-intro", statement: "I can greet someone and ask a basic question in Dutch.", cefr: "A1", linkedSectionIds: ["intro-1-9"], masteryState: "in_progress", mode: "interaction", evidenceCriteria: "Learner produces a greeting and at least one follow-up question in a two-line exchange without prompting." },

@@ -842,7 +842,7 @@ function normalizeAnthropicFeedback(result: ExerciseEvaluation): ExerciseEvaluat
   };
 }
 
-function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluation, learnerInput: string): Omit<FeedbackEvent, "id" | "attemptId"> {
+export function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluation, learnerInput: string): Omit<FeedbackEvent, "id" | "attemptId"> {
   const result = normalizeAnthropicFeedback(resultInput);
   // Feedback priority (plan Â§8.2):
   // 1. meaning-blocking â†’ clarification prompt
@@ -895,18 +895,26 @@ function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluation, lear
 
   const explanation = result.explanation ?? explanationMap[result.targetError];
 
+  const annotatedAnswer = buildAnnotatedAnswer(exercise, { ...result, explanation }, learnerInput, correctionNote);
+  // The answer can pass (no retry) yet still carry a flagged correction. Saying a
+  // flat "Correct." next to a visible struck-through fix reads as contradictory, so
+  // acknowledge the pass and frame the correction as a next-time improvement instead.
+  const passedWithCorrection = Boolean(correctionNote || annotatedAnswer);
+
   return {
     gradingSource: result.gradingSource,
     hint: retryRequested
       ? result.targetError === "spelling" && exercise.interactionMode === "listen_type"
         ? "Almost right. Listen again and correct the spelling."
         : fallbackHint
-      : "Correct.",
+      : passedWithCorrection
+        ? "Good enough to pass — you got the key points across. One thing to polish for next time:"
+        : "Correct.",
     retryRequested,
     modelAnswer: exercise.expectedOutputs[0] ?? "Model answer unavailable.",
     explanation,
     correctionNote,
-    annotatedAnswer: buildAnnotatedAnswer(exercise, { ...result, explanation }, learnerInput, correctionNote),
+    annotatedAnswer,
     nextAction,
     confirmedTerms: result.confirmedTerms,
   };

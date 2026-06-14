@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant } from "@/lib/logic";
+import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant, buildFeedback } from "@/lib/logic";
 import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS, DEFAULT_LANGUAGE_ID } from "@/lib/types";
 import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID, initialState } from "@/lib/data";
@@ -2306,5 +2306,42 @@ describe("pickScenarioVariant", () => {
       learnerScenarioProgress: [],
     };
     expect(pickScenarioVariant(legacy, USER, "nl.scenario.legacy")).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildFeedback — passed-but-corrected must not claim a bare "Correct."
+// ---------------------------------------------------------------------------
+
+describe("buildFeedback — answer passes but carries a correction", () => {
+  // Reproduces the live bug: a production answer good enough to advance
+  // (communicativeSuccess + score >= 0.8) but with a flagged word-choice error.
+  // The card showed "Correct." next to a struck-through correction — contradictory.
+  const exercise = makeStubExercise("ex-vocab", "l1", {
+    stepType: "production",
+    interactionMode: "read_write",
+    scoringMode: "rubric",
+    expectedOutputs: ["Het bevalt me goed."],
+  });
+  const learnerInput = "Ja het gaat goed. Ik ben drie maanden geleden begonnen. Het bevalt me mee.";
+  const result = {
+    correctnessScore: 0.85,
+    communicativeSuccess: true,
+    targetError: "vocabulary" as const,
+    gradingSource: "anthropic" as const,
+    errors: [{ error: "bevalt me mee", correction: "bevalt me goed" }],
+    explanation: "You need a more precise target word from the lesson.",
+  };
+
+  it("does not request a retry (the answer passes)", () => {
+    expect(buildFeedback(exercise, result, learnerInput).retryRequested).toBe(false);
+  });
+
+  it("surfaces the correction (annotatedAnswer present)", () => {
+    expect(buildFeedback(exercise, result, learnerInput).annotatedAnswer).toBeDefined();
+  });
+
+  it("does not label a corrected answer with a bare 'Correct.'", () => {
+    expect(buildFeedback(exercise, result, learnerInput).hint).not.toBe("Correct.");
   });
 });

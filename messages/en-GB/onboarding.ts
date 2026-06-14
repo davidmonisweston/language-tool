@@ -1,0 +1,15 @@
+export const onboarding = {
+  subheading: "Before you start, please review and confirm the following:",
+  requiredSection: "Required",
+  optionalSection: "Optional",
+  termsLabel: "I agree to the",
+  termsLink: "Terms of Use",
+  privacyLabel: "I have read the",
+  privacyLink: "Privacy Policy",
+  aiProcessingLabel: "I consent to AI processing my written Dutch exercises to generate personalised feedback.",
+  aiProcessingLink: "Learn more",
+  speechProcessingLabel: "I consent to pronunciation audio recordings being stored temporarily (30 days) for assessment.",
+  researchLabel: "I consent to my anonymised learning data being used to improve Dutch language education research.",
+  marketingLabel: "I’d like to receive occasional product updates and tips by email.",
+  submitPending: "Saving…",
+} as const;

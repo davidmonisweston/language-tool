@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { t } from "@/lib/i18n/t";
+import { useTranslations } from "next-intl";
 
 type Props = {
   lessonId?: string;
@@ -13,6 +13,7 @@ type Props = {
 
 export function StartLessonButton({ lessonId, label, className, style }: Props = {}) {
   const router = useRouter();
+  const t = useTranslations();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 

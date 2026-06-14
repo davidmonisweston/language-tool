@@ -3,7 +3,7 @@ import { StartLessonButton } from "@/components/start-lesson-button";
 import { getDashboard } from "@/lib/logic";
 import { requireAuth } from "@/lib/auth/session";
 import { DEFAULT_FEATURES } from "@/lib/config/features";
-import { t } from "@/lib/i18n/t";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,11 @@ export default async function DashboardPage({
   searchParams: Promise<Record<string, string>>;
 }) {
   const userId = await requireAuth();
-  const [dashboard, params] = await Promise.all([getDashboard(userId), searchParams]);
+  const [dashboard, params, t] = await Promise.all([
+    getDashboard(userId),
+    searchParams,
+    getTranslations("dashboard"),
+  ]);
   const bandAdvanced = params.band ?? null;
 
   const skillIcons: Record<string, string> = {
@@ -24,10 +28,10 @@ export default async function DashboardPage({
   };
 
   const skillNames: Record<string, string> = {
-    reading: t("dashboard.skill.reading"),
-    listening: t("dashboard.skill.listening"),
-    speaking: t("dashboard.skill.speaking"),
-    writing: t("dashboard.skill.writing"),
+    reading: t("skill.reading"),
+    listening: t("skill.listening"),
+    speaking: t("skill.speaking"),
+    writing: t("skill.writing"),
   };
 
   const masteryColors: Record<string, string> = {
@@ -40,8 +44,8 @@ export default async function DashboardPage({
     <div className="page">
       {bandAdvanced && (
         <div className="band-banner">
-          <strong>🎉 {t("dashboard.bandBanner.levelUp")} {bandAdvanced}!</strong>
-          <p style={{ fontSize: "0.9rem", marginTop: 4 }}>{t("dashboard.bandBanner.body")}</p>
+          <strong>🎉 {t("bandBanner.levelUp")} {bandAdvanced}!</strong>
+          <p style={{ fontSize: "0.9rem", marginTop: 4 }}>{t("bandBanner.body")}</p>
         </div>
       )}
 
@@ -49,8 +53,8 @@ export default async function DashboardPage({
         <div className="row between wrap">
           <div>
             <span className="pill">{dashboard.user.currentBand}</span>
-            <h1>{t("dashboard.greeting")}</h1>
-            <p>{t("dashboard.tagline")}</p>
+            <h1>{t("greeting")}</h1>
+            <p>{t("tagline")}</p>
           </div>
           <StartLessonButton />
         </div>
@@ -60,47 +64,47 @@ export default async function DashboardPage({
       {dashboard.activeSession && (
         <div className="continue-banner">
           <div className="continue-text">
-            <h3>{t("dashboard.continueLesson.heading")}</h3>
+            <h3>{t("continueLesson.heading")}</h3>
             {dashboard.activeLesson ? (
               <p>
-                <strong>{dashboard.activeLesson.title}</strong> · {t("dashboard.continueLesson.stepLabel")} {dashboard.activeLesson.currentStep} / {dashboard.activeLesson.totalSteps}
+                <strong>{dashboard.activeLesson.title}</strong> · {t("continueLesson.stepLabel")} {dashboard.activeLesson.currentStep} / {dashboard.activeLesson.totalSteps}
               </p>
             ) : null}
           </div>
-          <StartLessonButton label={t("dashboard.continueLesson.button")} className="button sm" />
+          <StartLessonButton label={t("continueLesson.button")} className="button sm" />
         </div>
       )}
 
       {!dashboard.activeSession && dashboard.dueReviews > 0 && (
         <div className="continue-banner" style={{ background: "var(--warn-light)", borderColor: "var(--warn)" }}>
           <div className="continue-text">
-            <h3>🔄 {dashboard.dueReviews} {dashboard.dueReviews === 1 ? t("dashboard.dueReviews.itemSingular") : t("dashboard.dueReviews.itemPlural")}</h3>
+            <h3>🔄 {t("dueReviews.heading", { count: dashboard.dueReviews })}</h3>
             {dashboard.dueItemTexts && dashboard.dueItemTexts.length > 0 ? (
-              <p>{dashboard.dueItemTexts.join(", ")}{dashboard.dueReviews > dashboard.dueItemTexts.length ? ` +${dashboard.dueReviews - dashboard.dueItemTexts.length} ${t("dashboard.dueReviews.moreSuffix")}` : ""}</p>
+              <p>{dashboard.dueItemTexts.join(", ")}{dashboard.dueReviews > dashboard.dueItemTexts.length ? ` ${t("dueReviews.more", { count: dashboard.dueReviews - dashboard.dueItemTexts.length })}` : ""}</p>
             ) : (
-              <p>{t("dashboard.dueReviews.body")}</p>
+              <p>{t("dueReviews.body")}</p>
             )}
           </div>
-          <StartLessonButton label={t("dashboard.dueReviews.button")} className="button sm" />
+          <StartLessonButton label={t("dueReviews.button")} className="button sm" />
         </div>
       )}
 
       <div className="grid cols-3">
         <div className="stat-card">
           <div className="stat-icon">📚</div>
-          <div className="stat-label">{t("dashboard.stat.lessons")}</div>
+          <div className="stat-label">{t("stat.lessons")}</div>
           <div className="stat-value">{dashboard.completedLessons}</div>
         </div>
         <div className="stat-card">
           <div className="stat-icon">🔄</div>
-          <div className="stat-label">{t("dashboard.stat.reviews")}</div>
+          <div className="stat-label">{t("stat.reviews")}</div>
           <div className="stat-value" style={{ color: dashboard.dueReviews > 0 ? "var(--warn)" : "var(--success)" }}>
             {dashboard.dueReviews}
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-icon">🎯</div>
-          <div className="stat-label">{t("dashboard.stat.focus")}</div>
+          <div className="stat-label">{t("stat.focus")}</div>
           <div style={{ fontSize: "1rem", fontWeight: 700, marginTop: 8 }}>
             {dashboard.user.skillFocus.join(" · ")}
           </div>
@@ -110,10 +114,10 @@ export default async function DashboardPage({
       <div className="card stack">
         <div className="row between">
           <div>
-            <h2>{t("dashboard.practiceRoom.chunkHeading")}</h2>
-            <p className="muted small">{t("dashboard.practiceRoom.body")}</p>
+            <h2>{t("practiceRoom.chunkHeading")}</h2>
+            <p className="muted small">{t("practiceRoom.body")}</p>
           </div>
-          <Link href="/review" className="button secondary sm">{t("dashboard.practiceRoom.chunkButton")}</Link>
+          <Link href="/review" className="button secondary sm">{t("practiceRoom.chunkButton")}</Link>
         </div>
       </div>
 
@@ -121,18 +125,18 @@ export default async function DashboardPage({
         <div className="card stack" style={{ borderLeft: "4px solid var(--accent, #63B3ED)" }}>
           <div className="row between wrap" style={{ gap: 8 }}>
             <div className="stack" style={{ gap: 4 }}>
-              <h2 style={{ margin: 0 }}>{t("dashboard.recommended.heading")}</h2>
+              <h2 style={{ margin: 0 }}>{t("recommended.heading")}</h2>
               <p className="muted small" style={{ margin: 0 }}>
                 {t(
-                  dashboard.nextExercise.kind === "srs_review" ? "dashboard.recommended.srsReview" :
-                  dashboard.nextExercise.kind === "repair_drill" ? "dashboard.recommended.repairDrill" :
-                  dashboard.nextExercise.kind === "scenario_continue" ? "dashboard.recommended.scenarioContinue" :
-                  dashboard.nextExercise.kind === "transfer_task" ? "dashboard.recommended.transferTask" :
-                  "dashboard.recommended.freeProduction"
+                  dashboard.nextExercise.kind === "srs_review" ? "recommended.srsReview" :
+                  dashboard.nextExercise.kind === "repair_drill" ? "recommended.repairDrill" :
+                  dashboard.nextExercise.kind === "scenario_continue" ? "recommended.scenarioContinue" :
+                  dashboard.nextExercise.kind === "transfer_task" ? "recommended.transferTask" :
+                  "recommended.freeProduction"
                 )}
               </p>
             </div>
-            <StartLessonButton label={t("dashboard.recommended.startButton")} className="button sm" style={{ flexShrink: 0 }} />
+            <StartLessonButton label={t("recommended.startButton")} className="button sm" style={{ flexShrink: 0 }} />
           </div>
         </div>
       )}
@@ -140,8 +144,8 @@ export default async function DashboardPage({
       <div className="grid cols-2">
         <div className="card stack">
           <div className="row between">
-            <h2>{t("dashboard.canDo.heading")}</h2>
-            <Link href="/progress" className="button secondary sm">{t("dashboard.canDo.mapButton")}</Link>
+            <h2>{t("canDo.heading")}</h2>
+            <Link href="/progress" className="button secondary sm">{t("canDo.mapButton")}</Link>
           </div>
           <ul className="list">
             {dashboard.canDoStatements.map((item) => (
@@ -149,7 +153,7 @@ export default async function DashboardPage({
                 <div className="row between">
                   <span style={{ fontSize: "0.9rem" }}>{item.statement}</span>
                   <span className={`pill ${masteryColors[item.masteryState] ?? "muted"}`} style={{ flexShrink: 0 }}>
-                    {item.masteryState === "not_started" ? t("dashboard.mastery.notStarted") : item.masteryState === "in_progress" ? t("dashboard.mastery.inProgress") : t("dashboard.mastery.secure")}
+                    {item.masteryState === "not_started" ? t("mastery.notStarted") : item.masteryState === "in_progress" ? t("mastery.inProgress") : t("mastery.secure")}
                   </span>
                 </div>
               </li>
@@ -158,14 +162,14 @@ export default async function DashboardPage({
         </div>
 
         <div className="card stack">
-          <h2>{t("dashboard.skillBalance.heading")}</h2>
+          <h2>{t("skillBalance.heading")}</h2>
           {Object.entries(dashboard.skillBalance).map(([skill, count]) => (
             <div key={skill} className="stack" style={{ gap: 6 }}>
               <div className="row between">
                 <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>
                   {skillIcons[skill] ?? "•"} {skillNames[skill] ?? skill}
                 </span>
-                <span className="muted small">{count} {t("dashboard.skillBalance.lessonsUnit")}</span>
+                <span className="muted small">{count} {t("skillBalance.lessonsUnit")}</span>
               </div>
               <div className="progress-bar">
                 <span style={{ width: `${Math.min(100, count * 12)}%` }} />
@@ -179,13 +183,13 @@ export default async function DashboardPage({
         <div className="card stack">
           <div className="row between">
             <div>
-              <h2>{t("dashboard.practiceRoom.scenarioHeading")}</h2>
+              <h2>{t("practiceRoom.scenarioHeading")}</h2>
               <p className="muted small" style={{ marginTop: 4 }}>
-                {t("dashboard.practiceRoom.scenarioBody")}
+                {t("practiceRoom.scenarioBody")}
               </p>
             </div>
             <Link href="/practice-room" className="button sm" style={{ flexShrink: 0 }}>
-              {t("dashboard.practiceRoom.openButton")}
+              {t("practiceRoom.openButton")}
             </Link>
           </div>
         </div>
@@ -194,8 +198,8 @@ export default async function DashboardPage({
       {dashboard.recentAttempts.length > 0 && (
         <div className="card stack">
           <div className="row between">
-            <h2>{t("dashboard.recentAttempts.heading")}</h2>
-            <Link href="/reviews" className="button secondary sm">{t("dashboard.recentAttempts.queueButton")}</Link>
+            <h2>{t("recentAttempts.heading")}</h2>
+            <Link href="/reviews" className="button secondary sm">{t("recentAttempts.queueButton")}</Link>
           </div>
           <ul className="list">
             {dashboard.recentAttempts.map((attempt) => (
@@ -203,7 +207,7 @@ export default async function DashboardPage({
                 <div className="row between">
                   <div>
                     <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
-                      {attempt.targetError === "none" ? t("dashboard.recentAttempts.correct") : `${t("dashboard.recentAttempts.issuePrefix")} ${attempt.targetError.replace(/_/g, " ")}`}
+                      {attempt.targetError === "none" ? t("recentAttempts.correct") : `${t("recentAttempts.issuePrefix")} ${attempt.targetError.replace(/_/g, " ")}`}
                     </div>
                     <div className="muted small" style={{ marginTop: 2 }}>{attempt.inputText}</div>
                   </div>

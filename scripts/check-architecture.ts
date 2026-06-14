@@ -77,7 +77,6 @@ const CHECKS: Check[] = [
     allowList: [
       "lib/languages.ts",
       "lib/voice-defaults.ts",
-      "lib/i18n/t.ts", // comment only
       "app/(app)/settings/settings-form.tsx", // locale-picker UI value
     ],
   },

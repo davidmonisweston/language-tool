@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale } from "next-intl/server";
 import "@/app/globals.css";
 import { DEFAULT_BRAND } from "@/lib/config/brand";
 
@@ -15,10 +17,13 @@ export const metadata: Metadata = {
   description: "Turn passive Dutch into usable Dutch.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
   return (
-    <html lang="en" className={nunito.variable} suppressHydrationWarning>
-      <body>{children}</body>
+    <html lang={locale} className={nunito.variable} suppressHydrationWarning>
+      <body>
+        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+      </body>
     </html>
   );
 }

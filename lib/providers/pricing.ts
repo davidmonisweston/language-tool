@@ -109,6 +109,10 @@ export function computeOpenAiTranscriptionCost(audioSeconds: number): number {
 const REALTIME_INPUT_TOKENS_PER_SECOND  = 10; // 1 token per 100 ms (full models)
 const REALTIME_OUTPUT_TOKENS_PER_SECOND = 20; // 1 token per 50 ms  (full models)
 const REALTIME_SECONDS_PER_TURN = 5;
+// Conservative text-output estimate: the tutor's spoken audio also bills as
+// output TEXT tokens (the transcript). ~4 text tokens/sec of speech, rounded up.
+// Included so the pre-session cap gate does not systematically under-count.
+const REALTIME_TEXT_OUTPUT_TOKENS_PER_SECOND = 4;
 
 type RealtimePrices = {
   textInputUsd: number;
@@ -147,16 +151,49 @@ export function estimateOpenAiRealtimeSession(
   const p = REALTIME_PRICES[model] ?? REALTIME_PRICES._default;
   const audioInputTokens  = turns * REALTIME_SECONDS_PER_TURN * p.inputTokensPerSecond;
   const audioOutputTokens = turns * REALTIME_SECONDS_PER_TURN * p.outputTokensPerSecond;
+  const textOutputTokens  = turns * REALTIME_SECONDS_PER_TURN * REALTIME_TEXT_OUTPUT_TOKENS_PER_SECOND;
   const textInputTokens   = Math.ceil(instructionsChars / 4);
   const totalInputTokens  = textInputTokens + audioInputTokens;
   const usd =
-    (textInputTokens   * p.textInputUsd  +
-     audioInputTokens  * p.audioInputUsd +
+    (textInputTokens   * p.textInputUsd   +
+     audioInputTokens  * p.audioInputUsd  +
+     textOutputTokens  * p.textOutputUsd  +
      audioOutputTokens * p.audioOutputUsd) / 1_000_000;
   return {
     costEstimateGbp: Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000,
     estimatedInputTokens: totalInputTokens,
-    estimatedOutputTokens: audioOutputTokens,
+    estimatedOutputTokens: audioOutputTokens + textOutputTokens,
+  };
+}
+
+/** Actual token breakdown reported by the Realtime API (response.done usage). */
+export type RealtimeActualUsage = {
+  inputTextTokens: number;
+  inputAudioTokens: number;
+  outputTextTokens: number;
+  outputAudioTokens: number;
+};
+
+/**
+ * Cost from the ACTUAL per-modality token counts the Realtime API reports on
+ * each response.done. Used to reconcile the session-start estimate once the
+ * conversation has ended (the estimate uses configured turns; this uses truth).
+ * Unlike the estimate, this correctly charges text-output tokens too.
+ */
+export function computeOpenAiRealtimeCost(
+  usage: RealtimeActualUsage,
+  model: string,
+): { costEstimateGbp: number; inputTokens: number; outputTokens: number } {
+  const p = REALTIME_PRICES[model] ?? REALTIME_PRICES._default;
+  const usd =
+    (usage.inputTextTokens   * p.textInputUsd   +
+     usage.inputAudioTokens  * p.audioInputUsd  +
+     usage.outputTextTokens  * p.textOutputUsd  +
+     usage.outputAudioTokens * p.audioOutputUsd) / 1_000_000;
+  return {
+    costEstimateGbp: Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000,
+    inputTokens: usage.inputTextTokens + usage.inputAudioTokens,
+    outputTokens: usage.outputTextTokens + usage.outputAudioTokens,
   };
 }
 

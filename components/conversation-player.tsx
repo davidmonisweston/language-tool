@@ -48,6 +48,11 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
   const finalAudioDrainedRef = useRef(false);
   const finalizingRef = useRef(false);
   const gradeTriggeredRef = useRef(false);
+  // Realtime cost reconciliation: the server writes a session-start ESTIMATE row
+  // tagged with this id; we accumulate the actual per-modality token usage the
+  // Realtime API reports on each response.done, then POST it once the session ends.
+  const realtimeSessionIdRef = useRef<string | null>(null);
+  const realtimeUsageRef = useRef({ inputTextTokens: 0, inputAudioTokens: 0, outputTextTokens: 0, outputAudioTokens: 0 });
   const finalizeTimerRef = useRef<number | null>(null);
   const hintTimerRef = useRef<number | null>(null);
   const HINT_DELAY_MS = 5000;
@@ -113,6 +118,8 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
     finalAudioDrainedRef.current = false;
     finalizingRef.current = false;
     gradeTriggeredRef.current = false;
+    realtimeSessionIdRef.current = null;
+    realtimeUsageRef.current = { inputTextTokens: 0, inputAudioTokens: 0, outputTextTokens: 0, outputAudioTokens: 0 };
     if (finalizeTimerRef.current != null) {
       window.clearTimeout(finalizeTimerRef.current);
       finalizeTimerRef.current = null;
@@ -120,6 +127,22 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
     clearHintTimer();
     setHintVisible(false);
     setFeedbackReady(false);
+  }
+
+  async function reconcileRealtimeUsage() {
+    const realtimeSessionId = realtimeSessionIdRef.current;
+    const usage = realtimeUsageRef.current;
+    const total = usage.inputTextTokens + usage.inputAudioTokens + usage.outputTextTokens + usage.outputAudioTokens;
+    if (!realtimeSessionId || total === 0) return;
+    try {
+      await fetch("/api/conversation/session/reconcile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ realtimeSessionId, usage }),
+      });
+    } catch {
+      // Best-effort: reconciliation only sharpens recorded cost; never block the learner.
+    }
   }
 
   function maybeFinishConversation() {
@@ -137,6 +160,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
       setMicEnabled(true);
       setStatus("done");
       disconnect();
+      void reconcileRealtimeUsage();
       if (!gradeTriggeredRef.current) {
         gradeTriggeredRef.current = true;
         void gradeConversation();
@@ -219,6 +243,23 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
       }
     }
 
+    if (type === "response.done") {
+      // Accumulate ACTUAL token usage for cost reconciliation. Every response
+      // (not just the final one) reports usage; the server estimate is replaced
+      // by the sum once the session ends.
+      const usage = (event.response as { usage?: {
+        input_token_details?: { text_tokens?: number; audio_tokens?: number };
+        output_token_details?: { text_tokens?: number; audio_tokens?: number };
+      } } | undefined)?.usage;
+      if (usage) {
+        const acc = realtimeUsageRef.current;
+        acc.inputTextTokens   += usage.input_token_details?.text_tokens   ?? 0;
+        acc.inputAudioTokens  += usage.input_token_details?.audio_tokens  ?? 0;
+        acc.outputTextTokens  += usage.output_token_details?.text_tokens  ?? 0;
+        acc.outputAudioTokens += usage.output_token_details?.audio_tokens ?? 0;
+      }
+    }
+
     if (type === "response.done" && learnerTurnsRef.current >= config.turns) {
       finalResponseDoneRef.current = true;
       maybeFinishConversation();
@@ -285,10 +326,12 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
         if (e?.errorCode === "consent_required") setConsentBlocked(true);
         throw new Error(e?.learnerMessage ?? t("error.failedToStart"));
       }
-      const { sdpAnswer, sessionConfig } = (await res.json()) as {
+      const { sdpAnswer, sessionConfig, realtimeSessionId } = (await res.json()) as {
         sdpAnswer: string;
         sessionConfig: Record<string, unknown>;
+        realtimeSessionId?: string;
       };
+      realtimeSessionIdRef.current = realtimeSessionId ?? null;
 
       await pc.setRemoteDescription({ type: "answer", sdp: sdpAnswer });
 

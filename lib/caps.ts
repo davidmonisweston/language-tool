@@ -2,8 +2,9 @@
 // operation runs. Every billable capability/route MUST call
 // enforceCaps(userId, operation) before spending. The arch-check
 // `billable_writes_require_cap` enforces that any function recording billable
-// usage also calls enforceCaps, and the meta-test asserts CAP_REGISTRY covers
-// every BILLABLE_OPERATIONS member — so a new paid op can't ship uncapped.
+// usage also calls enforceCaps; and a meta-test (lib/limits.test.ts) asserts
+// CAP_REGISTRY covers every BILLABLE_OPERATIONS member AND that every op outside
+// an explicit exempt set carries a cap — so a new paid op can't ship uncapped.
 
 import { getUserDailyUsage } from "@/lib/store";
 import { checkUserCap, CapExceededError, CAP_REGISTRY, CAP_DETAILS } from "@/lib/limits";

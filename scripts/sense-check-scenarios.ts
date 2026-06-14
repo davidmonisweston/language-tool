@@ -30,6 +30,8 @@ import { initialState } from "@/lib/data";
 import type { Scenario, ScenarioChunk } from "@/lib/types";
 import { computeAnthropicCost } from "@/lib/providers/pricing";
 import { MODELS } from "@/lib/providers/models";
+import { writeBillableUsage } from "@/lib/store";
+import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -270,26 +272,23 @@ ${JSON.stringify(chunkData, null, 2)}`;
   return { issues, inputTokens, outputTokens, latencyMs };
 }
 
-async function writeBillableUsage(inputTokens: number, outputTokens: number, latencyMs: number): Promise<void> {
+async function recordSenseCheckUsage(inputTokens: number, outputTokens: number, latencyMs: number): Promise<void> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return;
 
-  try {
-    const { serviceClient } = await import("@/lib/supabase");
-    const db = serviceClient();
-    await db.from("billable_usage").insert({
-      service: "anthropic",
-      model: HAIKU_MODEL,
-      operation: "sense_check_scenario",
-      input_units: inputTokens,
-      output_units: outputTokens,
-      cost_estimate_gbp: computeAnthropicCost(HAIKU_MODEL, inputTokens, outputTokens),
-      latency_ms: latencyMs,
-    });
-  } catch {
-    // Best-effort — never fail the sense-check because of a logging write
-  }
+  // Route through the shared helper so the row uses the canonical operation
+  // constant and the same null-handling as every other writer. No user_id:
+  // this is an admin/CI batch job, not a learner request (best-effort; swallows).
+  await writeBillableUsage({
+    service: "anthropic",
+    model: HAIKU_MODEL,
+    operation: BILLABLE_OPERATIONS.SENSE_CHECK_SCENARIO,
+    inputUnits: inputTokens,
+    outputUnits: outputTokens,
+    costEstimateGbp: computeAnthropicCost(HAIKU_MODEL, inputTokens, outputTokens),
+    latencyMs,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +359,7 @@ async function main() {
 
     try {
       const { issues, inputTokens, outputTokens, latencyMs } = await callHaiku(scenario, chunks);
-      await writeBillableUsage(inputTokens, outputTokens, latencyMs);
+      await recordSenseCheckUsage(inputTokens, outputTokens, latencyMs);
       const status = issues.length === 0 ? "clean" : "flagged";
       cache[scenario.id] = { hash, checkedAt: new Date().toISOString(), model: HAIKU_MODEL, issues, status };
       if (status === "clean") {

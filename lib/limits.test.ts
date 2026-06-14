@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   checkUserCap,
   CAPS,
+  CAP_REGISTRY,
   CapExceededError,
   type DailyUsage,
 } from "@/lib/limits";
+import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 
 const zeroUsage: DailyUsage = {
   gradingCalls: 0,
@@ -13,6 +15,31 @@ const zeroUsage: DailyUsage = {
   costGbpToday: 0,
   costGbpThisMonth: 0,
 };
+
+describe("CAP_REGISTRY coverage — every paid op is capped unless explicitly exempt", () => {
+  // Ops deliberately run WITHOUT a cap, each for a documented reason. Anything
+  // NOT in this set MUST carry at least one cap — so a new learner-facing paid
+  // op cannot ship with [] and silently run uncapped. Editing this set is a
+  // conscious, reviewed decision (this is the safety net caps.ts refers to).
+  const UNCAPPED_BY_DESIGN = new Set<string>([
+    BILLABLE_OPERATIONS.TTS,                   // routine playback; per-call cost negligible
+    BILLABLE_OPERATIONS.SENSE_CHECK,           // admin/CI batch; no user context
+    BILLABLE_OPERATIONS.SENSE_CHECK_SCENARIO,  // admin/CI batch; no user context
+  ]);
+
+  it("has a CAP_REGISTRY entry for every BILLABLE_OPERATIONS member", () => {
+    for (const op of Object.values(BILLABLE_OPERATIONS)) {
+      expect(CAP_REGISTRY, `CAP_REGISTRY is missing an entry for "${op}"`).toHaveProperty(op);
+    }
+  });
+
+  it("every paid op not in the explicit exempt set carries at least one cap", () => {
+    const uncapped = Object.values(BILLABLE_OPERATIONS).filter(
+      (op) => CAP_REGISTRY[op].length === 0 && !UNCAPPED_BY_DESIGN.has(op)
+    );
+    expect(uncapped, `uncapped paid ops not in UNCAPPED_BY_DESIGN: ${uncapped.join(", ")}`).toEqual([]);
+  });
+});
 
 describe("CAPS constants", () => {
   it("grading daily cap is 25", () => expect(CAPS.GRADING_DAILY).toBe(25));

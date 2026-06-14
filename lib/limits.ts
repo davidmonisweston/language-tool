@@ -61,6 +61,10 @@ export const CAP_REGISTRY: Record<BillableOperation, CapKind[]> = {
   feedback_explain: ["cost_monthly"],
   tts: [],
   transcription: ["cost_monthly"],
+  // Admin/CI batch ops — no user context, never run through enforceCaps. `[]`
+  // like tts: cost is still recorded, but there is no per-user cap to enforce.
+  sense_check: [],
+  sense_check_scenario: [],
 };
 
 /** Learner-facing message + error code for each cap kind (used by enforceCaps). */

@@ -687,6 +687,49 @@ export async function writeBillableUsage(data: BillableUsageData): Promise<void>
   }
 }
 
+/**
+ * Reconcile a realtime-session row with the actual usage reported by the client
+ * once the conversation has ended (the session-start row is a server estimate).
+ *
+ * MONOTONIC-UPWARD by design: the reconciled value is client-supplied and
+ * untrusted, and `cost_estimate_gbp` is exactly what the monthly cost cap sums
+ * (see getUserDailyUsage). So we only ever RAISE the recorded cost — the
+ * `.lt("cost_estimate_gbp", …)` filter applies the update only when the actual
+ * exceeds the existing value. This makes the server estimate a trusted FLOOR: a
+ * client can push its own cost up (self-limiting, drives it toward its own cap)
+ * but can NEVER report low usage to shrink its recorded spend and thereby evade
+ * the cap — nor replay a tiny payload to overwrite an honest reconcile downward.
+ *
+ * Scoped to the row's owner (user_id) + operation so one user cannot rewrite
+ * another's spend. Best-effort: a failed reconciliation just leaves the floor.
+ * Does NOT enforce caps — they were already enforced at session start.
+ */
+export async function reconcileRealtimeSessionCost(params: {
+  realtimeSessionId: string;
+  userId: string;
+  inputUnits: number;
+  outputUnits: number;
+  costEstimateGbp: number;
+}): Promise<void> {
+  try {
+    const db = serviceClient();
+    await db
+      .from("billable_usage")
+      .update({
+        input_units: params.inputUnits,
+        output_units: params.outputUnits,
+        cost_estimate_gbp: params.costEstimateGbp,
+      })
+      .eq("related_id", params.realtimeSessionId)
+      .eq("user_id", params.userId)
+      .eq("operation", BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION)
+      // Monotonic floor: only raise cost, never lower it (anti-cap-evasion).
+      .lt("cost_estimate_gbp", params.costEstimateGbp);
+  } catch {
+    // Best-effort — never throw from a billing reconciliation.
+  }
+}
+
 export type MasteryStateUpdate = {
   skillProgress?: LearnerSkillProgress[];
   scenarioProgress?: LearnerScenarioProgress[];

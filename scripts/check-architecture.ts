@@ -93,6 +93,7 @@ const CHECKS: Check[] = [
       "lib/admin/stats.test.ts",
       "lib/auth/deletion.test.ts",
       "lib/auth/consent.test.ts",
+      "lib/store-reconcile.test.ts",
     ],
   },
   {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/types";
-import { resolveTranscriptionLanguage, transcriptionSteerPrompt } from "@/lib/providers/transcription";
+import { resolveTranscriptionLanguage, transcriptionSteerPrompt, realtimeTranscriptionConfig } from "@/lib/providers/transcription";
 
 describe("resolveTranscriptionLanguage", () => {
   it("accepts a valid two-letter code", () => {
@@ -37,5 +37,25 @@ describe("transcriptionSteerPrompt", () => {
 
   it("returns empty string for a language with no registered steer prompt", () => {
     expect(transcriptionSteerPrompt("xx")).toBe("");
+  });
+});
+
+describe("realtimeTranscriptionConfig", () => {
+  // Regression: the live realtime conversation transcribed Dutch speech as
+  // Afrikaans ("Ek sou op 'n cruise wil gaan") because the session config set
+  // `language` but not the steering `prompt` — the model underweights `language`
+  // on short clips. The realtime config MUST carry the steer prompt, like the
+  // standalone /api/transcribe path does.
+  it("includes the steer prompt for the course language (Dutch→Afrikaans fix)", () => {
+    const cfg = realtimeTranscriptionConfig(DEFAULT_LANGUAGE_ID, "stt-test-model");
+    expect(cfg.language).toBe(DEFAULT_LANGUAGE_ID);
+    expect(cfg.model).toBe("stt-test-model");
+    expect((cfg.prompt ?? "").toLowerCase()).toContain("alstublieft"); // Dutch steer, not Afrikaans
+  });
+
+  it("omits the prompt field when the language has no registered steer prompt", () => {
+    const cfg = realtimeTranscriptionConfig("xx", "stt-test-model");
+    expect(cfg.prompt).toBeUndefined();
+    expect(cfg.language).toBe("xx");
   });
 });

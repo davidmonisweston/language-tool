@@ -21,3 +21,19 @@ export function resolveTranscriptionLanguage(requested: unknown): string {
 export function transcriptionSteerPrompt(language: string): string {
   return getPromptIfExists("transcription-steer", language, 1)?.template ?? "";
 }
+
+/**
+ * Build the OpenAI Realtime API `audio.input.transcription` config for a target
+ * language. Mirrors the standalone /api/transcribe path: it sets `language` AND a
+ * steering `prompt` (when one is registered), because the transcription model
+ * underweights `language` on the short clips a live conversation produces and
+ * drifts to a close language — Dutch speech came back as Afrikaans ("Ek sou ...").
+ * The `prompt` field is omitted when no steer prompt exists for the language.
+ */
+export function realtimeTranscriptionConfig(
+  language: string,
+  model: string,
+): { model: string; language: string; prompt?: string } {
+  const steer = transcriptionSteerPrompt(language);
+  return steer ? { model, language, prompt: steer } : { model, language };
+}

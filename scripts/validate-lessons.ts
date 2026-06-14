@@ -499,6 +499,22 @@ export function checkViolations(
     // "must differ" check false-positives on that valid design. "Weak transfer" is a
     // fuzzy quality judgment — left to the advisory Haiku sense-check sweep, not a gate.
 
+    // NOTE: issue #12 (Bucket C) listed four concrete content defects. Two were real
+    // and fixed in content/nl/data.ts (b1-environment focus_on_form: the non-standard
+    // analytic comparative "meer duurzaam dan" → synthetic "duurzamer dan"; bridge-opinion
+    // controlled_practice: fragment outputs like "volgens mij" that, in variant scoring,
+    // exact-match to a full score on a "frame the whole claim" task → trimmed to the
+    // complete sentence). Neither generalises to a clean deterministic rule: the comparative
+    // case needs a lexicon of which adjectives inflect synthetically vs analytically, and the
+    // fragment case is structurally indistinguishable from a legitimate keyword list
+    // (e.g. focusOutputs ["meer","dan","meer duurzaam dan"], where the short tokens ARE
+    // valid keyword alternatives). A prefix/substring "no fragment" rule false-positives on
+    // every such list. These are fuzzy correctness/laxity judgments — the advisory Haiku
+    // sweep's territory, same boundary as the transfer-dupe rule above. The other two Bucket
+    // C items were false positives: b1-mediation's required surname IS in the passage
+    // ("Portret: Thomas de Graaf"), and b1-institutions' "Neem" IS the correct separable
+    // imperative of meenemen modelled in the passage (we only widened it to accept "Neemt u").
+
     // Rule v1-2e: a reflection step must carry no keyword scoring. Reflection is
     // open-ended (the learner reviews/consolidates), so any real expected output means
     // it was mis-authored as a scored step (issue #12, Theme 2). Empty-string placeholders

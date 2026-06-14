@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { DetectedIssue } from "@/lib/diagnostics/types";
 
 interface Props {
@@ -19,39 +20,44 @@ const SEVERITY_DOT: Record<string, string> = {
   low: "var(--border, #CBD5E0)",
 };
 
-function severityLabel(severity: string): string {
-  if (severity === "high") return "High priority";
-  if (severity === "medium") return "Worth noting";
-  return "Minor";
-}
-
-function defaultRepairPrompt(errorTag: string): string {
-  const map: Record<string, string> = {
-    verb_form: "Check the verb form — does the tense or auxiliary match the context?",
-    word_order: "Review Dutch word order: the verb goes in position 2 in main clauses.",
-    article: "Check the article (de/het) for this noun.",
-    spelling: "Check the spelling carefully.",
-    register: "Consider whether the level of formality matches the context.",
-    vocabulary: "Is there a more natural Dutch word or phrase for this meaning?",
-    de_het: "Check whether this noun takes 'de' or 'het'.",
-    negation: "Review where 'niet' or 'geen' should go in this sentence.",
-    conjunction_word_order: "After a subordinating conjunction, the verb goes to the end of the clause.",
-    separable_verb: "Remember that separable verbs split in main clauses — the prefix goes to the end.",
-    other: "Review this part of your answer carefully.",
-  };
-  return map[errorTag] ?? "Review this part of your answer carefully.";
-}
+// Exhaustive map from error tag to repair.prompt key so the compiler can
+// verify every key exists in the catalog without a dynamic lookup.
+const ERROR_TAG_TO_PROMPT_KEY: Record<string, "verb_form" | "word_order" | "article" | "spelling" | "register" | "vocabulary" | "de_het" | "negation" | "conjunction_word_order" | "separable_verb" | "other"> = {
+  verb_form: "verb_form",
+  word_order: "word_order",
+  article: "article",
+  spelling: "spelling",
+  register: "register",
+  vocabulary: "vocabulary",
+  de_het: "de_het",
+  negation: "negation",
+  conjunction_word_order: "conjunction_word_order",
+  separable_verb: "separable_verb",
+  other: "other",
+};
 
 export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, hasRetried }: Props) {
+  const t = useTranslations("repair");
+
+  function severityLabel(severity: string): string {
+    if (severity === "high") return t("severity.high");
+    if (severity === "medium") return t("severity.medium");
+    return t("severity.low");
+  }
+
+  function defaultRepairPromptKey(errorTag: string) {
+    return ERROR_TAG_TO_PROMPT_KEY[errorTag] ?? "other";
+  }
+
   if (issues.length === 0) {
     return (
       <div className="card stack" style={{ background: "var(--success-light, #f0fff4)", border: "1px solid var(--success, #48BB78)", boxShadow: "none", padding: 16 }}>
         <p className="small" style={{ margin: 0, color: "var(--success-dark, #276749)", fontWeight: 600 }}>
-          Good — nothing major to fix.
+          {t("allGood")}
         </p>
         <div className="row">
           <button type="button" className="button success" onClick={onRevealModel}>
-            Continue
+            {t("button.continue")}
           </button>
         </div>
       </div>
@@ -61,8 +67,10 @@ export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, h
   return (
     <div className="stack" style={{ gap: 12 }}>
       {issues.slice(0, 2).map((issue, i) => {
-        const prompt = issue.suggestedCorrection ?? defaultRepairPrompt(issue.errorTag);
+        const promptKey = `prompt.${defaultRepairPromptKey(issue.errorTag)}` as Parameters<typeof t>[0];
+        const prompt = issue.suggestedCorrection ?? t(promptKey);
         const dotColor = SEVERITY_DOT[issue.severity] ?? SEVERITY_DOT.low;
+        const sevLabel = severityLabel(issue.severity);
 
         return (
           <div
@@ -72,8 +80,8 @@ export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, h
           >
             <div className="row" style={{ alignItems: "center", gap: 8 }}>
               <span
-                aria-label={severityLabel(issue.severity)}
-                title={severityLabel(issue.severity)}
+                aria-label={sevLabel}
+                title={sevLabel}
                 style={{
                   display: "inline-block",
                   width: 10,
@@ -84,7 +92,7 @@ export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, h
                 }}
               />
               <span className="small muted" style={{ textTransform: "capitalize" }}>
-                {issue.errorTag.replace(/_/g, " ")} — {severityLabel(issue.severity)}
+                {issue.errorTag.replace(/_/g, " ")} — {sevLabel}
               </span>
             </div>
             <p style={{ margin: 0, fontSize: "0.9rem", lineHeight: 1.5 }}>{prompt}</p>
@@ -95,12 +103,12 @@ export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, h
       <div className="row wrap" style={{ gap: 8 }}>
         {!hasRetried ? (
           <button type="button" className="button" onClick={onRetry}>
-            I&apos;ve noted this — retry
+            {t("button.noted")}
           </button>
         ) : null}
         {hasRetried ? (
           <button type="button" className="button secondary" onClick={onRevealModel}>
-            Show me the natural version
+            {t("button.showNatural")}
           </button>
         ) : null}
       </div>
@@ -115,7 +123,7 @@ export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, h
             padding: 16,
           }}
         >
-          <p className="small muted" style={{ margin: "0 0 6px" }}>Natural version</p>
+          <p className="small muted" style={{ margin: "0 0 6px" }}>{t("naturalVersion.label")}</p>
           <p style={{ margin: 0, fontWeight: 600 }}>{naturalModel}</p>
         </div>
       ) : null}

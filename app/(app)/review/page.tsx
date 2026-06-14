@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { requireAuth } from "@/lib/auth/session";
 import { getAppStateForUser } from "@/lib/store";
 import { ChunkReviewPlayer, type ReviewCard } from "@/components/chunk-review-player";
@@ -6,6 +7,7 @@ import type { LearnerChunkProgress, ScenarioChunk } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export default async function ReviewPage() {
+  const t = await getTranslations("chunkReview");
   const userId = await requireAuth();
   const state = await getAppStateForUser(userId);
   const now = new Date();
@@ -39,22 +41,22 @@ export default async function ReviewPage() {
   return (
     <div className="page">
       <section className="hero">
-        <h1>Chunk review</h1>
-        <p>Practise the Dutch phrases that are due for review today.</p>
+        <h1>{t("page.heading")}</h1>
+        <p>{t("page.subheading")}</p>
       </section>
 
       {cards.length === 0 ? (
         <div className="card stack">
-          <p>No chunks are due for review right now — check back later.</p>
-          <a href="/dashboard" className="button secondary" style={{ alignSelf: "flex-start" }}>Back to dashboard</a>
+          <p>{t("page.noDue")}</p>
+          <a href="/dashboard" className="button secondary" style={{ alignSelf: "flex-start" }}>{t("page.backToDashboard")}</a>
         </div>
       ) : (
         <>
           <div className="card" style={{ padding: "12px 16px" }}>
             <div className="row between wrap" style={{ gap: 8 }}>
               <span>
-                <strong>{cards.length}</strong> card{cards.length !== 1 ? "s" : ""} due
-                {byScenario.size > 1 && ` across ${byScenario.size} scenarios`}
+                <strong>{cards.length}</strong> {t("page.cardsDue", { count: cards.length })}
+                {byScenario.size > 1 ? <> {t("page.acrossScenarios", { count: byScenario.size })}</> : null}
               </span>
               <div className="row wrap" style={{ gap: 6 }}>
                 {[...byScenario.entries()].map(([scenarioId, group]) => {

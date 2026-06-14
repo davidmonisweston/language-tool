@@ -1,6 +1,7 @@
 import { getProgressMap } from "@/lib/logic";
 import { requireAuth } from "@/lib/auth/session";
 import { QuickStartButton } from "@/components/quick-start-button";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +22,13 @@ const skillIcons: Record<string, string> = {
 export default async function ProgressPage() {
   const userId = await requireAuth();
   const sections = await getProgressMap(userId);
+  const t = await getTranslations("progress");
   return (
     <div className="page">
       <section className="hero">
-        <span className="pill">Progress Map</span>
-        <h1>Your Dutch journey</h1>
-        <p>Complete all lessons in a band to unlock the next level. B1 unlocks after A2 is complete.</p>
+        <span className="pill">{t("pill")}</span>
+        <h1>{t("heading")}</h1>
+        <p>{t("subheading")}</p>
       </section>
 
       <div className="grid cols-2">
@@ -43,7 +45,7 @@ export default async function ProgressPage() {
               <div className="row between">
                 <h2 style={{ fontSize: "1rem" }}>{section.label}</h2>
                 {section.locked ? (
-                  <span className="pill muted">🔒 Locked</span>
+                  <span className="pill muted">{t("locked")}</span>
                 ) : (
                   <span className="pill" style={{ background: `${color}22`, color }}>{section.cefrBand}</span>
                 )}
@@ -75,7 +77,7 @@ export default async function ProgressPage() {
 
               {!section.locked && section.lessons.length > 0 && (
                 <div className="stack" style={{ gap: 6, marginTop: 4 }}>
-                  <p className="small muted" style={{ margin: 0 }}>Lessons</p>
+                  <p className="small muted" style={{ margin: 0 }}>{t("lessonsSection")}</p>
                   <ul className="list" style={{ gap: 4 }}>
                     {[...incomplete, ...done].map((lesson) => (
                       <li key={lesson.id} className="list-item" style={{ padding: "8px 12px", opacity: lesson.completed ? 0.7 : 1 }}>
@@ -92,7 +94,7 @@ export default async function ProgressPage() {
                               </div>
                             )}
                           </div>
-                          <QuickStartButton lessonId={lesson.id} label={lesson.completed ? "Revisit" : "Start"} />
+                          <QuickStartButton lessonId={lesson.id} label={lesson.completed ? t("revisitLabel") : t("startLabel")} />
                         </div>
                       </li>
                     ))}

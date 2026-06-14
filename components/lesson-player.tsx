@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { convertToWav16kMono } from "@/lib/client/audio";
 import { recallTarget } from "@/lib/display";
@@ -37,20 +38,21 @@ interface Props {
 }
 
 function UnitIntroCard({ lesson }: { lesson: Lesson }) {
+  const t = useTranslations("lesson");
   const intro = lesson.unitIntro;
   if (!intro) return null;
 
   const sections = [
-    { label: "Revises", items: intro.revises },
-    { label: "Practises", items: intro.practices },
-    { label: "Introduces", items: intro.introduces },
+    { label: t("unitPreview.revises"), items: intro.revises },
+    { label: t("unitPreview.practises"), items: intro.practices },
+    { label: t("unitPreview.introduces"), items: intro.introduces },
   ].filter((section) => section.items.length > 0);
 
   return (
     <div className="unit-intro">
       <div className="unit-intro-main">
-        <p className="section-title">Unit preview</p>
-        <h2>What this unit is doing</h2>
+        <p className="section-title">{t("unitPreview.pill")}</p>
+        <h2>{t("unitPreview.heading")}</h2>
         <p>{intro.overview}</p>
       </div>
       <div className="unit-intro-grid">
@@ -67,11 +69,11 @@ function UnitIntroCard({ lesson }: { lesson: Lesson }) {
       </div>
       <div className="unit-intro-path">
         <div>
-          <span>Builds from</span>
+          <span>{t("unitPreview.buildsFrom")}</span>
           <p>{intro.connection}</p>
         </div>
         <div>
-          <span>Prepares for</span>
+          <span>{t("unitPreview.preparesFor")}</span>
           <p>{intro.preparesFor}</p>
         </div>
       </div>
@@ -79,7 +81,7 @@ function UnitIntroCard({ lesson }: { lesson: Lesson }) {
         <div className="unit-language-support">
           {intro.languageNote ? (
             <div>
-              <span>Task language</span>
+              <span>{t("unitPreview.taskLanguage")}</span>
               <p>{intro.languageNote}</p>
             </div>
           ) : null}
@@ -216,6 +218,7 @@ function InstructCarousel({
   onDone: () => void;
   busy: boolean;
 }) {
+  const t = useTranslations("lesson");
   const [speaking, setSpeaking] = React.useState<"male" | "female" | "dialogue" | null>(null);
 
   const card = cards[cardIndex];
@@ -272,7 +275,7 @@ function InstructCarousel({
   return (
     <div className="stack">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span className="small muted">Card {cardIndex + 1} of {cards.length}</span>
+        <span className="small muted">{t("instruct.cardCounter", { n: cardIndex + 1, m: cards.length })}</span>
         <div style={{ display: "flex", gap: 4 }}>
           {cards.map((_, i) => (
             <span key={i} style={{
@@ -296,7 +299,7 @@ function InstructCarousel({
         ) : null}
         {card.pronunciationNote ? (
           <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 10px" }}>
-            <span className="small muted">Pronunciation: </span>
+            <span className="small muted">{t("instruct.pronunciationLabel")}</span>
             <span className="small" style={{ fontFamily: "monospace" }}>{card.pronunciationNote}</span>
           </div>
         ) : null}
@@ -312,7 +315,7 @@ function InstructCarousel({
                   if (card.ttsTextMale) speakTts(card.ttsTextMale, VOICE_PROFILE.male);
                 }}
               >
-                {speaking === "male" ? "▶ Playing…" : "🔊 Male voice"}
+                {speaking === "male" ? `▶ ${t("instruct.playing")}` : `🔊 ${t("instruct.maleVoice")}`}
               </button>
             ) : null}
             {(card.ttsTextFemale || card.audioUrlFemale) ? (
@@ -325,7 +328,7 @@ function InstructCarousel({
                   if (card.ttsTextFemale) speakTts(card.ttsTextFemale, VOICE_PROFILE.female);
                 }}
               >
-                {speaking === "female" ? "▶ Playing…" : "🔊 Female voice"}
+                {speaking === "female" ? `▶ ${t("instruct.playing")}` : `🔊 ${t("instruct.femaleVoice")}`}
               </button>
             ) : null}
           </div>
@@ -345,7 +348,7 @@ function InstructCarousel({
               disabled={speaking !== null}
               onClick={() => speakDialogue(card.dialogueLines!)}
             >
-              {speaking === "dialogue" ? "▶ Playing…" : "🔊 Play conversation"}
+              {speaking === "dialogue" ? `▶ ${t("instruct.playing")}` : `🔊 ${t("instruct.playConversation")}`}
             </button>
           </div>
         ) : null}
@@ -358,7 +361,7 @@ function InstructCarousel({
           onClick={isLast ? onDone : onNext}
           disabled={busy || speaking !== null}
         >
-          {busy ? "Loading…" : isLast ? "Done" : "Next →"}
+          {busy ? t("instruct.loading") : isLast ? t("instruct.done") : t("instruct.next")}
         </button>
       </div>
     </div>
@@ -386,16 +389,17 @@ function ComprehensionPassageToggle({ exercise, onSpeak, isSpeaking, busy, canSp
   busy: boolean;
   canSpeak: boolean;
 }) {
+  const t = useTranslations("lesson");
   const [open, setOpen] = React.useState(false);
   return (
     <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
       <div className="row wrap" style={{ gap: 8 }}>
         <button type="button" className="button secondary" onClick={() => setOpen((v) => !v)}>
-          {open ? "Hide passage" : "Review passage"}
+          {open ? t("comprehension.hidePassage") : t("comprehension.reviewPassage")}
         </button>
         {canSpeak ? (
           <button type="button" className="button secondary" onClick={onSpeak} disabled={isSpeaking || busy}>
-            {isSpeaking ? "Playing..." : "Play audio"}
+            {isSpeaking ? t("comprehension.playingAudio") : t("comprehension.playAudio")}
           </button>
         ) : null}
       </div>
@@ -426,6 +430,7 @@ function renderMarkdown(text: string): React.ReactNode {
 
 export function LessonPlayer({ lesson, session, exercises, languageItems }: Props) {
   const router = useRouter();
+  const t = useTranslations("lesson");
   const currentExercise = exercises[session.currentStepIndex];
   const previousInputExercise =
     currentExercise.stepType === "noticing"
@@ -506,7 +511,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       });
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.error ?? "Could not jump to that step.");
+        throw new Error(errorData?.error ?? t("error.couldNotJumpToStep"));
       }
       setFeedback(null);
       setFeedbackAnswer("");
@@ -514,7 +519,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       setReviewingPrevious(false);
       router.refresh();
     } catch (error) {
-      setClientError(error instanceof Error ? error.message : "Could not jump to that step.");
+      setClientError(error instanceof Error ? error.message : t("error.couldNotJumpToStep"));
     } finally {
       setBusy(false);
     }
@@ -661,7 +666,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     const exerciseToSpeak = exerciseOverride ?? currentExercise;
     const linesToSpeak = getSpeakableLines(exerciseToSpeak);
     if (!linesToSpeak.length) {
-      setClientError("Prompt audio is unavailable.");
+      setClientError(t("error.promptAudioUnavailable"));
       return;
     }
     cancelPromptPlayback();
@@ -740,8 +745,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       const isSecure = typeof window !== "undefined" && window.isSecureContext;
       setClientError(
         isSecure
-          ? "Microphone access is not available in this browser. Try Chrome, Edge, or Safari on a desktop."
-          : "Microphone access requires HTTPS or localhost. Open this page on http://localhost or via an HTTPS URL.",
+          ? t("error.microphoneNotAvailable")
+          : t("error.microphoneRequiresHttps"),
       );
       clearAudioState();
       return;
@@ -751,7 +756,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       // iOS Safari only supports audio/mp4; webm is Chrome/Firefox only
       const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4;codecs=mp4a.40.2", "audio/mp4"];
-      const mimeType = preferredTypes.find(t => MediaRecorder.isTypeSupported(t)) ?? "";
+      const mimeType = preferredTypes.find(mime => MediaRecorder.isTypeSupported(mime)) ?? "";
       const mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       audioChunksRef.current = [];
       mediaStreamRef.current = stream;
@@ -766,7 +771,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         const blob = new Blob(audioChunksRef.current, { type: blobType });
         audioBlobRef.current = blob;
         setAudioPreviewUrl(URL.createObjectURL(blob));
-        setAudioSourceLabel(`Recording ready (${Math.round(blob.size / 1024)}kb, ${blobType})`);
+        setAudioSourceLabel(t("answer.recordingReady", { size: Math.round(blob.size / 1024), type: blobType }));
         stopMediaTracks();
       };
       // timeslice ensures ondataavailable fires regularly (important on iOS)
@@ -774,7 +779,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       setIsRecording(true);
       setClientError("");
     } catch {
-      setClientError("Microphone access was blocked or unavailable in this browser.");
+      setClientError(t("error.microphoneBlocked"));
       clearAudioState();
     }
   }
@@ -808,21 +813,21 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     if (isMatching) {
       const totalPairs = currentExercise.matchingPairs?.length ?? 0;
       if (matchingPairs.length < totalPairs) {
-        setClientError("Match every item before submitting.");
+        setClientError(t("validation.matchAll"));
         return;
       }
     } else if (isTapSoundMatch) {
       if (!selectedTokens.length) {
-        setClientError("Tap at least one word before submitting.");
+        setClientError(t("validation.tapAtLeastOne"));
         return;
       }
     } else if (answerMode === "audio" && currentExercise.interactionMode === "speak_response") {
       if (!audioBlobRef.current) {
-        setClientError("Record or attach audio before submitting.");
+        setClientError(t("validation.recordOrAttach"));
         return;
       }
     } else if (!finalInputText.trim()) {
-      setClientError("Enter a written answer before submitting.");
+      setClientError(t("validation.enterWritten"));
       return;
     }
 
@@ -836,7 +841,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           try {
             wavBase64 = await convertToWav16kMono(audioBlobRef.current);
           } catch (convErr) {
-            setClientError("Could not process audio. Try recording again.");
+            setClientError(t("error.couldNotProcessAudio"));
             setBusy(false);
             return;
           }
@@ -851,16 +856,17 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                 // Speech consent withheld/revoked → flag clearly and offer a skip
                 // (the Written-answer toggle is also available for this step).
                 setAudioConsentBlocked(true);
-                setClientError(`${data.learnerMessage ?? "Speech processing isn't enabled."} Switch to a written answer, or skip this exercise.`);
+                // data.learnerMessage is a server-provided dynamic string — kept as-is
+                setClientError(data?.learnerMessage ?? t("error.couldNotTranscribe"));
               } else {
-                setClientError(data?.learnerMessage ?? "Could not transcribe audio. Try the written answer instead.");
+                setClientError(data?.learnerMessage ?? t("error.couldNotTranscribe"));
               }
               setBusy(false);
               return;
             }
             finalInputText = data?.transcript?.trim() ?? "";
           } catch {
-            setClientError("Could not transcribe audio. Try the written answer instead.");
+            setClientError(t("error.couldNotTranscribe"));
             setBusy(false);
             return;
           }
@@ -878,7 +884,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       });
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.error ?? "The lesson server could not grade that answer.");
+        throw new Error(errorData?.error ?? t("error.gradeFailedGeneric"));
       }
       const data = await response.json();
       setFeedback(data.feedback);
@@ -894,8 +900,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       setClientError(message === "Failed to fetch"
-        ? "Could not reach the lesson server. Check that the dev server is still running."
-        : message || "The lesson server could not grade that answer.");
+        ? t("error.serverUnreachable")
+        : message || t("error.gradeFailedGeneric"));
     } finally {
       setBusy(false);
     }
@@ -911,7 +917,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         body: JSON.stringify({ grade: userGrade ?? 3 }),
       });
       if (!response.ok) {
-        throw new Error("The lesson server could not move to the next step.");
+        throw new Error(t("error.advanceFailedGeneric"));
       }
       const data = await response.json();
       if (data.completed) {
@@ -929,7 +935,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       setReviewingPrevious(false);
       router.refresh();
     } catch (error) {
-      setClientError(error instanceof Error ? error.message : "The lesson server could not move to the next step.");
+      setClientError(error instanceof Error ? error.message : t("error.advanceFailedGeneric"));
     } finally {
       setBusy(false);
     }
@@ -972,11 +978,11 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error ?? "Could not explain that feedback.");
+        throw new Error(data.error ?? t("error.couldNotExplain"));
       }
       setFeedbackAnswer(data.answer);
     } catch (error) {
-      setClientError(error instanceof Error ? error.message : "Could not explain that feedback.");
+      setClientError(error instanceof Error ? error.message : t("error.couldNotExplain"));
     } finally {
       setFeedbackHelpBusy(false);
     }
@@ -998,7 +1004,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     audio.onended = () => setSoundCuePlaying(false);
     audio.onerror = () => {
       setSoundCuePlaying(false);
-      setClientError("Could not play the sound cue. Check your network.");
+      setClientError(t("error.soundCueFailed"));
     };
     void audio.play().catch(() => {
       setSoundCuePlaying(false);
@@ -1015,8 +1021,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     const tokens = currentExercise.displayTokens ?? [];
     const hasSoundCue = !!(currentExercise.soundCuePhonemeIpa || currentExercise.soundCueWord);
     const instruction = hasSoundCue
-      ? "Tap every word that contains the sound. Tap again to deselect."
-      : `Tap every ${currentExercise.soundCueLabel ?? "target item"}. Tap again to deselect.`;
+      ? t("tapSound.instruction")
+      : t("tapSound.instructionCustom", { label: currentExercise.soundCueLabel ?? "target item" });
     return (
       <div className="stack">
         <div className="row wrap">
@@ -1027,12 +1033,12 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               onClick={handlePlaySoundCue}
               disabled={soundCuePlaying || busy}
             >
-              {soundCuePlaying ? "Playing…" : "Play sound"}
+              {soundCuePlaying ? t("tapSound.playing") : t("tapSound.playSound")}
             </button>
           )}
           <span className="muted small">{instruction}</span>
         </div>
-        <div className="row wrap" role="group" aria-label="Words to choose from">
+        <div className="row wrap" role="group" aria-label={t("matching.wordsAriaLabel")}>
           {tokens.map((token) => {
             const selected = selectedTokens.includes(token);
             return (
@@ -1076,7 +1082,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     audio.onended = clear;
     audio.onerror = () => {
       clear();
-      setClientError("Could not play that audio. Check your network.");
+      setClientError(t("error.matchingAudioFailed"));
     };
     void audio.play().catch(clear);
   }
@@ -1135,7 +1141,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     return (
       <div className="stack">
         <p className="muted small">
-          Tap one on the left, then one on the right to pair them. Tap a paired item to break the pair.
+          {t("matching.instruction")}
         </p>
         <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
           <div className="stack" style={{ flex: 1, gap: 8 }}>
@@ -1158,7 +1164,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                     textAlign: "left",
                   }}
                 >
-                  {isAudio ? (isPlaying ? "♪ Playing…" : "▶ Play sound") : pair.leftText}
+                  {isAudio ? (isPlaying ? t("matching.playing") : `▶ ${t("matching.playSound")}`) : pair.leftText}
                 </button>
               );
             })}
@@ -1188,7 +1194,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             })}
           </div>
         </div>
-        <p className="muted small">{matchingPairs.length} / {pairs.length} paired</p>
+        <p className="muted small">{t("matching.pairedCount", { done: matchingPairs.length, total: pairs.length })}</p>
       </div>
     );
   }
@@ -1231,7 +1237,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         />
       );
       return (
-        <div className="cloze-form" aria-label="Fill in the form">
+        <div className="cloze-form" aria-label={t("answer.formAriaLabel")}>
           {intro ? <p className="small muted" style={{ marginBottom: 8 }}>{intro}</p> : null}
           {rows.map(({ label, index }) => (
             <div key={`${currentExercise.id}-row-${index}`} className="cloze-form-row">
@@ -1244,7 +1250,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     }
 
     return (
-      <div className="cloze-card" aria-label="Fill in the blanks">
+      <div className="cloze-card" aria-label={t("answer.blanksAriaLabel")}>
         {clozeTemplate.map((part, index) => (
           <React.Fragment key={`${currentExercise.id}-blank-${index}`}>
             <span>{part}</span>
@@ -1258,7 +1264,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                   next[index] = event.target.value;
                   setClozeValues(next);
                 }}
-                aria-label={`Blank ${index + 1}`}
+                aria-label={t("answer.blankLabel", { n: index + 1 })}
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
@@ -1288,8 +1294,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       .join("");
 
     return (
-      <div className="inline-feedback" role="region" aria-label="Answer with corrections">
-        <p className="small muted" style={{ margin: "0 0 4px" }}>Your answer</p>
+      <div className="inline-feedback" role="region" aria-label={t("feedback.answerWithCorrections")}>
+        <p className="small muted" style={{ margin: "0 0 4px" }}>{t("feedback.yourAnswer")}</p>
         <p className="annotated-line" aria-label={originalAriaLabel}>
           {ann.spans.map((span, i) =>
             span.status === "issue" ? (
@@ -1299,7 +1305,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             )
           )}
         </p>
-        <p className="small muted" style={{ margin: "10px 0 4px" }}>Corrected</p>
+        <p className="small muted" style={{ margin: "10px 0 4px" }}>{t("feedback.corrected")}</p>
         <p className="annotated-line" aria-label={correctedAriaLabel}>
           {correctedSpans.map((span, i) =>
             ("_corrected" in span && span._corrected) ? (
@@ -1349,17 +1355,17 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)" }}>
         <div className="stack" style={{ gap: 10 }}>
           <div className="row between">
-            <strong style={{ fontSize: "0.9rem" }}>Pronunciation feedback</strong>
-            <span className="pill muted" style={{ fontSize: "0.75rem" }}>Azure Speech</span>
+            <strong style={{ fontSize: "0.9rem" }}>{t("feedback.pronunciationFeedback")}</strong>
+            <span className="pill muted" style={{ fontSize: "0.75rem" }}>{t("feedback.azureSpeech")}</span>
           </div>
           {result.transcript ? (
-            <p className="small muted" style={{ margin: 0 }}>Azure heard: <em>{result.transcript}</em></p>
+            <p className="small muted" style={{ margin: 0 }}>{t("audio.azureHeard")}<em>{result.transcript}</em></p>
           ) : null}
           <div className="row wrap" style={{ gap: 12 }}>
-            <span className="small">Accuracy: <strong style={{ color: scoreColor(scores.accuracy) }}>{scores.accuracy}</strong>/100</span>
-            {scores.fluency ? <span className="small">Fluency: <strong style={{ color: scoreColor(scores.fluency) }}>{scores.fluency}</strong>/100</span> : null}
-            {scores.completeness ? <span className="small">Completeness: <strong style={{ color: scoreColor(scores.completeness) }}>{scores.completeness}</strong>/100</span> : null}
-            {scores.pronunciation ? <span className="small">Overall: <strong style={{ color: scoreColor(scores.pronunciation) }}>{scores.pronunciation}</strong>/100</span> : null}
+            <span className="small">{t("feedback.accuracyLabel")}<strong style={{ color: scoreColor(scores.accuracy) }}>{scores.accuracy}</strong>/100</span>
+            {scores.fluency ? <span className="small">{t("feedback.fluencyLabel")}<strong style={{ color: scoreColor(scores.fluency) }}>{scores.fluency}</strong>/100</span> : null}
+            {scores.completeness ? <span className="small">{t("feedback.completenessLabel")}<strong style={{ color: scoreColor(scores.completeness) }}>{scores.completeness}</strong>/100</span> : null}
+            {scores.pronunciation ? <span className="small">{t("feedback.overallLabel")}<strong style={{ color: scoreColor(scores.pronunciation) }}>{scores.pronunciation}</strong>/100</span> : null}
           </div>
           {words.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -1399,7 +1405,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                       {w.offset != null && w.duration != null && audioPreviewUrl ? (
                         <button
                           type="button"
-                          title="Play your attempt"
+                          title={t("audio.playYourAttempt")}
                           onClick={() => playRecordingSlice(w.offset!, w.duration!)}
                           style={{ background: "none", border: "1px solid var(--border)", borderRadius: 4, padding: "1px 6px", fontSize: "0.8rem", cursor: "pointer", lineHeight: 1.4 }}
                         >
@@ -1408,7 +1414,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                       ) : null}
                       <button
                         type="button"
-                        title="Hear the correct pronunciation"
+                        title={t("audio.hearCorrectPronunciation")}
                         onClick={() => speakWordTts(w.word)}
                         style={{ background: "none", border: "1px solid var(--border)", borderRadius: 4, padding: "1px 6px", fontSize: "0.8rem", cursor: "pointer", lineHeight: 1.4 }}
                       >
@@ -1441,11 +1447,11 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         <div className="row wrap">
           <div>
             <span className="pill">{lesson.cefrBand}</span>
-            {session.isReview ? <span className="pill" style={{ background: "var(--warn)", color: "#7c4a00", marginLeft: 6 }}>Review</span> : null}
+            {session.isReview ? <span className="pill" style={{ background: "var(--warn)", color: "#7c4a00", marginLeft: 6 }}>{t("navigation.reviewPill")}</span> : null}
             <h1 style={{ marginTop: 12 }}>{lesson.title}</h1>
-            <p>{lesson.chapterLabel}{session.isReview ? " · Spaced review" : ""}</p>
+            <p>{lesson.chapterLabel}{session.isReview ? t("navigation.spaced") : ""}</p>
           </div>
-          <div className="step-dots" aria-label={`Step ${stepLabel}`}>
+          <div className="step-dots" aria-label={t("navigation.stepAriaLabel", { label: stepLabel })}>
             {exercises.map((ex, i) => {
               const isActive = i === session.currentStepIndex;
               const isReachable = i <= maxReachedIndex && !isActive;
@@ -1460,8 +1466,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                   className={cls}
                   onClick={() => handleJumpToStep(i)}
                   disabled={busy}
-                  aria-label={`Go to step ${i + 1}: ${ex.stepType.replace(/_/g, " ")}`}
-                  title={`Step ${i + 1}: ${ex.stepType.replace(/_/g, " ")}`}
+                  aria-label={t("navigation.goToStep", { n: i + 1, type: ex.stepType.replace(/_/g, " ") })}
+                  title={t("navigation.stepTitle", { n: i + 1, type: ex.stepType.replace(/_/g, " ") })}
                   style={{ cursor: "pointer", padding: 0, border: "none" }}
                 />
               );
@@ -1471,15 +1477,15 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         {previousFeedback && session.currentStepIndex > 0 ? (
           <div style={{ marginTop: 8 }}>
             <button type="button" className="button secondary" onClick={() => setReviewingPrevious((v) => !v)}>
-              {reviewingPrevious ? "Hide previous step" : "Review previous step"}
+              {reviewingPrevious ? t("navigation.hidePrevious") : t("navigation.reviewPrevious")}
             </button>
           </div>
         ) : null}
         {reviewingPrevious && previousFeedback ? (
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)", marginTop: 8 }}>
             <div className="stack">
-              <strong>Previous step</strong>
-              {previousInput ? <p className="small">Your answer: <em>{previousInput}</em></p> : null}
+              <strong>{t("navigation.previousStep")}</strong>
+              {previousInput ? <p className="small">{t("navigation.yourAnswerShort")}<em>{previousInput}</em></p> : null}
               <p className="small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.hint}</p>
               {previousFeedback.correctionNote ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.correctionNote}</p> : null}
               <p className="muted small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.explanation}</p>
@@ -1493,32 +1499,32 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         <div className="row wrap">
           <h2 style={{ textTransform: "capitalize" }}>
             {({
-              comprehension_task: "Reading check",
-              focus_on_form: "Form focus",
-              controlled_practice: "Practice",
-              retrieval: "Recall",
-              instruct: "Learn",
+              comprehension_task: t("stepType.comprehension_task"),
+              focus_on_form: t("stepType.focus_on_form"),
+              controlled_practice: t("stepType.controlled_practice"),
+              retrieval: t("stepType.retrieval"),
+              instruct: t("stepType.instruct"),
             } as Record<string, string>)[currentExercise.stepType] ?? currentExercise.stepType.replace(/_/g, " ")}
           </h2>
-          {currentExercise.interactionMode === "listen_type" ? <span className="pill">Listen and type</span> : null}
-          {currentExercise.interactionMode === "speak_response" ? <span className="pill">Speak or write</span> : null}
+          {currentExercise.interactionMode === "listen_type" ? <span className="pill">{t("interactionMode.listenAndType")}</span> : null}
+          {currentExercise.interactionMode === "speak_response" ? <span className="pill">{t("interactionMode.speakOrWrite")}</span> : null}
         </div>
         <p>{currentExercise.prompt}</p>
         {currentExercise.stepType === "feedback" && previousProductionExercise ? (
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
             <div className="stack">
-              <strong>Original task</strong>
+              <strong>{t("previousStep.originalTask")}</strong>
               <p className="muted small">{previousProductionExercise.prompt}</p>
               {previousFeedback ? (
                 <>
                   <p className="small">{previousFeedback.hint}</p>
                   {previousFeedback.correctionNote ? <p className="small">{previousFeedback.correctionNote}</p> : null}
-                  <p className="muted small">Model: {previousFeedback.modelAnswer}</p>
+                  <p className="muted small">{t("feedback.model")}{previousFeedback.modelAnswer}</p>
                 </>
               ) : (
                 <>
                   {previousProductionExercise.hint ? <p className="small">{previousProductionExercise.hint}</p> : null}
-                  <p className="muted small">Model: {previousProductionExercise.expectedOutputs[0]}</p>
+                  <p className="muted small">{t("feedback.model")}{previousProductionExercise.expectedOutputs[0]}</p>
                 </>
               )}
             </div>
@@ -1527,23 +1533,23 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         {currentExercise.audioUrl ? (
           <audio controls preload="none">
             <source src={currentExercise.audioUrl} />
-            Your browser does not support audio playback.
+            {t("answer.audioFallback")}
           </audio>
         ) : null}
         {canSpeakExercise(currentExercise) ? (
           <div className="row wrap">
             <button type="button" className="button secondary" onClick={() => handleSpeakPrompt(currentExercise)} disabled={isPromptSpeaking || busy}>
-              {isPromptSpeaking ? "Playing..." : currentExercise.interactionMode === "listen_type" ? "Play prompt audio" : "Play conversation audio"}
+              {isPromptSpeaking ? t("audio.playingPrompt") : currentExercise.interactionMode === "listen_type" ? t("audio.playPrompt") : t("audio.playConversationAudio")}
             </button>
             {currentExercise.interactionMode === "listen_type" && feedback ? (
               <button type="button" className="button secondary" onClick={() => setTranscriptVisible((current) => !current)}>
-                {transcriptVisible ? "Hide transcript" : "Reveal transcript"}
+                {transcriptVisible ? t("audio.hideTranscript") : t("audio.revealTranscript")}
               </button>
             ) : null}
           </div>
         ) : null}
         {currentExercise.interactionMode === "listen_type" ? (
-          <p className="muted small">Type exactly what you hear.</p>
+          <p className="muted small">{t("stepNote.listenType")}</p>
         ) : null}
         {currentExercise.stepType === "input" && currentExercise.passageText && currentExercise.interactionMode !== "listen_type" ? (
           <PassageBlock exercise={currentExercise} />
@@ -1555,7 +1561,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
             <div className="stack">
               <div className="row wrap">
-                <strong>Reference exchange</strong>
+                <strong>{t("noticing.referenceExchange")}</strong>
                 {canSpeakExercise(previousInputExercise) ? (
                   <button
                     type="button"
@@ -1563,11 +1569,11 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                     onClick={() => handleSpeakPrompt(previousInputExercise)}
                     disabled={isPromptSpeaking || busy}
                   >
-                    {isPromptSpeaking ? "Playing..." : "Replay audio"}
+                    {isPromptSpeaking ? t("audio.playingPrompt") : t("noticing.replayAudio")}
                   </button>
                 ) : null}
               </div>
-              <p className="muted small">Use the previous text to answer this noticing question.</p>
+              <p className="muted small">{t("noticing.useText")}</p>
               {previousInputExercise.passageText ? (
                 <PassageBlock exercise={previousInputExercise} />
               ) : previousInputExercise.dialogueLines?.length ? (
@@ -1586,29 +1592,29 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         ) : null}
         {currentExercise.stepType === "focus_on_form" && !isMatching ? (
           <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--accent-soft)" }}>
-            <p className="small"><strong>Focus on form:</strong> Look back at the target construction from this lesson before answering.</p>
+            <p className="small"><strong>{t("stepNote.focusOnFormLabel")}:</strong> {t("stepNote.focusOnForm")}</p>
           </div>
         ) : null}
         {(currentExercise.stepType === "focus_on_form" || currentExercise.stepType === "controlled_practice") && previousInputExercise?.passageText && currentExercise.interactionMode !== "listen_type" && !isMatching ? (
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
             <div className="stack">
-              <strong>Source text</strong>
-              <p className="muted small">Use this text to answer the task.</p>
+              <strong>{t("stepNote.sourceText")}</strong>
+              <p className="muted small">{t("stepNote.useThisText")}</p>
               <PassageBlock exercise={previousInputExercise} />
             </div>
           </div>
         ) : null}
         {currentExercise.stepType === "controlled_practice" && currentExercise.interactionMode !== "listen_type" ? (
           <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--panel-strong)" }}>
-            <p className="small"><strong>Controlled practice:</strong> Use the target form accurately. Aim for a complete, correct sentence.</p>
+            <p className="small"><strong>{t("stepNote.controlledPracticeLabel")}:</strong> {t("stepNote.controlledPractice")}</p>
           </div>
         ) : null}
         {currentExercise.stepType === "reflection" ? (
           <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--panel-strong)" }}>
-            <p className="small"><strong>Reflection:</strong> Think about what you practised today. Any answer counts — this is for your own awareness.</p>
+            <p className="small"><strong>{t("stepNote.reflectionLabel")}:</strong> {t("stepNote.reflection")}</p>
           </div>
         ) : null}
-        {currentExercise.interactionMode === "listen_type" && currentExercise.transcript && transcriptVisible ? <p className="muted small">Transcript: {currentExercise.transcript}</p> : null}
+        {currentExercise.interactionMode === "listen_type" && currentExercise.transcript && transcriptVisible ? <p className="muted small">{t("stepNote.transcript")}{currentExercise.transcript}</p> : null}
         {currentExercise.stepType === "instruct" ? (
           <InstructCarousel
             cards={currentExercise.instructCards ?? []}
@@ -1628,12 +1634,12 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         ) : null}
         <form className="stack" onSubmit={handleAttempt} style={currentExercise.stepType === "conversation" || currentExercise.stepType === "instruct" ? { display: "none" } : undefined}>
           {currentExercise.interactionMode === "speak_response" ? (
-            <div className="row wrap" role="tablist" aria-label="Answer mode">
+            <div className="row wrap" role="tablist" aria-label={t("answer.answerModeAriaLabel")}>
               <button type="button" className={`button${answerMode === "text" ? "" : " secondary"}`} onClick={() => setAnswerMode("text")} aria-pressed={answerMode === "text"}>
-                Written answer
+                {t("answer.writtenAnswer")}
               </button>
               <button type="button" className={`button${answerMode === "audio" ? "" : " secondary"}`} onClick={() => setAnswerMode("audio")} aria-pressed={answerMode === "audio"}>
-                Spoken answer
+                {t("answer.spokenAnswer")}
               </button>
             </div>
           ) : null}
@@ -1643,7 +1649,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             renderTapSoundMatch()
           ) : isClozeExercise ? (
             <div className="field">
-              <span className="field-label">Fill the blank{clozeTemplate.length > 2 ? "s" : ""}</span>
+              <span className="field-label">{clozeTemplate.length > 2 ? t("answer.fillBlankPlural") : t("answer.fillBlankSingular")}</span>
               {renderClozeInput()}
             </div>
           ) : currentExercise.interactionMode !== "speak_response" || answerMode === "text" ? (
@@ -1676,7 +1682,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               ))
             ) : (
               <label className="field">
-                Your answer
+                {t("answer.yourAnswer")}
                 <textarea
                   name="inputText"
                   rows={4}
@@ -1695,24 +1701,24 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             <div className="stack">
               <div className="row wrap">
                 <button type="button" className="button" onClick={handleStartRecording} disabled={isRecording || busy}>
-                  {isRecording ? "Recording..." : "Record"}
+                  {isRecording ? t("answer.recording") : t("answer.record")}
                 </button>
                 <button type="button" className="button secondary" onClick={handleStopRecording} disabled={!isRecording || busy}>
-                  Stop
+                  {t("answer.stop")}
                 </button>
                 <button type="button" className="button secondary" onClick={clearAudioState} disabled={busy}>
-                  Clear audio
+                  {t("answer.clearAudio")}
                 </button>
               </div>
               <label className="field">
-                Or upload audio
+                {t("answer.orUploadAudio")}
                 <input type="file" accept="audio/*" onChange={handleAudioChange} />
               </label>
               {isPronunciationExercise
-                ? <p className="muted small">Your recording will be sent to Azure for pronunciation scoring. Word-level accuracy will appear with your feedback.</p>
-                : <p className="muted small">Your recording will be transcribed by OpenAI and submitted as text.</p>
+                ? <p className="muted small">{t("answer.azurePronunciationNote")}</p>
+                : <p className="muted small">{t("answer.openAiTranscribeNote")}</p>
               }
-              {audioSourceLabel ? <p className="small">Audio ready: {audioSourceLabel}</p> : null}
+              {audioSourceLabel ? <p className="small">{t("answer.audioReady", { label: audioSourceLabel })}</p> : null}
               {audioPreviewUrl ? (
                 <audio controls preload="metadata" src={audioPreviewUrl} />
               ) : null}
@@ -1721,11 +1727,11 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           {clientError ? <p className="small" style={{ color: "var(--danger)" }}>{clientError}</p> : null}
           {audioConsentBlocked ? (
             <button type="button" className="button secondary sm" onClick={handleAdvance} disabled={busy} style={{ alignSelf: "flex-start" }}>
-              Skip this exercise →
+              {t("answer.skipExercise")}
             </button>
           ) : null}
           <button className="button" type="submit" disabled={busy}>
-            {busy ? (answerMode === "audio" ? (isPronunciationExercise ? "Sending to Azure…" : "Transcribing…") : "Checking…") : "Submit answer"}
+            {busy ? (answerMode === "audio" ? (isPronunciationExercise ? t("answer.sendingToAzure") : t("answer.transcribing")) : t("answer.checking")) : t("answer.submit")}
           </button>
         </form>
       </section>
@@ -1734,18 +1740,18 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         <section ref={feedbackRef} className="card feedback">
           <div className="row wrap">
             <button className="button" onClick={handleAdvance} disabled={busy}>
-              Continue
+              {t("navigation.continue")}
             </button>
           </div>
         </section>
       ) : feedback ? (
         <section ref={feedbackRef} className={`card feedback${feedback.retryRequested ? " error" : ""}`}>
-          <h3>{isCleanSuccess(feedback) ? "✓ Correct" : "Feedback"}</h3>
-          {feedback.gradingSource && currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">Graded by: {feedback.gradingSource === "anthropic" ? "Anthropic" : "Rule-based fallback"}</p> : null}
+          <h3>{isCleanSuccess(feedback) ? t("feedback.correctHeading") : t("feedback.heading")}</h3>
+          {feedback.gradingSource && currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">{t("feedback.gradedBy")}{feedback.gradingSource === "anthropic" ? t("feedback.gradingSourceAnthropic") : t("feedback.gradingSourceRuleBased")}</p> : null}
           {!isCleanSuccess(feedback) ? <p style={{ whiteSpace: "pre-wrap" }}>{feedback.hint}</p> : null}
           {audioTranscript ? (
             <div className="card" style={{ padding: "10px 14px", boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)", marginBottom: 4 }}>
-              <p className="small muted" style={{ marginBottom: 4 }}>Transcription</p>
+              <p className="small muted" style={{ marginBottom: 4 }}>{t("feedback.transcription")}</p>
               <p style={{ margin: 0 }}>{audioTranscript}</p>
             </div>
           ) : null}
@@ -1754,13 +1760,13 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           {!pronunciationResult && pronunciationError ? (
             <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)" }}>
               <div className="row between">
-                <strong style={{ fontSize: "0.9rem" }}>Pronunciation feedback</strong>
-                <span className="pill muted" style={{ fontSize: "0.75rem" }}>Azure Speech</span>
+                <strong style={{ fontSize: "0.9rem" }}>{t("feedback.pronunciationFeedback")}</strong>
+                <span className="pill muted" style={{ fontSize: "0.75rem" }}>{t("feedback.azureSpeech")}</span>
               </div>
-              <p className="small" style={{ color: "var(--danger)", margin: "8px 0 0" }}>Unavailable — {pronunciationError}</p>
+              <p className="small" style={{ color: "var(--danger)", margin: "8px 0 0" }}>{t("feedback.scorePronunciationUnavailable", { error: pronunciationError })}</p>
             </div>
           ) : null}
-          {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">Model: {feedback.modelAnswer}</p> : null}
+          {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">{t("feedback.model")}{feedback.modelAnswer}</p> : null}
           {feedback.correctionNote && !feedback.annotatedAnswer ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.correctionNote}</p> : null}
           {feedback.explanation ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.explanation.replace(/\\n/g, "\n")}</p> : null}
           {diagnosticFocus.length > 0 && (currentExercise.stepType === "production" || currentExercise.stepType === "transfer") ? (
@@ -1777,8 +1783,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           <div className="feedback-help stack">
             {feedback.retryRequested ? (
               <div className="row wrap">
-                <button type="button" className="button secondary" onClick={() => handleExplainFeedback("Explain why this was marked wrong.")} disabled={feedbackHelpBusy}>
-                  {feedbackHelpBusy ? "Explaining..." : "Explain this"}
+                <button type="button" className="button secondary" onClick={() => handleExplainFeedback(t("feedback.explainWhy"))} disabled={feedbackHelpBusy}>
+                  {feedbackHelpBusy ? t("feedback.explaining") : t("feedback.explainThis")}
                 </button>
               </div>
             ) : null}
@@ -1792,11 +1798,11 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               <input
                 value={feedbackQuestion}
                 onChange={(event) => setFeedbackQuestion(event.target.value)}
-                placeholder="Ask a follow-up question"
+                placeholder={t("feedback.followUpPlaceholder")}
                 style={{ flex: 1, minWidth: 220, padding: "12px 14px", borderRadius: 14, border: "1px solid var(--border)" }}
               />
               <button type="submit" className="button secondary" disabled={feedbackHelpBusy || !feedbackQuestion.trim()}>
-                Ask
+                {t("feedback.ask")}
               </button>
             </form>
             {feedbackAnswer ? <div className="small feedback-answer">{renderMarkdown(feedbackAnswer)}</div> : null}
@@ -1808,7 +1814,9 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                 let questionNode: React.ReactNode;
                 if (ratingConfig.mode === "recall") {
                   const target = recallTarget(currentExercise.targetItemIds, languageItems);
-                  questionNode = <>How well did you recall {target ? <strong>{target}</strong> : "it"}?</>;
+                  questionNode = target
+                    ? <>{t("recall.howWellRecalledPrefix")}<strong>{target}</strong>{t("recall.howWellRecalledSuffix")}</>
+                    : <>{t("recall.howWellRecalledUnknown")}</>;
                 } else {
                   questionNode = ratingConfig.questionTemplate;
                 }
@@ -1834,10 +1842,10 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             {feedback.retryRequested ? (
               <>
                 <button className="button" onClick={handleRetry} disabled={busy}>
-                  Try again
+                  {t("navigation.tryAgain")}
                 </button>
                 <button className="button secondary" onClick={handleAdvance} disabled={busy}>
-                  Skip and continue
+                  {t("navigation.skipAndContinue")}
                 </button>
               </>
             ) : (
@@ -1846,7 +1854,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                 onClick={handleAdvance}
                 disabled={busy}
               >
-                {currentExercise.stepType === "reflection" ? "Complete lesson" : "Continue"}
+                {currentExercise.stepType === "reflection" ? t("navigation.completeLesson") : t("navigation.continue")}
               </button>
             )}
           </div>

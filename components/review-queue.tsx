@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import type { CSSProperties } from "react";
 import { FSRSGrade, GRADE_COLORS } from "@/lib/types";
+import { useTranslations } from "next-intl";
 
 function gradeButtonStyle(grade: FSRSGrade, active: boolean): CSSProperties {
   const color = GRADE_COLORS[grade];
@@ -26,6 +27,7 @@ interface ReviewEntry {
 
 export function ReviewQueue({ items }: { items: ReviewEntry[] }) {
   const router = useRouter();
+  const t = useTranslations("reviews.queue");
   const [messages, setMessages] = useState<Record<string, string>>({});
   const [grades, setGrades] = useState<Record<string, FSRSGrade>>({});
 
@@ -56,23 +58,25 @@ export function ReviewQueue({ items }: { items: ReviewEntry[] }) {
               </div>
               <div className="row wrap">
                 <span className="pill">{entry.status}</span>
-                <span className="small muted">Due {new Date(entry.dueAt).toLocaleDateString("en-GB")}</span>
-                <Link href={`/items/${entry.itemId}`} className="button secondary">Item detail</Link>
+                <span className="small muted">{t("dueLabel", { date: new Date(entry.dueAt).toLocaleDateString("en-GB") })}</span>
+                <Link href={`/items/${entry.itemId}`} className="button secondary">{t("itemDetailLink")}</Link>
               </div>
             </div>
             <form className="stack" onSubmit={(event) => handleSubmit(event, entry.itemId)}>
-              <input name="inputText" placeholder="Type the Dutch item or a sentence using it" style={{ flex: 1, minWidth: 220, padding: "12px 14px", borderRadius: 14, border: "1px solid var(--border)" }} />
+              <input name="inputText" placeholder={t("inputPlaceholder")} style={{ flex: 1, minWidth: 220, padding: "12px 14px", borderRadius: 14, border: "1px solid var(--border)" }} />
               <div className="rating-row">
                 <span className="muted small">
-                  How well did you recall {entry.item?.text ? <strong>{entry.item.text}</strong> : "it"}?
+                  {entry.item?.text
+                    ? t.rich("recallPromptKnown", { item: entry.item.text, strong: (chunks) => <strong>{chunks}</strong> })
+                    : t("recallPromptUnknown")}
                 </span>
                 <div className="row wrap" style={{ gap: "0.5rem", marginTop: "0.25rem" }}>
                   {([
-                    { grade: 1 as FSRSGrade, label: "Had to check", tip: "I blanked, peeked at the hint, or needed help" },
-                    { grade: 2 as FSRSGrade, label: "Recalled with effort", tip: "I got it but had to work hard or made a slip" },
-                    { grade: 3 as FSRSGrade, label: "Recalled correctly", tip: "I recalled it correctly with normal effort" },
-                    { grade: 4 as FSRSGrade, label: "Recalled instantly", tip: "I knew this immediately — barely any effort" },
-                  ] as const).map(({ grade, label, tip }) => (
+                    { grade: 1 as FSRSGrade, label: t("grade1Label"), tip: t("grade1Tip") },
+                    { grade: 2 as FSRSGrade, label: t("grade2Label"), tip: t("grade2Tip") },
+                    { grade: 3 as FSRSGrade, label: t("grade3Label"), tip: t("grade3Tip") },
+                    { grade: 4 as FSRSGrade, label: t("grade4Label"), tip: t("grade4Tip") },
+                  ]).map(({ grade, label, tip }) => (
                     <button
                       key={grade}
                       type="button"
@@ -87,7 +91,7 @@ export function ReviewQueue({ items }: { items: ReviewEntry[] }) {
                 </div>
               </div>
               <div className="row wrap">
-                <button className="button secondary" type="submit">Submit review</button>
+                <button className="button secondary" type="submit">{t("submitButton")}</button>
               </div>
             </form>
             {messages[entry.itemId] ? <p className="small muted">{messages[entry.itemId]}</p> : null}

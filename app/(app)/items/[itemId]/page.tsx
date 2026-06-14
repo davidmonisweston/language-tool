@@ -1,5 +1,6 @@
 import { getItemDetail } from "@/lib/logic";
 import { requireAuth } from "@/lib/auth/session";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,7 @@ export default async function ItemDetailPage({ params }: { params: Promise<{ ite
 
   const { itemId } = await params;
   const detail = await getItemDetail(itemId, userId);
+  const t = await getTranslations("item");
   return (
     <div className="page">
       <section className="hero">
@@ -18,24 +20,24 @@ export default async function ItemDetailPage({ params }: { params: Promise<{ ite
 
       <section className="grid cols-2">
         <article className="card stack">
-          <h2>Item notes</h2>
+          <h2>{t("notesHeading")}</h2>
           <p>{detail.item.notes}</p>
-          <p className="muted small">Lemma: {detail.item.lemma} · POS: {detail.item.pos} · Source: {detail.item.source}</p>
+          <p className="muted small">{t("metaLine", { lemma: detail.item.lemma, pos: detail.item.pos, source: detail.item.source })}</p>
           {detail.item.audioUrl ? (
             <audio controls preload="none">
               <source src={detail.item.audioUrl} />
-              Your browser does not support audio playback.
+              {t("audioUnsupported")}
             </audio>
-          ) : <p className="muted small">Audio storage path reserved; no local asset shipped in this scaffold.</p>}
+          ) : <p className="muted small">{t("audioPlaceholder")}</p>}
         </article>
         <article className="card stack">
-          <h2>Review history</h2>
+          <h2>{t("reviewHistoryHeading")}</h2>
           <ul className="list">
             {detail.reviewHistory.map((review) => (
               <li key={review.id} className="list-item">
                 <div className="row">
                   <span>{review.status}</span>
-                  <span className="small muted">Interval {review.intervalDays} day(s)</span>
+                  <span className="small muted">{t("intervalDays", { n: review.intervalDays })}</span>
                 </div>
               </li>
             ))}
@@ -45,28 +47,28 @@ export default async function ItemDetailPage({ params }: { params: Promise<{ ite
 
       <section className="grid cols-2">
         <article className="card stack">
-          <h2>Learner errors</h2>
+          <h2>{t("learnerErrorsHeading")}</h2>
           <ul className="list">
             {detail.learnerErrors.length ? detail.learnerErrors.map((error) => (
               <li key={error.id} className="list-item">
                 <strong>{error.errorType}</strong>
                 <p className="small muted">{error.recentExamples.join(" | ")}</p>
               </li>
-            )) : <li className="list-item">No learner-specific error examples stored for this item yet.</li>}
+            )) : <li className="list-item">{t("learnerErrorsEmpty")}</li>}
           </ul>
         </article>
         <article className="card stack">
-          <h2>Attempt history</h2>
+          <h2>{t("attemptHistoryHeading")}</h2>
           <ul className="list">
             {detail.attempts.length ? detail.attempts.map((attempt) => (
               <li key={attempt.id} className="list-item">
                 <div className="row">
-                  <span>{attempt.communicativeSuccess ? "Communicative success" : "Needs repair"}</span>
+                  <span>{attempt.communicativeSuccess ? t("communicativeSuccess") : t("needsRepair")}</span>
                   <span className="small muted">{attempt.targetError}</span>
                 </div>
                 <p className="small muted">{attempt.inputText}</p>
               </li>
-            )) : <li className="list-item">No attempts logged yet for this item.</li>}
+            )) : <li className="list-item">{t("attemptsEmpty")}</li>}
           </ul>
         </article>
       </section>

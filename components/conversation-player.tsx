@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import type { ConversationMessage } from "@/lib/providers/conversation";
 import { Exercise, FeedbackEvent, LessonSession, matchesTerm } from "@/lib/types";
 import { TermChips } from "@/components/term-chips";
@@ -16,6 +17,7 @@ interface Props {
 type Status = "idle" | "connecting" | "active" | "done";
 
 export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Props) {
+  const t = useTranslations("conversation");
   const config = exercise.conversationConfig!;
   const [status, setStatus] = useState<Status>("idle");
   // Set when /api/conversation/session returns 403 consent_required (speech
@@ -222,7 +224,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
     }
 
     if (type === "error") {
-      setError(String((event.error as Record<string, unknown>)?.message ?? "Realtime error"));
+      setError(String((event.error as Record<string, unknown>)?.message ?? t("error.realtimeError")));
     }
   }
 
@@ -237,11 +239,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
     // "undefined is not an object" error. Pre-flight so the user sees why.
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       const isSecure = typeof window !== "undefined" && window.isSecureContext;
-      setError(
-        isSecure
-          ? "Microphone access is not available in this browser. Try Chrome, Edge, or Safari on a desktop."
-          : "Microphone access requires HTTPS or localhost. Open this page on http://localhost or via an HTTPS URL.",
-      );
+      setError(isSecure ? t("mic.notAvailable") : t("mic.httpsRequired"));
       setStatus("idle");
       return;
     }
@@ -284,7 +282,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
       if (!res.ok) {
         const e = (await res.json().catch(() => null)) as { errorCode?: string; learnerMessage?: string } | null;
         if (e?.errorCode === "consent_required") setConsentBlocked(true);
-        throw new Error(e?.learnerMessage ?? "Failed to start conversation");
+        throw new Error(e?.learnerMessage ?? t("error.failedToStart"));
       }
       const { sdpAnswer, sessionConfig } = (await res.json()) as {
         sdpAnswer: string;
@@ -307,7 +305,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
         sendEvent({ type: "response.create" });
       };
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to start conversation");
+      setError(e instanceof Error ? e.message : t("error.failedToStart"));
       setStatus("idle");
       disconnect();
     }
@@ -343,7 +341,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
       setFeedbackReady(true);
     } catch (e) {
       setFeedbackReady(false);
-      setError(e instanceof Error ? e.message : "Grading failed");
+      setError(e instanceof Error ? e.message : t("error.gradingFailed"));
     } finally {
       setGrading(false);
     }
@@ -374,10 +372,10 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
   }
 
   function scoreLabel(score: number) {
-    if (score >= 0.85) return "Excellent";
-    if (score >= 0.7) return "Good";
-    if (score >= 0.5) return "Partial";
-    return "Needs work";
+    if (score >= 0.85) return t("score.excellent");
+    if (score >= 0.7) return t("score.good");
+    if (score >= 0.5) return t("score.partial");
+    return t("score.needsWork");
   }
 
   function scoreColor(score: number) {
@@ -393,16 +391,16 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
           {status === "active" ? (
             <>
               <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--success)", display: "inline-block", marginTop: 2 }} />
-              <span className="small muted">Live</span>
+              <span className="small muted">{t("status.live")}</span>
             </>
           ) : status === "connecting" ? (
-            <span className="small muted">Connecting...</span>
+            <span className="small muted">{t("status.connecting")}</span>
           ) : status === "done" ? (
-            <span className="small muted">Conversation complete</span>
+            <span className="small muted">{t("status.done")}</span>
           ) : null}
         </div>
         <span className="pill muted" style={{ fontSize: "0.8rem" }}>
-          Turn {Math.min(learnerTurns + 1, config.turns)} of {config.turns}
+          {t("turn", { n: Math.min(learnerTurns + 1, config.turns), total: config.turns })}
         </span>
       </div>
 
@@ -410,7 +408,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
         <TermChips
           terms={allTargets}
           confirmedTerms={[...usedTargets]}
-          label={status === "idle" ? "Try to use these words or phrases in the conversation:" : "Words to use — light up when you say them:"}
+          label={status === "idle" ? t("wordsToUse.idle") : t("wordsToUse.active")}
         />
       )}
 
@@ -431,7 +429,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
                   padding: "8px 14px",
                 }}
               >
-                {!isLearner ? <div className="muted small" style={{ marginBottom: 2 }}>Tutor</div> : null}
+                {!isLearner ? <div className="muted small" style={{ marginBottom: 2 }}>{t("tutor.label")}</div> : null}
                 <p style={{ margin: 0, fontSize: "0.95rem" }}>{msg.text}</p>
               </div>
             </div>
@@ -448,7 +446,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
                 padding: "8px 14px",
               }}
             >
-              <div className="muted small" style={{ marginBottom: 2 }}>Tutor</div>
+              <div className="muted small" style={{ marginBottom: 2 }}>{t("tutor.label")}</div>
               <p style={{ margin: 0, fontSize: "0.95rem" }}>{currentTutorText}</p>
             </div>
           </div>
@@ -458,7 +456,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
       {status === "active" && !isDone && hintVisible ? (
         <div style={{ background: "var(--accent-soft)", borderRadius: 8, padding: "8px 12px" }}>
           <p className="small" style={{ margin: 0 }}>
-            <strong>Hint:</strong> {suggestion ?? "Probeer te antwoorden in het Nederlands — neem de tijd!"}
+            <strong>{t("hint.label")}</strong> {suggestion ?? t("defaultHint")}
           </p>
         </div>
       ) : null}
@@ -467,27 +465,27 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
       {status === "active" && (
         <div className="row" style={{ gap: 12 }}>
           <span className="small" style={{ color: tutorSpeaking ? "var(--success)" : "var(--ink-3)" }}>
-            {tutorSpeaking ? "Tutor speaking..." : "Tutor"}
+            {tutorSpeaking ? t("tutor.speaking") : t("tutor.idle")}
           </span>
           <span className="small" style={{ color: learnerSpeaking ? "var(--danger)" : "var(--ink-3)" }}>
-            {learnerSpeaking ? "Listening..." : "Your turn - speak when ready"}
+            {learnerSpeaking ? t("learner.listening") : t("learner.yourTurn")}
           </span>
         </div>
       )}
 
       {status === "idle" && (
         <button className="button" type="button" onClick={startConversation}>
-          Start conversation
+          {t("button.start")}
         </button>
       )}
 
       {isDone && !grading && !feedbackReady && (
         <button className="button" type="button" onClick={gradeConversation}>
-          Get feedback
+          {t("button.getFeedback")}
         </button>
       )}
 
-      {grading && <p className="small muted">Grading conversation…</p>}
+      {grading && <p className="small muted">{t("grading")}</p>}
 
       {feedbackReady && gradeResult && (
         <div className="stack" style={{ gap: 12 }}>
@@ -502,11 +500,11 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
               <div style={{ height: 6, borderRadius: 3, background: scoreColor(gradeResult.score), width: `${Math.round(gradeResult.score * 100)}%` }} />
             </div>
             <p className="small" style={{ margin: "0 0 6px" }}>
-              {gradeResult.communicativeSuccess ? "✓ Message got through" : "✗ Message unclear"}
+              {gradeResult.communicativeSuccess ? t("feedback.messageGotThrough") : t("feedback.messageUnclear")}
             </p>
             {gradeResult.hint && (
               <p className="small" style={{ margin: "6px 0 0", color: "var(--ink-2)" }}>
-                <strong>To improve:</strong> {gradeResult.hint}
+                <strong>{t("feedback.toImprove")}</strong> {gradeResult.hint}
               </p>
             )}
             {gradeResult.explanation && (
@@ -522,10 +520,10 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
           </div>
           <div className="row wrap" style={{ gap: 10 }}>
             <button className="button secondary" type="button" onClick={handleRetry}>
-              Try again
+              {t("button.tryAgain")}
             </button>
             <button className="button" type="button" onClick={handleContinue}>
-              Continue
+              {t("button.continue")}
             </button>
           </div>
         </div>
@@ -534,7 +532,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
       {error && <p className="small" style={{ color: "var(--danger)" }}>{error}</p>}
       {consentBlocked && onSkip ? (
         <button type="button" className="button secondary sm" onClick={onSkip} style={{ alignSelf: "flex-start" }}>
-          Skip this conversation →
+          {t("button.skip")}
         </button>
       ) : null}
     </div>

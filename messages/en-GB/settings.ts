@@ -4,4 +4,24 @@ export const settings = {
   savePending: "Saving…",
   deleteIdle: "Delete my data",
   deletePending: "Submitting…",
+
+  // Section headings
+  profile: "Profile",
+  dataPrivacy: "Data & privacy",
+
+  // Profile fields
+  displayNameLabel: "Display name",
+  displayNamePlaceholder: "Your name",
+  timezoneLabel: "Timezone",
+  interfaceLanguageLabel: "Interface language",
+
+  // Locale option labels (values stay as BCP-47 tags)
+  localeEnGb: "English (UK)",
+  localeEnUs: "English (US)",
+  localeNlNl: "Nederlands",
+
+  // Deletion section
+  deletionSuccess: "Your deletion request has been received. We will process it within 30 days.",
+  deletionWarning:
+    "Requesting deletion will permanently remove your account and all practice data. This cannot be undone.",
 } as const;

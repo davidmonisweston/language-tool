@@ -5,10 +5,12 @@ import { getAppStateForUser } from "@/lib/store";
 import { pickScenarioVariant } from "@/lib/logic";
 import { StartLessonButton } from "@/components/start-lesson-button";
 import type { Lesson } from "@/lib/types";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function PracticeRoomPage() {
+  const t = await getTranslations("practiceRoom");
   const userId = await requireAuth();
 
   if (!DEFAULT_FEATURES.scenarioMode) {
@@ -51,24 +53,21 @@ export default async function PracticeRoomPage() {
   });
 
   const sectionLabels: Record<string, string> = {
-    "a2-ch-4": "Health & appointments",
-    "b1-ch-2": "Work & professional life",
-    "b1-ch-4": "Health & appointments",
-    "b1-ch-8": "Social relationships",
+    "a2-ch-4": t("sectionHealthAppointments"),
+    "b1-ch-2": t("sectionWorkProfessional"),
+    "b1-ch-4": t("sectionHealthAppointments"),
+    "b1-ch-8": t("sectionSocialRelationships"),
   };
 
   return (
     <div className="page">
       <section className="hero">
-        <h1>Practice Room</h1>
-        <p className="muted">
-          Scenario-based practice — respond naturally to real situations in Dutch.
-          Each scenario follows a full feedback loop so you build both accuracy and fluency.
-        </p>
+        <h1>{t("heading")}</h1>
+        <p className="muted">{t("intro")}</p>
       </section>
 
       <div className="card stack">
-        <h2>Available scenarios</h2>
+        <h2>{t("scenariosHeading")}</h2>
         <ul className="list">
           {familyTiles.map(({ key, lesson, totalVariants, currentVariant }) => (
             <li key={key} className="list-item">
@@ -79,28 +78,23 @@ export default async function PracticeRoomPage() {
                     {sectionLabels[lesson.sectionId] ?? lesson.chapterLabel}
                     {" · "}
                     {lesson.targetSkills.join(", ")}
-                    {totalVariants > 1 && ` · variant ${currentVariant} of ${totalVariants}`}
+                    {totalVariants > 1 && ` · ${t("variantLabel", { current: currentVariant, total: totalVariants })}`}
                   </div>
                 </div>
-                <StartLessonButton lessonId={lesson.id} label="Start →" />
+                <StartLessonButton lessonId={lesson.id} label={t("startLabel")} />
               </div>
             </li>
           ))}
         </ul>
 
         {familyTiles.length === 0 && (
-          <p className="muted">No scenarios available yet.</p>
+          <p className="muted">{t("noScenarios")}</p>
         )}
       </div>
 
       <div className="card stack muted" style={{ fontSize: "0.9rem" }}>
-        <strong>How it works</strong>
-        <p>
-          Each scenario gives you a real-life situation in Dutch, asks you to respond
-          naturally, then provides targeted feedback on your language — not just whether
-          you were right or wrong. You practice the key patterns, then try a short
-          free-writing and speaking task before a live conversation round.
-        </p>
+        <strong>{t("howItWorksHeading")}</strong>
+        <p>{t("howItWorksBody")}</p>
       </div>
     </div>
   );

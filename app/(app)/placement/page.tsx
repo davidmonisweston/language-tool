@@ -1,16 +1,17 @@
 import { PlacementForm } from "@/components/placement-form";
 import { readState } from "@/lib/store";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlacementPage() {
-  const state = await readState();
+  const [state, t] = await Promise.all([readState(), getTranslations("placement")]);
   return (
     <div className="page">
       <section className="hero">
-        <span className="pill">Placement</span>
-        <h1 style={{ marginTop: 12 }}>Calibrate the learner model</h1>
-        <p>Collect goals, Duolingo status, and 3 diagnostic tasks, then assign Intro, A1 Review, A2 Consolidation, or B1 Bridge.</p>
+        <span className="pill">{t("pill")}</span>
+        <h1 style={{ marginTop: 12 }}>{t("heading")}</h1>
+        <p>{t("subheading")}</p>
       </section>
       <section className="card">
         <PlacementForm tasks={state.placementTasks} />

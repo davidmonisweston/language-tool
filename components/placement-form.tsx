@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { PlacementTask } from "@/lib/types";
+import { useTranslations } from "next-intl";
 
 export function PlacementForm({ tasks }: { tasks: PlacementTask[] }) {
+  const t = useTranslations("placement.form");
   const router = useRouter();
-  const [status, setStatus] = useState<string>("");
+  const [assignedBand, setAssignedBand] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,7 +28,7 @@ export function PlacementForm({ tasks }: { tasks: PlacementTask[] }) {
       body: JSON.stringify(payload)
     });
     const data = await response.json();
-    setStatus(`Assigned start band: ${data.assignedBand}`);
+    setAssignedBand(data.assignedBand);
     router.refresh();
   }
 
@@ -34,11 +36,11 @@ export function PlacementForm({ tasks }: { tasks: PlacementTask[] }) {
     <form className="stack" onSubmit={handleSubmit}>
       <div className="grid cols-2">
         <label className="field">
-          Goal
+          {t("goalLabel")}
           <input name="goal" defaultValue="living in NL/BE" />
         </label>
         <label className="field">
-          Self-rated CEFR
+          {t("selfRatedCefrLabel")}
           <select name="selfRatedCefr" defaultValue="A1">
             <option>A1</option>
             <option>A2</option>
@@ -46,23 +48,23 @@ export function PlacementForm({ tasks }: { tasks: PlacementTask[] }) {
           </select>
         </label>
         <label className="field">
-          Duolingo status
+          {t("duolingoStatusLabel")}
           <input name="duolingoStatus" defaultValue="Finished sections 1-3" />
         </label>
         <label className="field">
-          Preferred lesson length
+          {t("lessonLengthLabel")}
           <select name="lessonLength" defaultValue="10-15">
-            <option value="10-15">10-15 minutes</option>
-            <option value="15-20">15-20 minutes</option>
+            <option value="10-15">{t("lessonLength10")}</option>
+            <option value="15-20">{t("lessonLength15")}</option>
           </select>
         </label>
       </div>
       <label className="field">
-        Skill focus
+        {t("skillFocusLabel")}
         <input name="skillFocus" defaultValue="writing,listening" aria-describedby="skill-focus-help" />
       </label>
       <p id="skill-focus-help" className="muted small">
-        Comma-separated focus tags such as writing, listening, speaking, reading.
+        {t("skillFocusHelp")}
       </p>
       {tasks.map((task) => (
         <label key={task.id} className="field">
@@ -79,9 +81,9 @@ export function PlacementForm({ tasks }: { tasks: PlacementTask[] }) {
       ))}
       <div className="row wrap">
         <button type="submit" className="button">
-          Submit placement
+          {t("submit")}
         </button>
-        {status ? <span className="pill">{status}</span> : null}
+        {assignedBand ? <span className="pill">{t("assignedBand", { band: assignedBand })}</span> : null}
       </div>
     </form>
   );

@@ -1,4 +1,5 @@
 export const onboarding = {
+  welcome: "Welcome to {productName}",
   subheading: "Before you start, please review and confirm the following:",
   requiredSection: "Required",
   optionalSection: "Optional",
@@ -11,5 +12,6 @@ export const onboarding = {
   speechProcessingLabel: "I consent to pronunciation audio recordings being stored temporarily (30 days) for assessment.",
   researchLabel: "I consent to my anonymised learning data being used to improve Dutch language education research.",
   marketingLabel: "I’d like to receive occasional product updates and tips by email.",
+  submitIdle: "Continue to {productName}",
   submitPending: "Saving…",
 } as const;

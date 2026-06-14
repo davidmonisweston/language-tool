@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { signInWithEmail, type AuthFormState } from "@/app/(auth)/actions";
 import { DEFAULT_BRAND } from "@/lib/config/brand";
 
@@ -9,15 +10,16 @@ const initialState: AuthFormState = {};
 
 export default function SignUpPage() {
   const [state, formAction, pending] = useActionState(signInWithEmail, initialState);
+  const t = useTranslations("auth.signUp");
 
   return (
     <div className="auth-card">
       <h1>{DEFAULT_BRAND.productName}</h1>
-      <p>Create a free account to start practising Dutch.</p> {/* i18n: */}
+      <p>{t("heading")}</p>
 
       {state.sent ? (
         <div className="auth-notice success">
-          Check your email — we sent you a link to activate your account. {/* i18n: */}
+          {t("emailSent")}
         </div>
       ) : (
         <form action={formAction}>
@@ -25,25 +27,25 @@ export default function SignUpPage() {
             <div className="auth-notice error">{state.error}</div>
           )}
           <div className="field">
-            <label htmlFor="email">Email address</label> {/* i18n: */}
+            <label htmlFor="email">{t("emailLabel")}</label>
             <input
               id="email"
               name="email"
               type="email"
               autoComplete="email"
               required
-              placeholder="you@example.com"
+              placeholder={t("emailPlaceholder")}
             />
           </div>
           <button className="auth-btn" type="submit" disabled={pending}>
-            {pending ? "Sending…" : "Create account"} {/* i18n: */}
+            {pending ? t("submitPending") : t("submitIdle")}
           </button>
         </form>
       )}
 
       <div className="auth-footer">
-        Already have an account?{" "} {/* i18n: */}
-        <Link href="/sign-in">Sign in</Link> {/* i18n: */}
+        {t("alreadyAccount")}{" "}
+        <Link href="/sign-in">{t("signInLink")}</Link>
       </div>
     </div>
   );

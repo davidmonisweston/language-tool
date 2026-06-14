@@ -8,6 +8,7 @@ import {
   type DeletionFormState,
 } from "./actions";
 import type { Profile } from "@/lib/types";
+import { useTranslations } from "next-intl";
 
 const TIMEZONES = [
   "Europe/London",
@@ -20,37 +21,38 @@ const TIMEZONES = [
   "Australia/Sydney",
 ];
 
-const LOCALES = [
-  { value: "en-GB", label: "English (UK)" },
-  { value: "en-US", label: "English (US)" },
-  { value: "nl-NL", label: "Nederlands" },
-];
-
 export function ProfileForm({ profile }: { profile: Profile }) {
+  const t = useTranslations("settings");
   const initialState: SettingsFormState = {};
   const [state, formAction, pending] = useActionState(updateProfileAction, initialState);
 
+  const LOCALES = [
+    { value: "en-GB", label: t("localeEnGb") },
+    { value: "en-US", label: t("localeEnUs") },
+    { value: "nl-NL", label: t("localeNlNl") },
+  ];
+
   return (
     <form action={formAction} className="settings-form">
-      <h2>Profile</h2>
+      <h2>{t("profile")}</h2>
 
       {state.error && <div className="auth-notice error">{state.error}</div>}
       {state.success && <div className="auth-notice success">{state.success}</div>}
 
       <div className="field">
-        <label htmlFor="display_name">Display name</label>
+        <label htmlFor="display_name">{t("displayNameLabel")}</label>
         <input
           id="display_name"
           name="display_name"
           type="text"
           defaultValue={profile.display_name ?? ""}
-          placeholder="Your name"
+          placeholder={t("displayNamePlaceholder")}
           maxLength={80}
         />
       </div>
 
       <div className="field">
-        <label htmlFor="timezone">Timezone</label>
+        <label htmlFor="timezone">{t("timezoneLabel")}</label>
         <select id="timezone" name="timezone" defaultValue={profile.timezone}>
           {TIMEZONES.map((tz) => (
             <option key={tz} value={tz}>{tz}</option>
@@ -59,7 +61,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </div>
 
       <div className="field">
-        <label htmlFor="ui_locale">Interface language</label>
+        <label htmlFor="ui_locale">{t("interfaceLanguageLabel")}</label>
         <select id="ui_locale" name="ui_locale" defaultValue={profile.ui_locale}>
           {LOCALES.map((l) => (
             <option key={l.value} value={l.value}>{l.label}</option>
@@ -68,37 +70,35 @@ export function ProfileForm({ profile }: { profile: Profile }) {
       </div>
 
       <button className="auth-btn" type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Save changes"}
+        {pending ? t("savePending") : t("saveIdle")}
       </button>
     </form>
   );
 }
 
 export function DeletionForm({ alreadyRequested }: { alreadyRequested: boolean }) {
+  const t = useTranslations("settings");
   const initialState: DeletionFormState = { requested: alreadyRequested };
   const [state, formAction, pending] = useActionState(requestDeletionAction, initialState);
 
   return (
     <section className="settings-danger-zone">
-      <h2>Data & privacy</h2>
+      <h2>{t("dataPrivacy")}</h2>
       {state.requested ? (
         <div className="auth-notice success">
-          Your deletion request has been received. We will process it within 30 days.
+          {t("deletionSuccess")}
         </div>
       ) : (
         <>
           {state.error && <div className="auth-notice error">{state.error}</div>}
-          <p>
-            Requesting deletion will permanently remove your account and all practice data.
-            This cannot be undone.
-          </p>
+          <p>{t("deletionWarning")}</p>
           <form action={formAction}>
             <button
               className="auth-btn danger"
               type="submit"
               disabled={pending}
             >
-              {pending ? "Submitting…" : "Delete my data"}
+              {pending ? t("deletePending") : t("deleteIdle")}
             </button>
           </form>
         </>

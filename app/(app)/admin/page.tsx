@@ -22,8 +22,11 @@ import {
 } from "@/lib/admin/stats";
 import { CAPS } from "@/lib/limits";
 import { MODELS } from "@/lib/providers/models";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
+
+type T = Awaited<ReturnType<typeof getTranslations<"admin">>>;
 
 function fmt(v: string | number | null, suffix = ""): string {
   if (v === null || v === undefined) return "—";
@@ -50,15 +53,27 @@ function SectionCard({ title, subtitle, children }: { title: string; subtitle?: 
 
 // ── Cohort table ──────────────────────────────────────────────────────────────
 
-function CohortTable({ rows }: { rows: CohortReportRow[] }) {
-  if (rows.length === 0) return <p className="muted small">No cohorts yet.</p>;
+function CohortTable({ rows, t }: { rows: CohortReportRow[]; t: T }) {
+  if (rows.length === 0) return <p className="muted small">{t("empty.noCohorts")}</p>;
+  const headers = [
+    { key: "cohort",      label: t("table.cohort"),     left: true },
+    { key: "status",      label: t("table.status"),     left: true },
+    { key: "enrolled",    label: t("table.enrolled"),   left: false },
+    { key: "activated",   label: t("table.activated"),  left: false },
+    { key: "activation",  label: t("table.activation"), left: false },
+    { key: "day1",        label: t("table.day1"),       left: false },
+    { key: "day7",        label: t("table.day7"),       left: false },
+    { key: "writing",     label: t("table.writing"),    left: false },
+    { key: "speaking",    label: t("table.speaking"),   left: false },
+    { key: "avgCost",     label: t("table.avgCost"),    left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {(["Cohort", "Status", "Enrolled", "Activated", "Activation", "Day 1", "Day 7", "Writing", "Speaking", "Avg cost"] as const).map((h) => (
-              <th key={h} style={{ textAlign: h === "Cohort" || h === "Status" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -90,28 +105,40 @@ function CohortTable({ rows }: { rows: CohortReportRow[] }) {
 
 // ── API usage table ───────────────────────────────────────────────────────────
 
+// Service names are proper nouns — kept as-is in JSX
 const SERVICE_LABELS: Record<string, string> = { anthropic: "Anthropic", azure: "Azure", openai: "OpenAI" };
-const UNIT_LABELS: Record<string, { input: string; output: string }> = {
-  anthropic: { input: "input tokens", output: "output tokens" },
-  azure:     { input: "audio sec",    output: "—" },
-  openai:    { input: "input tokens", output: "output tokens" },
-};
 
-function UsageTable({ rows }: { rows: UsageByOperation[] }) {
-  if (rows.length === 0) return <p className="muted small">No API usage recorded yet.</p>;
+function UsageTable({ rows, t }: { rows: UsageByOperation[]; t: T }) {
+  const unitLabels = {
+    anthropic: { input: t("units.inputTokens"), output: t("units.outputTokens") },
+    azure:     { input: t("units.audioSec"),    output: "—" },
+    openai:    { input: t("units.inputTokens"), output: t("units.outputTokens") },
+  } as Record<string, { input: string; output: string }>;
+
+  if (rows.length === 0) return <p className="muted small">{t("empty.noApiUsage")}</p>;
+  const headers = [
+    { key: "service",      label: t("table.service"),      left: true  },
+    { key: "operation",    label: t("table.operation"),    left: true  },
+    { key: "calls",        label: t("table.calls"),        left: false },
+    { key: "inputUnits",   label: t("table.inputUnits"),   left: false },
+    { key: "outputUnits",  label: t("table.outputUnits"),  left: false },
+    { key: "costGbp",      label: t("table.costGbp"),      left: false },
+    { key: "p50ms",        label: t("table.p50ms"),        left: false },
+    { key: "p95ms",        label: t("table.p95ms"),        left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {(["Service", "Operation", "Calls", "Input units", "Output units", "Cost (GBP)", "p50 ms", "p95 ms"] as const).map((h) => (
-              <th key={h} style={{ textAlign: h === "Service" || h === "Operation" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{label}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
-            const labels = UNIT_LABELS[row.service] ?? { input: "units", output: "units" };
+            const labels = unitLabels[row.service] ?? { input: t("units.inputTokens"), output: t("units.outputTokens") };
             return (
               <tr key={`${row.service}-${row.operation}`} style={{ borderTop: "1px solid var(--border)" }}>
                 <td style={{ padding: "8px 10px", fontWeight: 600 }}>{SERVICE_LABELS[row.service] ?? row.service}</td>
@@ -133,15 +160,20 @@ function UsageTable({ rows }: { rows: UsageByOperation[] }) {
 
 // ── Cap hits table ────────────────────────────────────────────────────────────
 
-function CapHitsTable({ rows }: { rows: CapHitRow[] }) {
-  if (rows.length === 0) return <p className="muted small">No cap hit events in the last 14 days.</p>;
+function CapHitsTable({ rows, t }: { rows: CapHitRow[]; t: T }) {
+  if (rows.length === 0) return <p className="muted small">{t("empty.noCapHits")}</p>;
+  const headers = [
+    { key: "day",           label: t("table.day"),          left: true  },
+    { key: "events",        label: t("table.events"),       left: false },
+    { key: "usersAffected", label: t("table.usersAffected"),left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Day", "Events", "Users affected"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Day" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -161,15 +193,21 @@ function CapHitsTable({ rows }: { rows: CapHitRow[] }) {
 
 // ── Latency table ─────────────────────────────────────────────────────────────
 
-function LatencyTable({ rows, label }: { rows: LatencyRow[]; label: string }) {
-  if (rows.length === 0) return <p className="muted small">No {label} data in the last 14 days.</p>;
+function LatencyTable({ rows, label, t }: { rows: LatencyRow[]; label: string; t: T }) {
+  if (rows.length === 0) return <p className="muted small">{t("empty.noLatencyData", { label })}</p>;
+  const headers = [
+    { key: "day",   label: t("table.day"),   left: true  },
+    { key: "calls", label: t("table.calls"), left: false },
+    { key: "p50ms", label: t("table.p50ms"), left: false },
+    { key: "p95ms", label: t("table.p95ms"), left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Day", "Calls", "p50 ms", "p95 ms"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Day" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{h}</th>
+            {headers.map(({ key, label: h, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -190,15 +228,20 @@ function LatencyTable({ rows, label }: { rows: LatencyRow[]; label: string }) {
 
 // ── Cost per learner table ────────────────────────────────────────────────────
 
-function CostPerLearnerTable({ rows }: { rows: CostPerLearnerRow[] }) {
-  if (rows.length === 0) return <p className="muted small">No learner cost data yet.</p>;
+function CostPerLearnerTable({ rows, t }: { rows: CostPerLearnerRow[]; t: T }) {
+  if (rows.length === 0) return <p className="muted small">{t("empty.noLearnerCost")}</p>;
+  const headers = [
+    { key: "learner",      label: t("table.learner"),      left: true  },
+    { key: "calls",        label: t("table.calls"),        left: false },
+    { key: "totalCostGbp", label: t("table.totalCostGbp"), left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Learner", "Calls", "Total cost (GBP)"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Learner" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -218,15 +261,21 @@ function CostPerLearnerTable({ rows }: { rows: CostPerLearnerRow[] }) {
 
 // ── Organisations table ───────────────────────────────────────────────────────
 
-function OrgsTable({ rows }: { rows: OrgRow[] }) {
-  if (rows.length === 0) return <p className="muted small">No organisations yet.</p>;
+function OrgsTable({ rows, t }: { rows: OrgRow[]; t: T }) {
+  if (rows.length === 0) return <p className="muted small">{t("empty.noOrgs")}</p>;
+  const headers = [
+    { key: "organisation", label: t("table.organisation"), left: true  },
+    { key: "type",         label: t("table.type"),         left: false },
+    { key: "status",       label: t("table.status"),       left: false },
+    { key: "members",      label: t("table.members"),      left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Organisation", "Type", "Status", "Members"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Organisation" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -256,15 +305,21 @@ function OrgsTable({ rows }: { rows: OrgRow[] }) {
 
 // ── Referral codes table ──────────────────────────────────────────────────────
 
-function ReferralCodesTable({ rows }: { rows: ReferralCodeRow[] }) {
-  if (rows.length === 0) return <p className="muted small">No referral codes yet.</p>;
+function ReferralCodesTable({ rows, t }: { rows: ReferralCodeRow[]; t: T }) {
+  if (rows.length === 0) return <p className="muted small">{t("empty.noReferralCodes")}</p>;
+  const headers = [
+    { key: "code",            label: t("table.code"),           left: true  },
+    { key: "campaign",        label: t("table.campaign"),       left: true  },
+    { key: "maxRedemptions",  label: t("table.maxRedemptions"), left: false },
+    { key: "expires",         label: t("table.expires"),        left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Code", "Campaign", "Max redemptions", "Expires"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Code" || h === "Campaign" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -287,9 +342,9 @@ function ReferralCodesTable({ rows }: { rows: ReferralCodeRow[] }) {
 
 // ── Stat distribution mini-table ──────────────────────────────────────────────
 
-function DistributionTable({ data, label }: { data: Record<string, number>; label: string }) {
+function DistributionTable({ data, label, t }: { data: Record<string, number>; label: string; t: T }) {
   const entries = Object.entries(data).sort((a, b) => b[1] - a[1]);
-  if (entries.length === 0) return <p className="muted small">No {label} data yet.</p>;
+  if (entries.length === 0) return <p className="muted small">{t("empty.noDistributionData", { label })}</p>;
   const total = entries.reduce((s, [, n]) => s + n, 0);
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
@@ -308,17 +363,23 @@ function DistributionTable({ data, label }: { data: Record<string, number>; labe
 
 // ── Phase B: Hardest skills table ────────────────────────────────────────────
 
-function HardestSkillsTable({ stats }: { stats: SkillMasteryStats }) {
+function HardestSkillsTable({ stats, t }: { stats: SkillMasteryStats; t: T }) {
   if (stats.hardestSkills.length === 0) {
-    return <p className="muted small">No skill mastery data yet — complete some lessons to see this.</p>;
+    return <p className="muted small">{t("empty.noSkillMastery")}</p>;
   }
+  const headers = [
+    { key: "skill",        label: t("table.skill"),        left: true  },
+    { key: "learners",     label: t("table.learners"),     left: false },
+    { key: "avgMastery",   label: t("table.avgMastery"),   left: false },
+    { key: "avgErrorRate", label: t("table.avgErrorRate"), left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Skill", "Learners", "Avg mastery", "Avg error rate"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Skill" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -343,17 +404,23 @@ function HardestSkillsTable({ stats }: { stats: SkillMasteryStats }) {
 
 // ── Phase B: Scenario engagement table ───────────────────────────────────────
 
-function ScenarioEngagementTable({ rows }: { rows: ScenarioEngagementRow[] }) {
+function ScenarioEngagementTable({ rows, t }: { rows: ScenarioEngagementRow[]; t: T }) {
   if (rows.length === 0) {
-    return <p className="muted small">No scenario engagement yet.</p>;
+    return <p className="muted small">{t("empty.noScenarioEngagement")}</p>;
   }
+  const headers = [
+    { key: "scenario",    label: t("table.scenario"),    left: true  },
+    { key: "learners",    label: t("table.learners"),    left: false },
+    { key: "completions", label: t("table.completions"), left: false },
+    { key: "avgMastery",  label: t("table.avgMastery"),  left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Scenario", "Learners", "Completions", "Avg mastery"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Scenario" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -374,14 +441,14 @@ function ScenarioEngagementTable({ rows }: { rows: ScenarioEngagementRow[] }) {
 
 // ── Phase B: Repair / retry stat cards ───────────────────────────────────────
 
-function RepairStatCards({ stats }: { stats: RepairStats }) {
+function RepairStatCards({ stats, t }: { stats: RepairStats; t: T }) {
   return (
     <div className="grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
       {[
-        { label: "Step attempts", value: stats.totalStepAttempts.toLocaleString(), sub: "all time" },
-        { label: "Retry rate", value: stats.retryRate !== null ? `${Math.round(stats.retryRate)}%` : "—", sub: `${stats.retriedAttempts} retried` },
-        { label: "1st-attempt pass", value: stats.firstAttemptSuccessRate !== null ? `${Math.round(stats.firstAttemptSuccessRate)}%` : "—", sub: "correct on first try" },
-        { label: "Retry pass rate", value: stats.retrySuccessRate !== null ? `${Math.round(stats.retrySuccessRate)}%` : "—", sub: "correct after retry" },
+        { label: t("repair.stepAttempts"), value: stats.totalStepAttempts.toLocaleString(), sub: t("repair.allTime") },
+        { label: t("repair.retryRate"), value: stats.retryRate !== null ? `${Math.round(stats.retryRate)}%` : "—", sub: t("repair.retriedSub", { count: stats.retriedAttempts }) },
+        { label: t("repair.firstAttemptPass"), value: stats.firstAttemptSuccessRate !== null ? `${Math.round(stats.firstAttemptSuccessRate)}%` : "—", sub: t("repair.firstAttemptSub") },
+        { label: t("repair.retryPassRate"), value: stats.retrySuccessRate !== null ? `${Math.round(stats.retrySuccessRate)}%` : "—", sub: t("repair.retryPassSub") },
       ].map(({ label, value, sub }) => (
         <div key={label}>
           <div className="muted small">{label}</div>
@@ -395,21 +462,21 @@ function RepairStatCards({ stats }: { stats: RepairStats }) {
 
 // ── Phase B: Chunk SRS stat cards ─────────────────────────────────────────────
 
-function ChunkSrsCards({ stats }: { stats: ChunkSrsStats }) {
+function ChunkSrsCards({ stats, t }: { stats: ChunkSrsStats; t: T }) {
   return (
     <div className="grid cols-3">
       <div>
-        <div className="muted small">Total chunk cards</div>
+        <div className="muted small">{t("chunk.totalCards")}</div>
         <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{stats.totalCards}</div>
       </div>
       <div>
-        <div className="muted small">Due for review now</div>
+        <div className="muted small">{t("chunk.dueForReview")}</div>
         <div style={{ fontSize: "1.4rem", fontWeight: 800, color: stats.dueNow > 0 ? "var(--warn, #ED8936)" : undefined }}>
           {stats.dueNow}
         </div>
       </div>
       <div>
-        <div className="muted small">Learners with due cards</div>
+        <div className="muted small">{t("chunk.learnersWithDue")}</div>
         <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{stats.learnersWithDueCards}</div>
       </div>
     </div>
@@ -418,14 +485,14 @@ function ChunkSrsCards({ stats }: { stats: ChunkSrsStats }) {
 
 // ── WAU table ─────────────────────────────────────────────────────────────────
 
-function WauTable({ rows }: { rows: WauRow[] }) {
-  if (rows.length === 0) return <p className="muted small">No usage events yet.</p>;
+function WauTable({ rows, t }: { rows: WauRow[]; t: T }) {
+  if (rows.length === 0) return <p className="muted small">{t("empty.noUsageEvents")}</p>;
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
       <thead>
         <tr>
-          <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--muted)", fontWeight: 700 }}>Week starting</th>
-          <th style={{ textAlign: "right", padding: "4px 8px", color: "var(--muted)", fontWeight: 700 }}>Active users</th>
+          <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--muted)", fontWeight: 700 }}>{t("table.weekStarting")}</th>
+          <th style={{ textAlign: "right", padding: "4px 8px", color: "var(--muted)", fontWeight: 700 }}>{t("table.activeUsers")}</th>
         </tr>
       </thead>
       <tbody>
@@ -442,15 +509,21 @@ function WauTable({ rows }: { rows: WauRow[] }) {
 
 // ── Consent rates ─────────────────────────────────────────────────────────────
 
-function ConsentRatesTable({ data }: { data: ConsentRates }) {
+function ConsentRatesTable({ data, t }: { data: ConsentRates; t: T }) {
   const entries = Object.entries(data);
-  if (entries.length === 0) return <p className="muted small">No consent records yet.</p>;
+  if (entries.length === 0) return <p className="muted small">{t("empty.noConsent")}</p>;
+  const headers = [
+    { key: "type",    label: t("table.consentType"), left: true  },
+    { key: "granted", label: t("table.granted"),     left: false },
+    { key: "total",   label: t("table.total"),       left: false },
+    { key: "rate",    label: t("table.rate"),        left: false },
+  ];
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
       <thead>
         <tr style={{ borderBottom: "2px solid var(--border)" }}>
-          {["Type", "Granted", "Total", "Rate"].map((h) => (
-            <th key={h} style={{ textAlign: h === "Type" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{h}</th>
+          {headers.map(({ key, label, left }) => (
+            <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700 }}>{label}</th>
           ))}
         </tr>
       </thead>
@@ -470,20 +543,20 @@ function ConsentRatesTable({ data }: { data: ConsentRates }) {
 
 // ── Conversation stats ────────────────────────────────────────────────────────
 
-function ConvStatsCards({ stats }: { stats: ConversationStats }) {
+function ConvStatsCards({ stats, t }: { stats: ConversationStats; t: T }) {
   const completionRate = stats.total > 0 ? Math.round((100 * stats.completed) / stats.total) : null;
   return (
     <div className="grid cols-3">
       <div>
-        <div className="muted small">Total sessions</div>
+        <div className="muted small">{t("conv.totalSessions")}</div>
         <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{stats.total}</div>
       </div>
       <div>
-        <div className="muted small">Completed</div>
+        <div className="muted small">{t("conv.completed")}</div>
         <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{stats.completed}</div>
       </div>
       <div>
-        <div className="muted small">Completion rate</div>
+        <div className="muted small">{t("conv.completionRate")}</div>
         <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{completionRate !== null ? `${completionRate}%` : "—"}</div>
       </div>
     </div>
@@ -492,14 +565,14 @@ function ConvStatsCards({ stats }: { stats: ConversationStats }) {
 
 // ── Pronunciation score stats ─────────────────────────────────────────────────
 
-function PronScoreCards({ stats }: { stats: PronunciationScoreStats }) {
+function PronScoreCards({ stats, t }: { stats: PronunciationScoreStats; t: T }) {
   return (
     <div className="grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
       {[
-        { label: "Accuracy", value: stats.avgAccuracy },
-        { label: "Fluency", value: stats.avgFluency },
-        { label: "Completeness", value: stats.avgCompleteness },
-        { label: "Prosody", value: stats.avgProsody },
+        { label: t("pron.accuracy"),     value: stats.avgAccuracy },
+        { label: t("pron.fluency"),      value: stats.avgFluency },
+        { label: t("pron.completeness"), value: stats.avgCompleteness },
+        { label: t("pron.prosody"),      value: stats.avgProsody },
       ].map(({ label, value }) => (
         <div key={label}>
           <div className="muted small">{label}</div>
@@ -512,31 +585,38 @@ function PronScoreCards({ stats }: { stats: PronunciationScoreStats }) {
 
 // ── Conversation cost analytics ───────────────────────────────────────────────
 
-function ConversationCostBreakdown({ stats }: { stats: ConversationCostStats }) {
+function ConversationCostBreakdown({ stats, t }: { stats: ConversationCostStats; t: T }) {
   const rows = [
-    { label: "Audio turns (TTS + STT)", op: "conversation_turn", cost: stats.turnGbp, calls: stats.totalTurnCalls, note: MODELS.openaiAudio },
-    { label: "Realtime sessions (WebRTC)", op: "conversation_realtime_session", cost: stats.realtimeGbp, calls: stats.totalRealtimeSessions, note: `${MODELS.openaiRealtime} (estimate)` },
-    { label: "Conversation grading", op: "conversation_grading", cost: stats.gradingGbp, calls: stats.totalGradingCalls, note: MODELS.anthropicGrading },
+    { label: t("convCost.audioTurns"),        op: "conversation_turn",            cost: stats.turnGbp,      calls: stats.totalTurnCalls,       note: MODELS.openaiAudio },
+    { label: t("convCost.realtimeSessions"),  op: "conversation_realtime_session", cost: stats.realtimeGbp,  calls: stats.totalRealtimeSessions, note: `${MODELS.openaiRealtime} (estimate)` },
+    { label: t("convCost.conversationGrading"), op: "conversation_grading",        cost: stats.gradingGbp,   calls: stats.totalGradingCalls,    note: MODELS.anthropicGrading },
+  ];
+  const headers = [
+    { key: "component",      label: t("table.component"),     left: true  },
+    { key: "model",          label: t("table.model"),         left: true  },
+    { key: "calls",          label: t("table.calls"),         left: false },
+    { key: "costGbp",        label: t("table.costGbp"),       left: false },
+    { key: "pctOfConvTotal", label: t("table.pctOfConvTotal"), left: false },
   ];
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
         <div>
-          <div className="muted small">All-time conv. cost</div>
+          <div className="muted small">{t("convCost.allTimeCost")}</div>
           <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>£{stats.totalGbp.toFixed(4)}</div>
         </div>
         <div>
-          <div className="muted small">This month</div>
+          <div className="muted small">{t("convCost.thisMonth")}</div>
           <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>£{stats.thisMonthGbp.toFixed(4)}</div>
         </div>
         <div>
-          <div className="muted small">Avg cost / session</div>
+          <div className="muted small">{t("convCost.avgCostPerSession")}</div>
           <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>
             {stats.avgCostPerSession !== null ? `£${stats.avgCostPerSession.toFixed(4)}` : "—"}
           </div>
         </div>
         <div>
-          <div className="muted small">Avg turns / session</div>
+          <div className="muted small">{t("convCost.avgTurnsPerSession")}</div>
           <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>
             {stats.avgTurnsPerSession !== null ? stats.avgTurnsPerSession.toFixed(1) : "—"}
           </div>
@@ -546,8 +626,8 @@ function ConversationCostBreakdown({ stats }: { stats: ConversationCostStats }) 
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
           <thead>
             <tr style={{ borderBottom: "2px solid var(--border)" }}>
-              {["Component", "Model", "Calls", "Cost (GBP)", "% of conv. total"].map((h) => (
-                <th key={h} style={{ textAlign: h === "Component" || h === "Model" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+              {headers.map(({ key, label, left }) => (
+                <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{label}</th>
               ))}
             </tr>
           </thead>
@@ -570,15 +650,21 @@ function ConversationCostBreakdown({ stats }: { stats: ConversationCostStats }) 
   );
 }
 
-function ConversationTopSpendersTable({ rows }: { rows: ConversationCostStats["topSpenders"] }) {
-  if (rows.length === 0) return <p className="muted small">No conversation usage recorded yet.</p>;
+function ConversationTopSpendersTable({ rows, t }: { rows: ConversationCostStats["topSpenders"]; t: T }) {
+  if (rows.length === 0) return <p className="muted small">{t("empty.noConvUsage")}</p>;
+  const headers = [
+    { key: "learner",      label: t("table.learner"),      left: true  },
+    { key: "convCostGbp",  label: t("table.convCostGbp"),  left: false },
+    { key: "audioTurns",   label: t("table.audioTurns"),   left: false },
+    { key: "gradingCalls", label: t("table.gradingCalls"), left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Learner", "Conv. cost (GBP)", "Audio turns", "Grading calls"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Learner" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{label}</th>
             ))}
           </tr>
         </thead>
@@ -597,32 +683,38 @@ function ConversationTopSpendersTable({ rows }: { rows: ConversationCostStats["t
   );
 }
 
-function CapProximityTable({ rows }: { rows: ConversationCostStats["usersNearCap"] }) {
+function CapProximityTable({ rows, t }: { rows: ConversationCostStats["usersNearCap"]; t: T }) {
   if (rows.length === 0) {
-    return <p className="muted small">No users above 30% of their monthly cap (£{CAPS.MONTHLY_COST_GBP.toFixed(2)}).</p>;
+    return <p className="muted small">{t("empty.noUsersNearCap", { cap: CAPS.MONTHLY_COST_GBP.toFixed(2) })}</p>;
   }
+  const headers = [
+    { key: "learner",       label: t("table.learner"),        left: true  },
+    { key: "monthSpendGbp", label: t("table.monthSpendGbp"),  left: false },
+    { key: "pctOfCap",      label: t("table.pctOfCap"),       left: false },
+    { key: "capBar",        label: t("table.capBar"),         left: false },
+  ];
   return (
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
           <tr style={{ borderBottom: "2px solid var(--border)" }}>
-            {["Learner", "Month spend (GBP)", "% of cap", "Cap bar"].map((h) => (
-              <th key={h} style={{ textAlign: h === "Learner" ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            {headers.map(({ key, label, left }) => (
+              <th key={key} style={{ textAlign: left ? "left" : "right", padding: "6px 10px", color: "var(--muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{label}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
-            const pct = Math.min(100, Math.round(row.pctOfCap));
-            const color = pct >= 90 ? "var(--danger, #FC8181)" : pct >= 60 ? "var(--warn, #ED8936)" : "var(--success, #48BB78)";
+            const pctVal = Math.min(100, Math.round(row.pctOfCap));
+            const color = pctVal >= 90 ? "var(--danger, #FC8181)" : pctVal >= 60 ? "var(--warn, #ED8936)" : "var(--success, #48BB78)";
             return (
               <tr key={row.userId} style={{ borderTop: "1px solid var(--border)" }}>
                 <td style={{ padding: "8px 10px" }}>{row.email ?? <span className="muted">{row.userId.slice(0, 8)}…</span>}</td>
                 <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 600 }}>£{row.monthCostGbp.toFixed(4)}</td>
-                <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700, color }}>{pct}%</td>
+                <td style={{ padding: "8px 10px", textAlign: "right", fontWeight: 700, color }}>{pctVal}%</td>
                 <td style={{ padding: "8px 10px", textAlign: "right" }}>
                   <div style={{ display: "inline-block", background: "var(--border)", borderRadius: 4, width: 80, height: 8, verticalAlign: "middle", position: "relative" }}>
-                    <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${pct}%`, background: color, borderRadius: 4 }} />
+                    <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${pctVal}%`, background: color, borderRadius: 4 }} />
                   </div>
                 </td>
               </tr>
@@ -637,6 +729,8 @@ function CapProximityTable({ rows }: { rows: ConversationCostStats["usersNearCap
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default async function AdminDashboardPage() {
+  const t = await getTranslations("admin");
+
   const userId = await getCurrentUserId();
   if (!userId) redirect("/sign-in");
 
@@ -657,11 +751,11 @@ export default async function AdminDashboardPage() {
     <div className="page" style={{ maxWidth: 1100 }}>
       <div className="row between">
         <div>
-          <h1 style={{ fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em" }}>Admin</h1>
-          <p className="muted small">Operations dashboard</p>
+          <h1 style={{ fontSize: "1.5rem", fontWeight: 800, letterSpacing: "-0.02em" }}>{t("heading")}</h1>
+          <p className="muted small">{t("subheading")}</p>
         </div>
         <span className="muted small">
-          Refreshed{" "}
+          {t("refreshedAt")}{" "}
           {new Date(stats.generatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
         </span>
       </div>
@@ -678,10 +772,9 @@ export default async function AdminDashboardPage() {
         }}>
           <span style={{ fontSize: "1.1rem" }}>⚠</span>
           <div>
-            <strong>{pendingDeletions} data deletion {pendingDeletions === 1 ? "request" : "requests"} awaiting processing</strong>
+            <strong>{t("alert.pendingDeletions", { count: pendingDeletions })}</strong>
             <span className="muted small" style={{ marginLeft: 8 }}>
-              GDPR Article 12(3) requires completion within 30 days of <code>requested_at</code>.
-              Follow <code>docs/runbooks/data-deletion.md</code>.
+              {t("alert.gdprNote")}
             </span>
           </div>
         </div>
@@ -690,40 +783,40 @@ export default async function AdminDashboardPage() {
       {/* ── Top stats ── */}
       <div className="grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
         <div className="stat-card">
-          <div className="stat-label">Total users</div>
+          <div className="stat-label">{t("stat.totalUsers")}</div>
           <div className="stat-value">{stats.totalUsers}</div>
-          <div className="muted small">+{stats.newUsersLast7d} this week</div>
+          <div className="muted small">{t("stat.newUsersThisWeek", { count: stats.newUsersLast7d })}</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Lessons started</div>
+          <div className="stat-label">{t("stat.lessonsStarted")}</div>
           <div className="stat-value">{stats.lessonAttemptsTotal}</div>
-          <div className="muted small">{stats.lessonAttemptsLast7d} this week</div>
+          <div className="muted small">{t("stat.lessonsStartedThisWeek", { count: stats.lessonAttemptsLast7d })}</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Lessons completed</div>
+          <div className="stat-label">{t("stat.lessonsCompleted")}</div>
           <div className="stat-value">{stats.lessonAttemptsCompleted}</div>
           <div className="muted small">
-            {stats.lessonAttemptsTotal > 0 ? Math.round((100 * stats.lessonAttemptsCompleted) / stats.lessonAttemptsTotal) : 0}% completion rate
+            {t("stat.completionRate", { pct: stats.lessonAttemptsTotal > 0 ? Math.round((100 * stats.lessonAttemptsCompleted) / stats.lessonAttemptsTotal) : 0 })}
           </div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Total AI cost</div>
+          <div className="stat-label">{t("stat.totalAiCost")}</div>
           <div className="stat-value">£{stats.totalCostGbp.toFixed(2)}</div>
-          <div className="muted small">all time</div>
+          <div className="muted small">{t("stat.allTime")}</div>
         </div>
       </div>
 
       {/* ── Activity: DAU + WAU ── */}
       <div className="grid cols-2">
-        <SectionCard title="Daily active users" subtitle="Last 14 days">
+        <SectionCard title={t("section.dailyActiveUsers")} subtitle={t("section.last14Days")}>
           {stats.dau.length === 0 ? (
-            <p className="muted small">No usage events yet.</p>
+            <p className="muted small">{t("empty.noUsageEvents")}</p>
           ) : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.88rem" }}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--muted)", fontWeight: 700 }}>Date</th>
-                  <th style={{ textAlign: "right", padding: "4px 8px", color: "var(--muted)", fontWeight: 700 }}>Active users</th>
+                  <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--muted)", fontWeight: 700 }}>{t("table.date")}</th>
+                  <th style={{ textAlign: "right", padding: "4px 8px", color: "var(--muted)", fontWeight: 700 }}>{t("table.activeUsers")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -738,21 +831,21 @@ export default async function AdminDashboardPage() {
           )}
         </SectionCard>
 
-        <SectionCard title="Weekly active users" subtitle="Last 8 weeks">
-          <WauTable rows={stats.wau} />
+        <SectionCard title={t("section.weeklyActiveUsers")} subtitle={t("section.last8Weeks")}>
+          <WauTable rows={stats.wau} t={t} />
         </SectionCard>
       </div>
 
       {/* ── Funnel + Retention ── */}
       <div className="grid cols-2">
-        <SectionCard title="Signup to first lesson">
+        <SectionCard title={t("section.signupToFirstLesson")}>
           <div className="grid cols-2">
             <div>
-              <div className="muted small">Signed up</div>
+              <div className="muted small">{t("funnel.signedUp")}</div>
               <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>{stats.funnelTotal}</div>
             </div>
             <div>
-              <div className="muted small">Started a lesson</div>
+              <div className="muted small">{t("funnel.startedLesson")}</div>
               <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>
                 {stats.funnelStartedLesson}
                 {funnelPct !== null && <span className="muted small" style={{ marginLeft: 6 }}>{funnelPct}%</span>}
@@ -761,14 +854,14 @@ export default async function AdminDashboardPage() {
           </div>
         </SectionCard>
 
-        <SectionCard title="Retention">
+        <SectionCard title={t("section.retention")}>
           <div className="grid cols-2">
             <div>
-              <div className="muted small">Day 1 return</div>
+              <div className="muted small">{t("funnel.day1Return")}</div>
               <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>{stats.day1RetentionPct !== null ? `${stats.day1RetentionPct}%` : "—"}</div>
             </div>
             <div>
-              <div className="muted small">Day 7 return</div>
+              <div className="muted small">{t("funnel.day7Return")}</div>
               <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>{stats.day7RetentionPct !== null ? `${stats.day7RetentionPct}%` : "—"}</div>
             </div>
           </div>
@@ -777,143 +870,150 @@ export default async function AdminDashboardPage() {
 
       {/* ── Learner progress ── */}
       <div className="grid cols-3">
-        <SectionCard title="CEFR band distribution">
-          <DistributionTable data={stats.cefrBands} label="CEFR band" />
+        <SectionCard title={t("section.cefrBands")}>
+          <DistributionTable data={stats.cefrBands} label="CEFR band" t={t} />
         </SectionCard>
 
-        <SectionCard title="Vocab card states">
-          <DistributionTable data={stats.vocabCardStates} label="vocab state" />
+        <SectionCard title={t("section.vocabCardStates")}>
+          <DistributionTable data={stats.vocabCardStates} label="vocab state" t={t} />
         </SectionCard>
 
-        <SectionCard title="Conversation sessions">
-          <ConvStatsCards stats={stats.conversationStats} />
+        <SectionCard title={t("section.conversationSessions")}>
+          <ConvStatsCards stats={stats.conversationStats} t={t} />
         </SectionCard>
       </div>
 
       {/* ── Pronunciation scores ── */}
       {stats.pronunciationScoreStats.count > 0 && (
-        <SectionCard title="Pronunciation scores" subtitle={`${stats.pronunciationScoreStats.count} assessments — averages (0–100)`}>
-          <PronScoreCards stats={stats.pronunciationScoreStats} />
+        <SectionCard
+          title={t("section.pronunciationScores")}
+          subtitle={t("section.pronunciationScoresSubtitle", { count: stats.pronunciationScoreStats.count })}
+        >
+          <PronScoreCards stats={stats.pronunciationScoreStats} t={t} />
         </SectionCard>
       )}
 
       {/* ── Phase B: Repair / retry quality ── */}
-      <SectionCard title="Step attempt quality" subtitle="First-attempt pass rate and repair loop effectiveness across all learners">
-        <RepairStatCards stats={stats.repairStats} />
+      <SectionCard title={t("section.stepAttemptQuality")} subtitle={t("section.stepAttemptQualitySubtitle")}>
+        <RepairStatCards stats={stats.repairStats} t={t} />
       </SectionCard>
 
       {/* ── Phase B: Skill mastery overview ── */}
       <div className="grid cols-2">
         <SectionCard
-          title="Skill mastery — status distribution"
-          subtitle={`${stats.skillMasteryStats.totalRecords} records across ${stats.skillMasteryStats.learnersWithData} learners`}
+          title={t("section.skillMasteryDistribution")}
+          subtitle={t("section.skillMasteryDistributionSubtitle", {
+            records: stats.skillMasteryStats.totalRecords,
+            learners: stats.skillMasteryStats.learnersWithData,
+          })}
         >
-          <DistributionTable data={stats.skillMasteryStats.byStatus} label="skill mastery status" />
+          <DistributionTable data={stats.skillMasteryStats.byStatus} label="skill mastery status" t={t} />
         </SectionCard>
 
-        <SectionCard title="Chunk SRS health" subtitle="Spaced-repetition cards across all learners">
-          <ChunkSrsCards stats={stats.chunkSrsStats} />
+        <SectionCard title={t("section.chunkSrsHealth")} subtitle={t("section.chunkSrsHealthSubtitle")}>
+          <ChunkSrsCards stats={stats.chunkSrsStats} t={t} />
         </SectionCard>
       </div>
 
       {/* ── Phase B: Hardest skills ── */}
       <SectionCard
-        title="Hardest skills (bottom 10 by avg mastery)"
-        subtitle="Skills where learners struggle most — ranked by average mastery score ascending"
+        title={t("section.hardestSkills")}
+        subtitle={t("section.hardestSkillsSubtitle")}
       >
-        <HardestSkillsTable stats={stats.skillMasteryStats} />
+        <HardestSkillsTable stats={stats.skillMasteryStats} t={t} />
       </SectionCard>
 
       {/* ── Phase B: Scenario engagement ── */}
-      <SectionCard title="Scenario engagement" subtitle="Which scenarios learners are practising, completions, and average mastery">
-        <ScenarioEngagementTable rows={stats.scenarioEngagement} />
+      <SectionCard title={t("section.scenarioEngagement")} subtitle={t("section.scenarioEngagementSubtitle")}>
+        <ScenarioEngagementTable rows={stats.scenarioEngagement} t={t} />
       </SectionCard>
 
       {/* ── Conversation cost analytics ── */}
       <SectionCard
-        title="Conversation cost analytics"
-        subtitle="Real cost breakdown for the audio conversation feature — TTS, STT, and grading. Audio turns use actual token counts from OpenAI; realtime sessions are estimates at session-start."
+        title={t("section.conversationCostAnalytics")}
+        subtitle={t("section.conversationCostAnalyticsSubtitle")}
       >
-        <ConversationCostBreakdown stats={stats.conversationCostStats} />
+        <ConversationCostBreakdown stats={stats.conversationCostStats} t={t} />
       </SectionCard>
 
       <div className="grid cols-2">
-        <SectionCard title="Conversation — top spenders (all time)">
-          <ConversationTopSpendersTable rows={stats.conversationCostStats.topSpenders} />
+        <SectionCard title={t("section.conversationTopSpenders")}>
+          <ConversationTopSpendersTable rows={stats.conversationCostStats.topSpenders} t={t} />
         </SectionCard>
         <SectionCard
-          title="Users near monthly cost cap"
-          subtitle={`Cap: £${CAPS.MONTHLY_COST_GBP.toFixed(2)}/month. Showing users at ≥30%.`}
+          title={t("section.usersNearCap")}
+          subtitle={t("section.usersNearCapSubtitle", { cap: CAPS.MONTHLY_COST_GBP.toFixed(2) })}
         >
-          <CapProximityTable rows={stats.conversationCostStats.usersNearCap} />
+          <CapProximityTable rows={stats.conversationCostStats.usersNearCap} t={t} />
         </SectionCard>
       </div>
 
       {/* ── API usage & costs ── */}
-      <SectionCard title="API usage &amp; costs" subtitle="All-time, broken down by provider and operation. Input/output units are tokens (Anthropic/OpenAI) or audio seconds (Azure).">
-        <UsageTable rows={stats.usageByOperation} />
+      <SectionCard title={t("section.apiUsage")} subtitle={t("section.apiUsageSubtitle")}>
+        <UsageTable rows={stats.usageByOperation} t={t} />
       </SectionCard>
 
       {/* ── Service health ── */}
       <div className="grid cols-2">
-        <SectionCard title="AI grading latency" subtitle="Last 14 days">
-          <LatencyTable rows={stats.gradingLatency} label="grading latency" />
+        <SectionCard title={t("section.gradingLatency")} subtitle={t("section.last14Days")}>
+          <LatencyTable rows={stats.gradingLatency} label="grading latency" t={t} />
         </SectionCard>
 
-        <SectionCard title="Pronunciation assessment latency" subtitle="Last 14 days">
-          <LatencyTable rows={stats.pronunciationLatency} label="pronunciation latency" />
+        <SectionCard title={t("section.pronunciationLatency")} subtitle={t("section.last14Days")}>
+          <LatencyTable rows={stats.pronunciationLatency} label="pronunciation latency" t={t} />
         </SectionCard>
       </div>
 
       {stats.capHits.length > 0 && (
-        <SectionCard title="Usage cap hits" subtitle="Last 14 days — days where learners hit daily/weekly caps">
-          <CapHitsTable rows={stats.capHits} />
+        <SectionCard title={t("section.capHits")} subtitle={t("section.capHitsSubtitle")}>
+          <CapHitsTable rows={stats.capHits} t={t} />
         </SectionCard>
       )}
 
       {/* ── Cost per learner ── */}
-      <SectionCard title="Cost per learner" subtitle="Top 10 by all-time AI spend">
-        <CostPerLearnerTable rows={stats.costPerLearner} />
+      <SectionCard title={t("section.costPerLearner")} subtitle={t("section.costPerLearnerSubtitle")}>
+        <CostPerLearnerTable rows={stats.costPerLearner} t={t} />
       </SectionCard>
 
       {/* ── Organisations ── */}
-      <SectionCard title="Organisations">
-        <OrgsTable rows={stats.orgs} />
+      <SectionCard title={t("section.organisations")}>
+        <OrgsTable rows={stats.orgs} t={t} />
       </SectionCard>
 
       {/* ── Cohort report ── */}
-      <SectionCard title="Cohort report">
-        <CohortTable rows={stats.cohortReport} />
+      <SectionCard title={t("section.cohortReport")}>
+        <CohortTable rows={stats.cohortReport} t={t} />
       </SectionCard>
 
       {/* ── Acquisition & compliance ── */}
       <div className="grid cols-2">
-        <SectionCard title="Referral codes">
-          <ReferralCodesTable rows={stats.referralCodes} />
+        <SectionCard title={t("section.referralCodes")}>
+          <ReferralCodesTable rows={stats.referralCodes} t={t} />
         </SectionCard>
 
-        <SectionCard title="UTM acquisition sources">
+        <SectionCard title={t("section.utmSources")}>
           {stats.utmSources.length === 0 ? (
-            <p className="muted small">No UTM attribution data yet.</p>
+            <p className="muted small">{t("empty.noUtm")}</p>
           ) : (
             <DistributionTable
               data={Object.fromEntries(stats.utmSources.map((r) => [r.source, r.count]))}
               label="UTM source"
+              t={t}
             />
           )}
         </SectionCard>
       </div>
 
       <div className="grid cols-2">
-        <SectionCard title="Consent rates">
-          <ConsentRatesTable data={stats.consentRates} />
+        <SectionCard title={t("section.consentRates")}>
+          <ConsentRatesTable data={stats.consentRates} t={t} />
         </SectionCard>
 
-        <SectionCard title="Data deletion requests">
+        <SectionCard title={t("section.dataDeletionRequests")}>
           {totalDeletionRequests === 0 ? (
-            <p className="muted small">No deletion requests on record.</p>
+            <p className="muted small">{t("empty.noDeletionRequests")}</p>
           ) : (
-            <DistributionTable data={stats.deletionRequests} label="deletion request" />
+            <DistributionTable data={stats.deletionRequests} label="deletion request" t={t} />
           )}
         </SectionCard>
       </div>

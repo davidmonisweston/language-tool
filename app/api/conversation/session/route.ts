@@ -11,6 +11,7 @@ import { estimateOpenAiRealtimeSession } from "@/lib/providers/pricing";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { getActiveCohortContext } from "@/lib/auth/context";
 import { enforceCaps } from "@/lib/caps";
+import { hasConsent } from "@/lib/auth/consent";
 
 const REALTIME_INSTRUCTIONS_PROMPT_NAME = "conversation-realtime-instructions";
 const REALTIME_INSTRUCTIONS_PROMPT_VERSION = 1;
@@ -131,6 +132,15 @@ export const POST = withApiAuth(async (request, { userId }) => {
       },
     },
   };
+
+  // Realtime conversation streams the learner's audio to OpenAI for
+  // transcription, so it requires speech-processing consent (optional/revocable).
+  if (!(await hasConsent(userId, "speech_processing"))) {
+    return NextResponse.json(
+      errorEnvelope("consent_required", "Conversation practice needs your consent to process audio. Enable speech processing in Settings."),
+      { status: 403 }
+    );
+  }
 
   // Enforce caps before allocating a paid realtime session.
   await enforceCaps(userId, BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION);

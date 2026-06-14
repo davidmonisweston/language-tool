@@ -9,13 +9,18 @@ interface Props {
   exercise: Exercise;
   session: LessonSession;
   onFeedback: (feedback: FeedbackEvent) => void;
+  /** Skip the conversation step entirely (e.g. when speech consent is withheld). */
+  onSkip?: () => void;
 }
 
 type Status = "idle" | "connecting" | "active" | "done";
 
-export function ConversationPlayer({ exercise, session, onFeedback }: Props) {
+export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Props) {
   const config = exercise.conversationConfig!;
   const [status, setStatus] = useState<Status>("idle");
+  // Set when /api/conversation/session returns 403 consent_required (speech
+  // consent withheld/revoked) — conversations are audio-only, so we flag + skip.
+  const [consentBlocked, setConsentBlocked] = useState(false);
   const [transcript, setTranscript] = useState<ConversationMessage[]>([]);
   const [currentTutorText, setCurrentTutorText] = useState("");
   const [learnerTurns, setLearnerTurns] = useState(0);
@@ -277,8 +282,9 @@ export function ConversationPlayer({ exercise, session, onFeedback }: Props) {
         body: JSON.stringify({ exerciseId: exercise.id, sdpOffer: offer.sdp }),
       });
       if (!res.ok) {
-        const e = (await res.json()) as { error: string };
-        throw new Error(e.error);
+        const e = (await res.json().catch(() => null)) as { errorCode?: string; learnerMessage?: string } | null;
+        if (e?.errorCode === "consent_required") setConsentBlocked(true);
+        throw new Error(e?.learnerMessage ?? "Failed to start conversation");
       }
       const { sdpAnswer, sessionConfig } = (await res.json()) as {
         sdpAnswer: string;
@@ -353,6 +359,7 @@ export function ConversationPlayer({ exercise, session, onFeedback }: Props) {
     setFeedbackReady(false);
     setGradeResult(null);
     setError("");
+    setConsentBlocked(false);
     setUsedTargets(new Set());
     pendingFeedbackRef.current = null;
     learnerTurnsRef.current = 0;
@@ -525,6 +532,11 @@ export function ConversationPlayer({ exercise, session, onFeedback }: Props) {
       )}
 
       {error && <p className="small" style={{ color: "var(--danger)" }}>{error}</p>}
+      {consentBlocked && onSkip ? (
+        <button type="button" className="button secondary sm" onClick={onSkip} style={{ alignSelf: "flex-start" }}>
+          Skip this conversation →
+        </button>
+      ) : null}
     </div>
   );
 }

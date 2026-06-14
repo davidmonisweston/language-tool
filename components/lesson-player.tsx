@@ -469,6 +469,10 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
   const [audioSourceLabel, setAudioSourceLabel] = useState("");
   const [isRecording, setIsRecording] = useState(false);
   const [clientError, setClientError] = useState<string>("");
+  // Set when /api/transcribe returns 403 consent_required: the learner declined
+  // (or revoked) speech-processing consent, so this speaking exercise can't run.
+  // We flag it and offer a skip (they can also switch to a written answer).
+  const [audioConsentBlocked, setAudioConsentBlocked] = useState(false);
   const [transcriptVisible, setTranscriptVisible] = useState(false);
   const [userGrade, setUserGrade] = useState<FSRSGrade | null>(null);
   const [isPromptSpeaking, setIsPromptSpeaking] = useState(false);
@@ -537,6 +541,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
   useEffect(() => {
     setBusy(false);
     setInputText("");
+    setAudioConsentBlocked(false);
     setPartValues([]);
     setClozeValues([]);
     setAnswerMode("text");
@@ -823,6 +828,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
 
     setBusy(true);
     setClientError("");
+    setAudioConsentBlocked(false);
     try {
       let wavBase64: string | null = null;
       if (answerMode === "audio" && audioBlobRef.current) {
@@ -839,11 +845,22 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             const fd = new FormData();
             fd.append("audio", audioBlobRef.current, "audio.webm");
             const res = await fetch("/api/transcribe", { method: "POST", body: fd });
-            const data = await res.json() as { transcript?: string; error?: string };
-            if (!res.ok) throw new Error(data.error ?? "Transcription failed");
-            finalInputText = data.transcript?.trim() ?? "";
-          } catch (transcribeErr) {
-            setClientError(transcribeErr instanceof Error ? transcribeErr.message : "Could not transcribe audio. Try the written answer instead.");
+            const data = await res.json().catch(() => null) as { transcript?: string; errorCode?: string; learnerMessage?: string } | null;
+            if (!res.ok) {
+              if (data?.errorCode === "consent_required") {
+                // Speech consent withheld/revoked → flag clearly and offer a skip
+                // (the Written-answer toggle is also available for this step).
+                setAudioConsentBlocked(true);
+                setClientError(`${data.learnerMessage ?? "Speech processing isn't enabled."} Switch to a written answer, or skip this exercise.`);
+              } else {
+                setClientError(data?.learnerMessage ?? "Could not transcribe audio. Try the written answer instead.");
+              }
+              setBusy(false);
+              return;
+            }
+            finalInputText = data?.transcript?.trim() ?? "";
+          } catch {
+            setClientError("Could not transcribe audio. Try the written answer instead.");
             setBusy(false);
             return;
           }
@@ -1606,6 +1623,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             exercise={currentExercise}
             session={session}
             onFeedback={(f) => { setFeedback(f); }}
+            onSkip={handleAdvance}
           />
         ) : null}
         <form className="stack" onSubmit={handleAttempt} style={currentExercise.stepType === "conversation" || currentExercise.stepType === "instruct" ? { display: "none" } : undefined}>
@@ -1701,6 +1719,11 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             </div>
           )}
           {clientError ? <p className="small" style={{ color: "var(--danger)" }}>{clientError}</p> : null}
+          {audioConsentBlocked ? (
+            <button type="button" className="button secondary sm" onClick={handleAdvance} disabled={busy} style={{ alignSelf: "flex-start" }}>
+              Skip this exercise →
+            </button>
+          ) : null}
           <button className="button" type="submit" disabled={busy}>
             {busy ? (answerMode === "audio" ? (isPronunciationExercise ? "Sending to Azure…" : "Transcribing…") : "Checking…") : "Submit answer"}
           </button>

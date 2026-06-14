@@ -75,6 +75,61 @@ describe("checkViolations — clean data", () => {
   });
 });
 
+describe("checkViolations — rule: transform_optional_slot_variable_filler", () => {
+  const RULE = "transform_optional_slot_variable_filler";
+  // The reported "wennen aan" bug: an optional adverb slot filled by two
+  // different uncued words, with the model answer demanding one of them.
+  const buggyOutputs = ["Ik wen er aan.", "Ik wen er langzaam aan.", "Ik wen er snel aan."];
+  const buggyPrompt = "Rewrite using 'er ... aan wennen': Ik word gewend aan mijn nieuwe werk. → Ik wen ___";
+
+  it("flags a transform whose optional slot is filled by multiple uncued words", () => {
+    const lesson = makeLesson({ id: "lesson-x", exerciseIds: ["ex-fof"] });
+    const ex = makeExercise({
+      id: "ex-fof", lessonId: "lesson-x", stepType: "focus_on_form",
+      prompt: buggyPrompt, expectedOutputs: buggyOutputs, scoringMode: "variant",
+    });
+    const flagged = byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE);
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0].exerciseId).toBe("ex-fof");
+  });
+
+  it("does NOT flag the deterministic fix (faithful rewrite + spelling variant)", () => {
+    const lesson = makeLesson({ id: "lesson-ok", exerciseIds: ["ex-fof"] });
+    const ex = makeExercise({
+      id: "ex-fof", lessonId: "lesson-ok", stepType: "focus_on_form",
+      prompt: buggyPrompt, expectedOutputs: ["Ik wen eraan.", "Ik wen er aan."], scoringMode: "variant",
+    });
+    expect(byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE)).toHaveLength(0);
+  });
+
+  it("does NOT flag a legitimate cloze with mutually-exclusive single-word answers", () => {
+    const lesson = makeLesson({ id: "lesson-multi", exerciseIds: ["ex-cp"] });
+    const ex = makeExercise({
+      id: "ex-cp", lessonId: "lesson-multi", stepType: "controlled_practice",
+      prompt: "Waar werk je? Ik werk ___", expectedOutputs: ["thuis", "kantoor"], scoringMode: "variant",
+    });
+    expect(byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE)).toHaveLength(0);
+  });
+
+  it("does NOT flag when the prompt itself cues the filler words", () => {
+    const lesson = makeLesson({ id: "lesson-cued", exerciseIds: ["ex-fof"] });
+    const ex = makeExercise({
+      id: "ex-fof", lessonId: "lesson-cued", stepType: "focus_on_form",
+      prompt: "Add 'langzaam' or 'snel': Ik wen er ___ aan", expectedOutputs: buggyOutputs, scoringMode: "variant",
+    });
+    expect(byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE)).toHaveLength(0);
+  });
+
+  it("ignores open production steps (out of scope for transforms)", () => {
+    const lesson = makeLesson({ id: "lesson-prod", exerciseIds: ["ex-prod"] });
+    const ex = makeExercise({
+      id: "ex-prod", lessonId: "lesson-prod", stepType: "production",
+      prompt: buggyPrompt, expectedOutputs: buggyOutputs, scoringMode: "variant",
+    });
+    expect(byRule(checkViolations([lesson], [ex], noTermGroups, [], defaultConvId), RULE)).toHaveLength(0);
+  });
+});
+
 describe("checkViolations — rule: comprehension_task_prompt_equals_input_prompt", () => {
   it("reports 1 violation when comprehension_task prompt equals input prompt", () => {
     const sharedPrompt = "Lees de tekst.";

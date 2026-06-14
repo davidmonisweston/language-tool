@@ -31,6 +31,40 @@ function firstContentWords(text: string, n: number): string[] {
     .slice(0, n);
 }
 
+/** Lowercased word tokens with punctuation and authoring markup stripped. */
+function answerTokens(text: string): string[] {
+  return normalizeText(text)
+    .replace(/[.,!?;:'"()→*_]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/**
+ * If `longer` is `shorter` with exactly one extra token inserted, return that
+ * token and its index in `longer`; otherwise null. Callers pass arrays whose
+ * lengths differ by exactly one. ["a","c"] vs ["a","b","c"] → {word:"b",index:1}.
+ */
+function singleInsertion(shorter: string[], longer: string[]): { word: string; index: number } | null {
+  let i = 0;
+  let found: { word: string; index: number } | null = null;
+  for (let j = 0; j < longer.length; j++) {
+    if (i < shorter.length && longer[j] === shorter[i]) {
+      i++;
+    } else if (found) {
+      return null; // more than one mismatch → not a single insertion
+    } else {
+      found = { word: longer[j], index: j };
+    }
+  }
+  return found;
+}
+
+// Deterministic form-practice steps: the learner reproduces one targeted form,
+// so the answer is fixed (modulo spelling). Open comprehension/production steps
+// legitimately accept many answers and are out of scope for the transform rule.
+const TRANSFORM_STEP_TYPES = new Set<LessonStepType>(["focus_on_form", "controlled_practice"]);
+
+
 // Step types that require the learner to produce Dutch (write/speak L2 output).
 // comprehension_task: learner writes Dutch answers to comprehension questions.
 // focus_on_form: learner writes the targeted form / a sentence using it.
@@ -105,6 +139,50 @@ export function checkViolations(
         lessonId: ex.lessonId,
         exerciseId: ex.id,
         detail: `Exercise is missing languageId`,
+      });
+    }
+  }
+
+  // Rule v1-6: a form-practice transform must not offer an OPTIONAL slot filled
+  // by MORE THAN ONE arbitrary, uncued content word. This is the signature of the
+  // "wennen aan" bug: expectedOutputs were {"Ik wen er aan", "Ik wen er langzaam
+  // aan", "Ik wen er snel aan"} — the slot between "er" and "aan" is optional
+  // (one form omits it) and filled by two different adverbs (langzaam/snel) that
+  // the prompt never asks for. So the model answer shown to the learner demands a
+  // word they can't infer, and the faithful rewrite ("Ik wen eraan") is graded
+  // wrong. A transform has one answer.
+  //
+  // Genre-agnostic on purpose: scenario_attempt lessons (where this bug lived)
+  // skip the per-lesson standard rules, so this runs over every exercise. It is
+  // zero-false-positive by construction — it fires only when BOTH (a) a shorter
+  // accepted form omits the word and (b) ≥2 distinct uncued content-word fillers
+  // share the same neighbouring slot. Legitimate multiple-answer exercises (e.g.
+  // a cloze accepting "thuis"/"kantoor") have neither, so are never flagged.
+  // Limit: it cannot catch a lone optional word with no sibling to compare to —
+  // that semantic "is this cued by the prompt?" check is the LLM sense-check's job.
+  for (const ex of exercises) {
+    if (!TRANSFORM_STEP_TYPES.has(ex.stepType)) continue;
+    const promptCues = new Set(answerTokens(ex.prompt));
+    const outs = ex.expectedOutputs.map(answerTokens);
+    const fillersByContext = new Map<string, Set<string>>();
+    for (const shorter of outs) {
+      for (const longer of outs) {
+        if (shorter.length + 1 !== longer.length) continue;
+        const ins = singleInsertion(shorter, longer);
+        if (!ins || ins.word.length < 4 || promptCues.has(ins.word)) continue;
+        const ctx = `${longer[ins.index - 1] ?? "^"}|${longer[ins.index + 1] ?? "$"}`;
+        const fillers = fillersByContext.get(ctx) ?? new Set<string>();
+        fillers.add(ins.word);
+        fillersByContext.set(ctx, fillers);
+      }
+    }
+    const ambiguous = [...fillersByContext.values()].find((words) => words.size >= 2);
+    if (ambiguous) {
+      violations.push({
+        rule: "transform_optional_slot_variable_filler",
+        lessonId: ex.lessonId,
+        exerciseId: ex.id,
+        detail: `expectedOutputs offer an optional slot filled by multiple uncued words [${[...ambiguous].join(", ")}] — one accepted form omits it and the prompt asks for none of them. A transform has one answer: pick the faithful rewrite and drop the arbitrary lexical choices. Prompt: "${ex.prompt}"`,
       });
     }
   }

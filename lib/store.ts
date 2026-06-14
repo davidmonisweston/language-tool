@@ -687,6 +687,37 @@ export async function writeBillableUsage(data: BillableUsageData): Promise<void>
   }
 }
 
+/**
+ * Reconcile a realtime-session row with the actual usage reported by the client
+ * once the conversation has ended (the session-start row is an estimate). Updates
+ * in place, scoped to the row's owner + operation so one user cannot rewrite
+ * another's spend. Best-effort: a failed reconciliation just leaves the estimate.
+ * Does NOT affect cap enforcement — caps were already enforced at session start.
+ */
+export async function reconcileRealtimeSessionCost(params: {
+  realtimeSessionId: string;
+  userId: string;
+  inputUnits: number;
+  outputUnits: number;
+  costEstimateGbp: number;
+}): Promise<void> {
+  try {
+    const db = serviceClient();
+    await db
+      .from("billable_usage")
+      .update({
+        input_units: params.inputUnits,
+        output_units: params.outputUnits,
+        cost_estimate_gbp: params.costEstimateGbp,
+      })
+      .eq("related_id", params.realtimeSessionId)
+      .eq("user_id", params.userId)
+      .eq("operation", BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION);
+  } catch {
+    // Best-effort — never throw from a billing reconciliation.
+  }
+}
+
 export type MasteryStateUpdate = {
   skillProgress?: LearnerSkillProgress[];
   scenarioProgress?: LearnerScenarioProgress[];

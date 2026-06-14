@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 import { getAppStateForUser, writeBillableUsage } from "@/lib/store";
 import { getConversationTargetPhrases } from "@/lib/conversation-targets";
 import { withApiAuth } from "@/app/_lib/withApiAuth";
@@ -167,9 +168,12 @@ export const POST = withApiAuth(async (request, { userId }) => {
 
   const sdpAnswer = await sdpRes.text();
 
-  // Write a cost estimate for this realtime session. We can't know actual
-  // audio duration at session-start, so we estimate from the configured turns
-  // and instructions length. Marked as a best-effort write.
+  // Write a cost ESTIMATE for this realtime session now (configured turns), tagged
+  // with a session id so the client can reconcile it to actual usage once the
+  // conversation ends (see /api/conversation/session/reconcile). The estimate is
+  // what cap enforcement above ran against; reconciliation only corrects the
+  // recorded spend, never the gate.
+  const realtimeSessionId = randomUUID();
   const cohortCtx = await getActiveCohortContext(userId).catch(() => ({ organisationId: null, cohortId: null }));
   const est = estimateOpenAiRealtimeSession(turns, instructions.length, MODELS.openaiRealtime);
   await writeBillableUsage({
@@ -182,7 +186,9 @@ export const POST = withApiAuth(async (request, { userId }) => {
     inputUnits: est.estimatedInputTokens,
     outputUnits: est.estimatedOutputTokens,
     costEstimateGbp: est.costEstimateGbp,
+    relatedTable: "realtime_session",
+    relatedId: realtimeSessionId,
   });
 
-  return NextResponse.json({ sdpAnswer, sessionConfig });
+  return NextResponse.json({ sdpAnswer, sessionConfig, realtimeSessionId });
 });

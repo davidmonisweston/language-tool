@@ -160,6 +160,37 @@ export function estimateOpenAiRealtimeSession(
   };
 }
 
+/** Actual token breakdown reported by the Realtime API (response.done usage). */
+export type RealtimeActualUsage = {
+  inputTextTokens: number;
+  inputAudioTokens: number;
+  outputTextTokens: number;
+  outputAudioTokens: number;
+};
+
+/**
+ * Cost from the ACTUAL per-modality token counts the Realtime API reports on
+ * each response.done. Used to reconcile the session-start estimate once the
+ * conversation has ended (the estimate uses configured turns; this uses truth).
+ * Unlike the estimate, this correctly charges text-output tokens too.
+ */
+export function computeOpenAiRealtimeCost(
+  usage: RealtimeActualUsage,
+  model: string,
+): { costEstimateGbp: number; inputTokens: number; outputTokens: number } {
+  const p = REALTIME_PRICES[model] ?? REALTIME_PRICES._default;
+  const usd =
+    (usage.inputTextTokens   * p.textInputUsd   +
+     usage.inputAudioTokens  * p.audioInputUsd  +
+     usage.outputTextTokens  * p.textOutputUsd  +
+     usage.outputAudioTokens * p.audioOutputUsd) / 1_000_000;
+  return {
+    costEstimateGbp: Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000,
+    inputTokens: usage.inputTextTokens + usage.inputAudioTokens,
+    outputTokens: usage.outputTextTokens + usage.outputAudioTokens,
+  };
+}
+
 // ── Token estimation helpers ──────────────────────────────────────────────────
 
 /** Rough approximation: 1 token ≈ 4 characters for English/Dutch text. */

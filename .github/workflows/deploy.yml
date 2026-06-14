@@ -8,7 +8,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Gate the deploy on the full deterministic check suite. e2e is intentionally
+  # NOT re-run here: it makes paid Anthropic calls and writes to the production
+  # Supabase test user, and `main` is already e2e-verified by CI on the PR that
+  # merged the app change. This gate catches anything that regressed since.
+  verify:
+    name: Verify before deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder_anon_key
+      SUPABASE_SERVICE_ROLE_KEY: placeholder_service_role_key
+      ANTHROPIC_API_KEY: placeholder_anthropic_key
+      USE_SUPABASE_STORE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run full check suite
+        run: npm run check
+
   deploy:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

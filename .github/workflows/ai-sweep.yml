@@ -1,0 +1,142 @@
+name: Weekly AI sense-check sweep
+
+# Non-deterministic, paid LLM-graded suites that can't be a hard merge gate.
+# Runs every Monday morning and on demand, then posts a triage report to a
+# GitHub issue (reused/updated each run) so results land next to the other
+# tracked work rather than getting lost in run logs.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ai-sweep
+  cancel-in-progress: false
+
+jobs:
+  detect-secrets:
+    name: Detect available secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      has_anthropic: ${{ steps.check.outputs.has_anthropic }}
+    steps:
+      - id: check
+        run: echo "has_anthropic=${{ secrets.ANTHROPIC_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
+
+  sweep:
+    name: Run AI sense-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: detect-secrets
+    if: needs.detect-secrets.outputs.has_anthropic == 'true'
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Capture output and exit status of each suite without aborting the run,
+      # so the report covers every suite even when one fails.
+      - name: Exercise sense-check (all lessons)
+        id: exercises
+        run: |
+          set -o pipefail
+          if npm run validate:ai -- --all 2>&1 | tee exercises.log; then
+            echo "status=pass" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+        continue-on-error: true
+
+      - name: Scenario sense-check (all scenarios)
+        id: scenarios
+        run: |
+          set -o pipefail
+          if npm run validate:ai:scenarios -- --all 2>&1 | tee scenarios.log; then
+            echo "status=pass" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+        continue-on-error: true
+
+      - name: Grader tests (live Anthropic)
+        id: grader
+        run: |
+          set -o pipefail
+          if npm run test:grader 2>&1 | tee grader.log; then
+            echo "status=pass" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=FAIL" >> "$GITHUB_OUTPUT"
+          fi
+        continue-on-error: true
+
+      - name: Compose report
+        id: report
+        run: |
+          tail_log() { tail -n 40 "$1" 2>/dev/null || echo "(no output)"; }
+          {
+            echo "## Weekly AI sense-check sweep"
+            echo ""
+            echo "Run: [\`${GITHUB_RUN_ID}\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) · commit \`${GITHUB_SHA:0:7}\`"
+            echo ""
+            echo "| Suite | Result |"
+            echo "| --- | --- |"
+            echo "| Exercise sense-check | ${{ steps.exercises.outputs.status }} |"
+            echo "| Scenario sense-check | ${{ steps.scenarios.outputs.status }} |"
+            echo "| Grader tests | ${{ steps.grader.outputs.status }} |"
+            echo ""
+            for s in exercises scenarios grader; do
+              echo "<details><summary>${s} (last 40 lines)</summary>"
+              echo ""
+              echo '```'
+              tail_log "${s}.log"
+              echo '```'
+              echo ""
+              echo "</details>"
+            done
+          } > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          # Mark overall failure for the issue title/label.
+          if [ "${{ steps.exercises.outputs.status }}" = "FAIL" ] || \
+             [ "${{ steps.scenarios.outputs.status }}" = "FAIL" ] || \
+             [ "${{ steps.grader.outputs.status }}" = "FAIL" ]; then
+            echo "overall=needs-triage" >> "$GITHUB_OUTPUT"
+          else
+            echo "overall=clean" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Post report to tracking issue
+        run: |
+          TITLE="Weekly AI sense-check sweep"
+          # Find an existing open tracking issue by exact title; reuse it.
+          NUM=$(gh issue list --state open --search "in:title \"$TITLE\"" \
+                  --json number,title \
+                  --jq "[.[] | select(.title == \"$TITLE\")][0].number")
+          if [ -n "$NUM" ] && [ "$NUM" != "null" ]; then
+            gh issue comment "$NUM" --body-file report.md
+            echo "Commented on existing issue #$NUM"
+          else
+            gh issue create --title "$TITLE" \
+              --body-file report.md \
+              --label "ai-sweep" 2>/dev/null \
+            || gh issue create --title "$TITLE" --body-file report.md
+            echo "Created new tracking issue"
+          fi

@@ -10,6 +10,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Node 20 JS actions (checkout, paths-filter) are force-migrated to Node 24
+# from 2026-06-16; opt in now so the runtime switch can't break the run.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   # Detect which areas changed so the heavy/paid jobs (e2e, grader) only run
   # when their inputs actually changed. Always-on jobs (check, integration)
@@ -18,6 +23,11 @@ jobs:
     name: Detect changed areas
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    # paths-filter calls the PR-files API on pull_request events; the default
+    # GITHUB_TOKEN lacks this unless granted explicitly.
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       app: ${{ steps.filter.outputs.app }}
       grader: ${{ steps.filter.outputs.grader }}

@@ -262,7 +262,7 @@ const chapterSeed: LessonSeed[] = [
       retrieval: { prompt: "Welk voltooid deelwoord hoort hier? 'Ik ben naar de winkel ___.' (van: gaan)", outputs: ["gegaan"], hint: "Past participle of gaan." },
       input: {
         prompt: "Hoe is Joris naar de markt gegaan?",
-        outputs: ["gelopen", "hij is gelopen"],
+        outputs: ["gelopen", "hij is gelopen", "ik ben gelopen"],
         passageType: "chat",
         passageText: "Sanne: Hé, wat heb je gisteren gedaan?\nJoris: Ik ben naar de markt gegaan en daarna heb ik een film gekeken.\nSanne: Leuk! Ben je met de fiets gegaan?\nJoris: Nee, ik ben gelopen. Het was mooi weer."
       },
@@ -917,7 +917,7 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     retrievalPrompt: "Recall what 'overstappen' means: write a short Dutch definition describing when you need to do it during a journey.",
     retrievalOutputs: ["overstappen", "wisselen", "ander vervoer"],
     noticingPrompt: "Lees het reisadvies opnieuw. Met welke zinsstructuur beschrijft de tekst de consequentie van reizen zonder genoeg saldo?",
-    noticingOutputs: ["zonder geldig saldo rijdt u zwart", "rijdt u zwart", "rijdt u"],
+    noticingOutputs: ["zonder geldig saldo rijdt u zwart", "rijdt u zwart"],
     focusPrompt: "Schrijf de volledige regel uit de reisadvies: 'Als je niet ___, rijd je ___.' Gebruik de twee termen die de consequentie beschrijven.",
     focusOutputs: ["incheckt", "zwart", "als je niet incheckt rijd je zwart"],
     practicePrompt: "Vul in: 'U moet ___ bij instappen en ___ bij uitstappen.'",
@@ -1108,7 +1108,7 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     retrievalPrompt: "Wat betekent 'duurzaam'? Geef een voorbeeld van iets duurzaams dat je kent.",
     retrievalOutputs: ["duurzaam", "zonnepanelen", "fietsen", "hernieuwbaar"],
     noticingPrompt: "Kijk opnieuw naar de petitie. Met welke zin en structuur formuleren de bewoners hun eisen aan de gemeente?",
-    noticingOutputs: ["wij vragen de gemeente om", "wij vragen", "meer", "betere"],
+    noticingOutputs: ["wij vragen de gemeente om", "wij vragen", "meer zonnepanelen", "betere fietsinfrastructuur"],
     focusPrompt: "Gebruik de vergrotende trap met 'dan': schrijf een vergelijkende zin over duurzaamheid (bijv. '... is duurzamer dan ...').",
     focusOutputs: ["duurzamer", "dan", "duurzamer dan"],
     practicePrompt: "Vul in: 'Een ___ wijk is beter voor het milieu en voor iedereen.' (duurzaam, juiste vorm)",

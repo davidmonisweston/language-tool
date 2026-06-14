@@ -6,6 +6,8 @@ import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } f
 import { convertToWav16kMono } from "@/lib/client/audio";
 import { recallTarget } from "@/lib/display";
 import { ConversationPlayer } from "@/components/conversation-player";
+import { renderInline, renderMarkdown } from "@/components/rich-text";
+import { extractClozeTemplate } from "@/lib/markdown";
 import { DEFAULT_LANGUAGE_ID, Exercise, FeedbackEvent, FSRSGrade, getStepRatingConfig, GRADE_COLORS, InstructCard, LanguageItem, Lesson, LessonSession, matchesTerm, PronunciationResult } from "@/lib/types";
 import { VOICE_DEFAULTS } from "@/lib/voice-defaults";
 
@@ -300,10 +302,10 @@ function InstructCarousel({
         {card.title ? (
           <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "var(--primary)" }}>{card.title}</div>
         ) : null}
-        <p style={{ margin: 0, lineHeight: 1.6 }}>{card.body}</p>
+        <p style={{ margin: 0, lineHeight: 1.6 }}>{renderInline(card.body)}</p>
         {card.exampleText ? (
           <p style={{ margin: 0, fontStyle: "italic", color: "var(--ink-2)", borderLeft: "3px solid var(--border)", paddingLeft: 12 }}>
-            {card.exampleText}
+            {renderInline(card.exampleText)}
           </p>
         ) : null}
         {card.pronunciationNote ? (
@@ -418,25 +420,6 @@ function ComprehensionPassageToggle({ exercise, onSpeak, isSpeaking, busy, canSp
 }
 
 
-const INLINE_TOKEN = /(\*\*[^*]+\*\*|\*[^*]+\*|~~[^~]+~~|\+\+[^+]+\+\+)/g;
-
-function renderInline(text: string): React.ReactNode[] {
-  return text.split(INLINE_TOKEN).map((chunk, i) => {
-    if (chunk.startsWith("**") && chunk.endsWith("**")) return <strong key={i}>{chunk.slice(2, -2)}</strong>;
-    if (chunk.startsWith("*") && chunk.endsWith("*")) return <em key={i}>{chunk.slice(1, -1)}</em>;
-    if (chunk.startsWith("~~") && chunk.endsWith("~~")) return <span key={i} style={{ textDecoration: "underline wavy #FC8181" }}>{chunk.slice(2, -2)}</span>;
-    if (chunk.startsWith("++") && chunk.endsWith("++")) return <span key={i} style={{ textDecoration: "underline #48BB78", fontWeight: 500 }}>{chunk.slice(2, -2)}</span>;
-    return chunk.replace(/\n/g, " ");
-  });
-}
-
-function renderMarkdown(text: string): React.ReactNode {
-  return text.split(/\n{2,}/).map((para, pi) => (
-    <p key={pi} style={{ margin: pi === 0 ? 0 : "0.5em 0 0" }}>{renderInline(para)}</p>
-  ));
-}
-
-
 export function LessonPlayer({ lesson, session, exercises, languageItems }: Props) {
   const router = useRouter();
   const t = useTranslations("lesson");
@@ -533,11 +516,10 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       setBusy(false);
     }
   }
-  const clozeTemplate = useMemo(() => {
-    const quoted = currentExercise.prompt.match(/['"]([^'"]*_{2,}[^'"]*)['"]/);
-    const template = quoted?.[1] ?? (currentExercise.prompt.includes("___") ? currentExercise.prompt : "");
-    return template ? template.split(/_{2,}/g) : [];
-  }, [currentExercise.prompt]);
+  const clozeTemplate = useMemo(
+    () => extractClozeTemplate(currentExercise.prompt),
+    [currentExercise.prompt],
+  );
   const isClozeExercise = clozeTemplate.length > 1 && (currentExercise.interactionMode ?? "read_write") === "read_write";
   const isTapSoundMatch = currentExercise.interactionMode === "tap_sound_match" && !!currentExercise.displayTokens?.length;
   const isMatching = currentExercise.interactionMode === "matching" && !!currentExercise.matchingPairs?.length;
@@ -1495,9 +1477,9 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             <div className="stack">
               <strong>{t("navigation.previousStep")}</strong>
               {previousInput ? <p className="small">{t("navigation.yourAnswerShort")}<em>{previousInput}</em></p> : null}
-              <p className="small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.hint}</p>
-              {previousFeedback.correctionNote ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.correctionNote}</p> : null}
-              <p className="muted small" style={{ whiteSpace: "pre-wrap" }}>{previousFeedback.explanation}</p>
+              <p className="small" style={{ whiteSpace: "pre-wrap" }}>{renderInline(previousFeedback.hint)}</p>
+              {previousFeedback.correctionNote ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{renderInline(previousFeedback.correctionNote)}</p> : null}
+              <p className="muted small" style={{ whiteSpace: "pre-wrap" }}>{renderInline(previousFeedback.explanation)}</p>
             </div>
           </div>
         ) : null}
@@ -1518,21 +1500,21 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           {currentExercise.interactionMode === "listen_type" ? <span className="pill">{t("interactionMode.listenAndType")}</span> : null}
           {currentExercise.interactionMode === "speak_response" ? <span className="pill">{t("interactionMode.speakOrWrite")}</span> : null}
         </div>
-        <p>{currentExercise.prompt}</p>
+        <p>{renderInline(currentExercise.prompt)}</p>
         {currentExercise.stepType === "feedback" && previousProductionExercise ? (
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
             <div className="stack">
               <strong>{t("previousStep.originalTask")}</strong>
-              <p className="muted small">{previousProductionExercise.prompt}</p>
+              <p className="muted small">{renderInline(previousProductionExercise.prompt)}</p>
               {previousFeedback ? (
                 <>
-                  <p className="small">{previousFeedback.hint}</p>
-                  {previousFeedback.correctionNote ? <p className="small">{previousFeedback.correctionNote}</p> : null}
+                  <p className="small">{renderInline(previousFeedback.hint)}</p>
+                  {previousFeedback.correctionNote ? <p className="small">{renderInline(previousFeedback.correctionNote)}</p> : null}
                   <p className="muted small">{t("feedback.model")}{previousFeedback.modelAnswer}</p>
                 </>
               ) : (
                 <>
-                  {previousProductionExercise.hint ? <p className="small">{previousProductionExercise.hint}</p> : null}
+                  {previousProductionExercise.hint ? <p className="small">{renderInline(previousProductionExercise.hint)}</p> : null}
                   <p className="muted small">{t("feedback.model")}{previousProductionExercise.expectedOutputs[0]}</p>
                 </>
               )}
@@ -1757,7 +1739,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         <section ref={feedbackRef} className={`card feedback${feedback.retryRequested ? " error" : ""}`}>
           <h3>{isCleanSuccess(feedback) ? t("feedback.correctHeading") : t("feedback.heading")}</h3>
           {feedback.gradingSource && currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">{t("feedback.gradedBy")}{feedback.gradingSource === "anthropic" ? t("feedback.gradingSourceAnthropic") : t("feedback.gradingSourceRuleBased")}</p> : null}
-          {!isCleanSuccess(feedback) ? <p style={{ whiteSpace: "pre-wrap" }}>{feedback.hint}</p> : null}
+          {!isCleanSuccess(feedback) ? <p style={{ whiteSpace: "pre-wrap" }}>{renderInline(feedback.hint)}</p> : null}
           {audioTranscript ? (
             <div className="card" style={{ padding: "10px 14px", boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)", marginBottom: 4 }}>
               <p className="small muted" style={{ marginBottom: 4 }}>{t("feedback.transcription")}</p>
@@ -1776,8 +1758,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             </div>
           ) : null}
           {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">{t("feedback.model")}{feedback.modelAnswer}</p> : null}
-          {feedback.correctionNote && !feedback.annotatedAnswer ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.correctionNote}</p> : null}
-          {feedback.explanation ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{feedback.explanation.replace(/\\n/g, "\n")}</p> : null}
+          {feedback.correctionNote && !feedback.annotatedAnswer ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{renderInline(feedback.correctionNote)}</p> : null}
+          {feedback.explanation ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{renderInline(feedback.explanation.replace(/\\n/g, "\n"))}</p> : null}
           {diagnosticFocus.length > 0 && (currentExercise.stepType === "production" || currentExercise.stepType === "transfer") ? (
             <div style={{ marginTop: 8 }}>
               <RepairSequence

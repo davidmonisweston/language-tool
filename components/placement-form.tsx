@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { PlacementTask } from "@/lib/types";
+import { renderInline } from "@/components/rich-text";
 import { useTranslations } from "next-intl";
 
 export function PlacementForm({ tasks }: { tasks: PlacementTask[] }) {
@@ -68,7 +69,7 @@ export function PlacementForm({ tasks }: { tasks: PlacementTask[] }) {
       </p>
       {tasks.map((task) => (
         <label key={task.id} className="field">
-          {task.prompt}
+          {renderInline(task.prompt)}
           <textarea
             name={task.id}
             rows={3}

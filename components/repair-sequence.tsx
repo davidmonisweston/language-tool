@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { renderInline } from "@/components/rich-text";
 import type { DetectedIssue } from "@/lib/diagnostics/types";
 
 interface Props {
@@ -95,7 +96,7 @@ export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, h
                 {issue.errorTag.replace(/_/g, " ")} — {sevLabel}
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: "0.9rem", lineHeight: 1.5 }}>{prompt}</p>
+            <p style={{ margin: 0, fontSize: "0.9rem", lineHeight: 1.5 }}>{renderInline(prompt)}</p>
           </div>
         );
       })}

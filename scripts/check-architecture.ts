@@ -152,6 +152,14 @@ const CHECKS: Check[] = [
     allowList: ["lib/languages.ts", "lib/types.ts"],
   },
   {
+    id: "no_raw_content_text_render",
+    description:
+      "Authored content and LLM-feedback fields (prompt / hint / explanation / correctionNote) carry inline markup (**bold**, *italic*, ~~error~~, ++correction++). Rendering one raw as a JSX child shows the learner literal asterisks — the lesson-prompt regression of June 2026, and the earlier LLM-feedback one. Route every such render through renderInline/renderMarkdown (components/rich-text.tsx) or stripInlineMarkup (lib/markdown.ts). The lookbehind exempts attribute values like `text={x.prompt}` (e.g. passing to <RichText/>); only a bare JSX-child interpolation `{x.prompt}` is flagged.",
+    pattern: "(?<![=\\w])\\{[^{}]*\\.(prompt|hint|explanation|correctionNote)\\}",
+    globs: ["components/**/*.tsx", "app/**/*.tsx"],
+    allowList: [],
+  },
+  {
     id: "no_hardcoded_dutch_in_server_code",
     description:
       'Server-side AI prompts referencing "Dutch" as a literal must live in prompts/ (where targetLanguage routes them by language). Inline prompt strings hardcoded for one language in adapters/routes block multi-language support.',

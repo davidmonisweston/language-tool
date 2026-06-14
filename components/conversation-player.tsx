@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ConversationMessage } from "@/lib/providers/conversation";
 import { Exercise, FeedbackEvent, LessonSession, matchesTerm } from "@/lib/types";
 import { TermChips } from "@/components/term-chips";
+import { renderInline } from "@/components/rich-text";
 
 interface Props {
   exercise: Exercise;
@@ -504,17 +505,17 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
             </p>
             {gradeResult.hint && (
               <p className="small" style={{ margin: "6px 0 0", color: "var(--ink-2)" }}>
-                <strong>{t("feedback.toImprove")}</strong> {gradeResult.hint}
+                <strong>{t("feedback.toImprove")}</strong> {renderInline(gradeResult.hint)}
               </p>
             )}
             {gradeResult.explanation && (
               <p className="small" style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}>
-                {gradeResult.explanation.replace(/\\n/g, "\n")}
+                {renderInline(gradeResult.explanation.replace(/\\n/g, "\n"))}
               </p>
             )}
             {gradeResult.correctionNote && (
               <p className="small" style={{ margin: "8px 0 0", fontStyle: "italic" }}>
-                {gradeResult.correctionNote}
+                {renderInline(gradeResult.correctionNote)}
               </p>
             )}
           </div>

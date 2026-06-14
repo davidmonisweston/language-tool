@@ -7,7 +7,8 @@ import {
 } from "@/lib/providers/adapters/azure-speech";
 import { isMockEnabled, mockTts } from "@/lib/providers/adapters/mock";
 import { computeAzureTtsCost } from "@/lib/providers/pricing";
-import { writeBillableUsage } from "@/lib/store";
+import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
+import { checkUserCap, CapExceededError } from "@/lib/limits";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 
 export type { TtsOutcome };
@@ -19,6 +20,18 @@ export async function synthesizeSpeech(
   opts?: TtsOpts
 ): Promise<TtsOutcome> {
   if (isMockEnabled()) return mockTts();
+
+  // Enforce the monthly cost ceiling before spending on synthesis. (There is no
+  // per-day TTS cap; cost_monthly is the runaway-spend guard.)
+  if (opts?.userId) {
+    const usage = await getUserDailyUsage(opts.userId);
+    if (!checkUserCap(usage, "cost_monthly").allowed) {
+      throw new CapExceededError(
+        "cap_cost_monthly",
+        "You have reached your monthly usage limit. Please contact support."
+      );
+    }
+  }
 
   const result = await synthesizeSpeechAzure(options);
 

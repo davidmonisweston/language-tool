@@ -10,6 +10,8 @@ import { getPrompt } from "@/prompts/index";
 import { estimateOpenAiRealtimeSession } from "@/lib/providers/pricing";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { getActiveCohortContext } from "@/lib/auth/context";
+import { getUserDailyUsage } from "@/lib/store";
+import { checkUserCap, CapExceededError } from "@/lib/limits";
 
 const REALTIME_INSTRUCTIONS_PROMPT_NAME = "conversation-realtime-instructions";
 const REALTIME_INSTRUCTIONS_PROMPT_VERSION = 1;
@@ -131,6 +133,23 @@ export const POST = withApiAuth(async (request, { userId }) => {
     },
   };
 
+  // Enforce caps before allocating a paid realtime session.
+  const usage = await getUserDailyUsage(userId);
+  const dailyCap = checkUserCap(usage, "conversation_daily");
+  if (!dailyCap.allowed) {
+    throw new CapExceededError(
+      "cap_conversation_daily",
+      "You have reached your daily limit for conversation practice. Your limit resets tomorrow.",
+      dailyCap.resetsAt
+    );
+  }
+  if (!checkUserCap(usage, "cost_monthly").allowed) {
+    throw new CapExceededError(
+      "cap_cost_monthly",
+      "You have reached your monthly usage limit. Please contact support."
+    );
+  }
+
   const formData = new FormData();
   formData.set("sdp", sdpOffer);
   formData.set("session", JSON.stringify(sessionConfig));
@@ -158,7 +177,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
   // and instructions length. Marked as a best-effort write.
   const cohortCtx = await getActiveCohortContext(userId).catch(() => ({ organisationId: null, cohortId: null }));
   const est = estimateOpenAiRealtimeSession(turns, instructions.length, MODELS.openaiRealtime);
-  writeBillableUsage({
+  await writeBillableUsage({
     userId,
     organisationId: cohortCtx.organisationId,
     cohortId: cohortCtx.cohortId,

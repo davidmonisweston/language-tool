@@ -76,6 +76,19 @@ export function computeOpenAiAudioCost(
   return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
 }
 
+// ── OpenAI transcription (gpt-4o-transcribe) ──────────────────────────────────
+//
+// Standalone speech-to-text via /v1/audio/transcriptions. Priced per minute of
+// audio input (~$0.006/min for gpt-4o-transcribe). We don't know the exact
+// duration server-side, so callers pass an estimate; this is a cost-CEILING
+// estimate for the monthly cap, not billing-accurate.
+const OPENAI_TRANSCRIBE_USD_PER_MINUTE = 0.006;
+
+export function computeOpenAiTranscriptionCost(audioSeconds: number): number {
+  const usd = (Math.max(0, audioSeconds) / 60) * OPENAI_TRANSCRIBE_USD_PER_MINUTE;
+  return Math.round(usd * USD_TO_GBP * 1_000_000) / 1_000_000;
+}
+
 // ── OpenAI Realtime API ───────────────────────────────────────────────────────
 //
 // Pricing (USD per 1M tokens) — verified 2026-05-26:

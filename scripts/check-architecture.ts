@@ -210,6 +210,53 @@ for (const check of CHECKS) {
   }
 }
 
+// ───────────────────────────────────────────────────────────────────────────
+// Required-content checks: files must CONTAIN a pattern (the declarative CHECKS
+// above only flag presence of a banned pattern; these enforce its absence).
+// ───────────────────────────────────────────────────────────────────────────
+
+// Every protected API route must use the withApiAuth wrapper (single auth
+// boundary). Routes under a different trust boundary are exempt: cron runs
+// under a shared secret, e2e/auth is a test-only secret-gated helper.
+const AUTH_EXEMPT = new Set(
+  ["app/api/cron/purge-audio/route.ts", "app/api/e2e/auth/route.ts"].map((f) => path.resolve(ROOT, f))
+);
+{
+  const missing: string[] = [];
+  for (const file of gatherFiles(["app/api/**/route.ts"])) {
+    if (AUTH_EXEMPT.has(file)) continue;
+    if (!/\bwithApiAuth\b/.test(readFileSync(file, "utf-8"))) {
+      missing.push(path.relative(ROOT, file).replace(/\\/g, "/"));
+    }
+  }
+  if (missing.length > 0) {
+    console.error(`\narch-check FAIL [api_routes_require_withApiAuth]: every app/api/**/route.ts must use withApiAuth (the single auth boundary). Exempt: cron (shared secret), e2e/auth (test secret).`);
+    for (const m of missing) console.error(`  ${m}: no withApiAuth reference`);
+    failures++;
+  }
+}
+
+// Any file that records billable usage must also enforce a cap in the same
+// file — otherwise a paid operation can run unbounded (the TTS/STT/realtime
+// gap, June 2026). writeBillableUsage is defined in lib/store.ts (excluded).
+{
+  const missing: string[] = [];
+  const billingFiles = gatherFiles(["lib/providers/**/*.ts", "app/api/**/route.ts"]).filter(
+    (f) => !f.endsWith(".test.ts")
+  );
+  for (const file of billingFiles) {
+    const contents = readFileSync(file, "utf-8");
+    if (/\bwriteBillableUsage\b/.test(contents) && !/\bcheckUserCap\b/.test(contents)) {
+      missing.push(path.relative(ROOT, file).replace(/\\/g, "/"));
+    }
+  }
+  if (missing.length > 0) {
+    console.error(`\narch-check FAIL [billable_writes_require_cap]: a file that calls writeBillableUsage must also call checkUserCap, so a paid operation cannot run uncapped.`);
+    for (const m of missing) console.error(`  ${m}: writeBillableUsage without checkUserCap`);
+    failures++;
+  }
+}
+
 if (failures === 0) {
   console.log("arch-check: all structural checks passed");
   process.exit(0);

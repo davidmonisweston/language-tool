@@ -14,6 +14,9 @@ export const BILLABLE_OPERATIONS = {
   PRONUNCIATION: "pronunciation",
   FEEDBACK_EXPLAIN: "feedback_explain",
   TTS: "tts",
+  // Standalone speech-to-text (OpenAI transcription) for the spoken-answer flow —
+  // distinct from CONVERSATION_TURN, which bundles audio I/O.
+  TRANSCRIPTION: "transcription",
 } as const;
 
 export type BillableOperation =

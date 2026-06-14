@@ -22,16 +22,23 @@ See `memory/lesson-content-quality-rules.md` (in the user's auto-memory) for the
 
 ## User-facing strings (i18n)
 
-User-facing copy must go through `t()` from `@/lib/i18n/t`, with the string defined in `messages/en-GB.ts` — do not hardcode English in components (same principle as the no-hardcoded-Dutch/locale arch rules). The enforcement ratchet (`lib/i18n/enforce-i18n.test.ts`) makes this binding **per file**: the moment a file imports `t()`, it must contain no hardcoded user-facing JSX text or `placeholder`/`aria-label`/`alt`/`title` attributes. So when you migrate or create a file, route **all** its strings through `t()`, not just some.
+UI copy goes through **next-intl** (see ADR-014). The interface locale is resolved from the `locale` cookie in `lib/i18n/request.ts`, defaulting to `en-GB`. This is the **UI-chrome** locale — distinct from `lib/languages.ts` (ADR-010), which is the learner's **target** language (nl-NL TTS/pronunciation). Don't conflate them.
 
-Known limitations (deliberately deferred — do not assume these work):
-- `t()` resolves only `en-GB`; there is no locale switcher or second catalog yet. Adding a real locale needs a resolver + `messages/<locale>.ts` + ICU-style plural/interpolation (today plurals/interpolation are assembled in JSX at the call site, which won't survive a non-English locale).
-- The ratchet is a regex heuristic; it does not catch string literals inside `{…}` expressions or thrown/toast messages. Robust enforcement needs an AST lint (ts-morph / eslint-plugin-i18next).
-- Most of the app still hardcodes; the catalog ships keys for unmigrated surfaces. Migrate a surface and its keys together — don't add aspirational keys ahead of use.
+How to add/migrate strings:
+- Catalog lives in `messages/en-GB/<namespace>.ts` (one file per surface), merged by `messages/en-GB/index.ts`. Add keys to the namespace that owns the surface; keep them nested by sub-area.
+- Read them with `getTranslations("<ns>")` in server components and `useTranslations("<ns>")` in client components. Keys are type-checked (autocomplete + compile error on typos) via the `AppConfig` augmentation in `global.d.ts`.
+- Use **ICU** for anything dynamic: plurals `{count, plural, one{# item} other{# items}}`, and number interpolation `{n, number}` (a bare `{n}` is typed as `string` and won't accept a number). Don't assemble plurals/word-order in JSX.
+- Decorative glyphs (→ ✓ 🔊), CSS values, codes (A1/GBP), and dynamic data stay in JSX — they are not translatable copy.
+
+Enforcement is an **AST lint** (`i18next/no-literal-string` in `eslint.config.mjs`, scoped to `app/**`+`components/**` `.tsx`), at **error** level in `npm run check`. Any hardcoded user-facing JSX text, or a hardcoded `placeholder`/`aria-label`/`alt`/`title`, fails CI. Route **all** of a file's user-facing strings through next-intl, not just some. The only legitimate escape hatch is target-language **learning content** rendered in a component (e.g. Dutch email-header labels), via a scoped `eslint-disable i18next/no-literal-string` with a reason.
+
+en-GB is currently the only catalog. Adding a real second UI locale is a content task: add a sibling `messages/<locale>/` directory and switch `request.ts` to import by locale — no component changes.
 
 ## What `npm run check` runs
 
 1. `tsc --noEmit` — type errors
-2. `next lint` — lint errors
+2. `eslint .` — lint errors (incl. the i18n no-hardcoded-strings rule)
 3. `tsx scripts/validate-lessons.ts` — lesson content rules
-4. `vitest run` — unit tests
+4. `depcruise` (arch-check) — dependency-boundary rules
+5. `tsx scripts/check-architecture.ts` (struct-check) — structural ADR invariants
+6. `vitest run` — unit tests

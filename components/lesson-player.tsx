@@ -9,6 +9,11 @@ import { ConversationPlayer } from "@/components/conversation-player";
 import { DEFAULT_LANGUAGE_ID, Exercise, FeedbackEvent, FSRSGrade, getStepRatingConfig, GRADE_COLORS, InstructCard, LanguageItem, Lesson, LessonSession, matchesTerm, PronunciationResult } from "@/lib/types";
 import { VOICE_DEFAULTS } from "@/lib/voice-defaults";
 
+// Step-dot state modifier classes. Kept at module scope so these CSS class
+// fragments aren't seen as hardcoded UI text by the i18n lint — they are not
+// user-facing copy.
+const STEP_DOT_MODIFIER = { done: " done", active: " active", base: "" } as const;
+
 // Voice constants resolved once for the lesson's language. The lesson player
 // is currently single-language; when widening LanguageId, derive the active
 // language from the loaded lesson and pick the correct profile.
@@ -118,10 +123,14 @@ function PassageBlock({ exercise }: { exercise: Exercise }) {
     const { from, to, subject } = passageMeta ?? {};
     return (
       <div style={cardStyle}>
+        {/* eslint-disable i18next/no-literal-string -- Dutch email-header labels are
+            part of the rendered learning content (a Dutch email), not UI chrome, so
+            they stay in the target language regardless of the interface locale. */}
         <div className="stack">
           {from && <div className="small"><strong>Van:</strong> {from}</div>}
           {to && <div className="small"><strong>Aan:</strong> {to}</div>}
           {subject && <div className="small"><strong>Onderwerp:</strong> {subject}</div>}
+          {/* eslint-enable i18next/no-literal-string */}
           {(from || to || subject) ? <hr style={{ borderColor: "var(--border)", margin: "4px 0" }} /> : null}
           <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{passageText}</p>
         </div>
@@ -1409,7 +1418,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                           onClick={() => playRecordingSlice(w.offset!, w.duration!)}
                           style={{ background: "none", border: "1px solid var(--border)", borderRadius: 4, padding: "1px 6px", fontSize: "0.8rem", cursor: "pointer", lineHeight: 1.4 }}
                         >
-                          ▶ me
+                          ▶ {t("audio.playMineShort")}
                         </button>
                       ) : null}
                       <button
@@ -1418,7 +1427,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                         onClick={() => speakWordTts(w.word)}
                         style={{ background: "none", border: "1px solid var(--border)", borderRadius: 4, padding: "1px 6px", fontSize: "0.8rem", cursor: "pointer", lineHeight: 1.4 }}
                       >
-                        🔊 model
+                        🔊 {t("audio.playModelShort")}
                       </button>
                     </span>
                   ) : null}
@@ -1455,7 +1464,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             {exercises.map((ex, i) => {
               const isActive = i === session.currentStepIndex;
               const isReachable = i <= maxReachedIndex && !isActive;
-              const cls = `step-dot${i < session.currentStepIndex ? " done" : isActive ? " active" : ""}`;
+              const cls = `step-dot${i < session.currentStepIndex ? STEP_DOT_MODIFIER.done : isActive ? STEP_DOT_MODIFIER.active : STEP_DOT_MODIFIER.base}`;
               if (!isReachable) {
                 return <span key={ex.id} className={cls} />;
               }

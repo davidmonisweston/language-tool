@@ -57,7 +57,9 @@ export const lesson = {
     hideTranscript: "Hide transcript",
     revealTranscript: "Reveal transcript",
     playYourAttempt: "Play your attempt",
+    playMineShort: "me",
     hearCorrectPronunciation: "Hear the correct pronunciation",
+    playModelShort: "model",
     azureHeard: "Azure heard: ",
   },
   answer: {

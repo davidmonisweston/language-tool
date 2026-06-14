@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 interface Props {
   lessonId: string;
@@ -10,6 +11,7 @@ interface Props {
 
 export function QuickStartButton({ lessonId, label }: Props) {
   const router = useRouter();
+  const t = useTranslations("common");
   const [busy, setBusy] = useState(false);
 
   async function handleClick() {
@@ -29,7 +31,7 @@ export function QuickStartButton({ lessonId, label }: Props) {
 
   return (
     <button className="button secondary" onClick={handleClick} disabled={busy}>
-      {busy ? "Starting…" : label}
+      {busy ? t("starting") : label}
     </button>
   );
 }

@@ -84,7 +84,7 @@ export function AppShell({ children }: PropsWithChildren) {
           {t("brand")}
           <small>{t("tagline")}</small>
         </span>
-        <nav className="nav-links" aria-label="Primary">
+        <nav className="nav-links" aria-label={t("ariaPrimary")}>
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -108,7 +108,7 @@ export function AppShell({ children }: PropsWithChildren) {
 
       <main className="content">{children}</main>
 
-      <nav className="tab-bar" aria-label="Mobile navigation">
+      <nav className="tab-bar" aria-label={t("ariaMobile")}>
         {NAV_LINKS.map((link) => (
           <Link
             key={link.href}

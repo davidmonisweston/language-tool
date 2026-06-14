@@ -17,7 +17,8 @@ Where to find things:
 | `lib/azure/` | Azure Pronunciation Assessment integration. |
 | `lib/supabase.ts` | Supabase client factory. **Only file** that imports `@supabase/supabase-js`. Exports `supabase` (anon client) and `serviceClient()` (service-role, server-only). |
 | `lib/auth/` | Server-only auth helpers. `profile.ts` — read/write `profiles` table. `deletion.ts` — data deletion requests. Never import in client components or `lib/logic.ts`. |
-| `lib/languages.ts` | Server-only language/locale config accessor. **Single source of truth** for TTS voice IDs, Azure pronunciation locale, and default locale strings. Reads from `languages` + `language_locales` tables; cached at module load. Never hardcode `nl-NL` elsewhere. |
+| `lib/languages.ts` | Server-only language/locale config accessor. **Single source of truth** for TTS voice IDs, Azure pronunciation locale, and default locale strings — the learner's **target** language. Reads from `languages` + `language_locales` tables; cached at module load. Never hardcode `nl-NL` elsewhere. |
+| `messages/en-GB/*` + `lib/i18n/request.ts` | **UI-chrome** strings via next-intl (ADR-014), distinct from the target language above. Per-namespace catalogs merged in `index.ts`; locale resolved from the `locale` cookie (default `en-GB`). User-facing copy in `.tsx` must go through `getTranslations`/`useTranslations` — the `i18next/no-literal-string` lint enforces it. |
 | `lib/store.ts` | Application state read/write adapter. Imports from `lib/supabase.ts`. All learner-state DB access goes through here. |
 | `app/api/` | Thin API route handlers. Validate input, call `lib/logic.ts`, return responses. No business logic. |
 | `app/` (pages) | Next.js pages and layouts. No business logic or direct data access. |
@@ -117,6 +118,7 @@ Three layers of automated enforcement run in `npm run check`:
 | `tsc --noEmit` | Type errors, missing imports, removed fields used by other files |
 | `depcruise` (`npm run arch-check`) | Module-boundary violations (e.g. components importing from `lib/store.ts`) |
 | `scripts/check-architecture.ts` (`npm run struct-check`) | Grep-based anti-patterns: redefined constants, banned field names, inline chip rendering outside `<TermChips>` |
+| `i18next/no-literal-string` (`eslint .`) | Hardcoded user-facing strings in `app`/`components` `.tsx` (JSX text + `placeholder`/`aria-label`/`alt`/`title`) — must go through next-intl (ADR-014) |
 | `scripts/validate-lessons.ts` (`npm run validate`) | Lesson content rule violations (pedagogical invariants) |
 | `vitest run` (`npm run test`) | Unit test failures |
 

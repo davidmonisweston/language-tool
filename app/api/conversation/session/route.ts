@@ -9,6 +9,7 @@ import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { MODELS } from "@/lib/providers/models";
 import { getPrompt } from "@/prompts/index";
 import { estimateOpenAiRealtimeSession } from "@/lib/providers/pricing";
+import { realtimeTranscriptionConfig } from "@/lib/providers/transcription";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { getActiveCohortContext } from "@/lib/auth/context";
 import { enforceCaps } from "@/lib/caps";
@@ -117,7 +118,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
     audio: {
       input: {
         format: { type: "audio/pcm", rate: 24000 },
-        transcription: { model: MODELS.openaiTranscription, language: languageId },
+        transcription: realtimeTranscriptionConfig(languageId, MODELS.openaiTranscription),
         turn_detection: {
           type: "server_vad",
           threshold: 0.6,

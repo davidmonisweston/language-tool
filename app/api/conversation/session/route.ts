@@ -10,8 +10,7 @@ import { getPrompt } from "@/prompts/index";
 import { estimateOpenAiRealtimeSession } from "@/lib/providers/pricing";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { getActiveCohortContext } from "@/lib/auth/context";
-import { getUserDailyUsage } from "@/lib/store";
-import { checkUserCap, CapExceededError } from "@/lib/limits";
+import { enforceCaps } from "@/lib/caps";
 
 const REALTIME_INSTRUCTIONS_PROMPT_NAME = "conversation-realtime-instructions";
 const REALTIME_INSTRUCTIONS_PROMPT_VERSION = 1;
@@ -134,21 +133,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
   };
 
   // Enforce caps before allocating a paid realtime session.
-  const usage = await getUserDailyUsage(userId);
-  const dailyCap = checkUserCap(usage, "conversation_daily");
-  if (!dailyCap.allowed) {
-    throw new CapExceededError(
-      "cap_conversation_daily",
-      "You have reached your daily limit for conversation practice. Your limit resets tomorrow.",
-      dailyCap.resetsAt
-    );
-  }
-  if (!checkUserCap(usage, "cost_monthly").allowed) {
-    throw new CapExceededError(
-      "cap_cost_monthly",
-      "You have reached your monthly usage limit. Please contact support."
-    );
-  }
+  await enforceCaps(userId, BILLABLE_OPERATIONS.CONVERSATION_REALTIME_SESSION);
 
   const formData = new FormData();
   formData.set("sdp", sdpOffer);

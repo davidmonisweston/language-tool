@@ -8,8 +8,8 @@ import {
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { isMockEnabled, mockPronunciationResult } from "@/lib/providers/adapters/mock";
 import { computeAzurePronunciationCost, estimateAudioSeconds } from "@/lib/providers/pricing";
-import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
-import { checkUserCap, CapExceededError } from "@/lib/limits";
+import { writeBillableUsage } from "@/lib/store";
+import { enforceCaps } from "@/lib/caps";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 
 export type { PronunciationOutcome };
@@ -24,24 +24,7 @@ export async function assessPronunciation(
 ): Promise<PronunciationOutcome> {
   if (isMockEnabled()) return mockPronunciationResult(referenceText);
 
-  if (opts?.userId) {
-    const usage = await getUserDailyUsage(opts.userId);
-    const cap = checkUserCap(usage, "pronunciation_daily");
-    if (!cap.allowed) {
-      throw new CapExceededError(
-        "cap_pronunciation_daily",
-        "You have reached your daily limit for pronunciation assessments. Your limit resets tomorrow.",
-        cap.resetsAt
-      );
-    }
-    const costCap = checkUserCap(usage, "cost_monthly");
-    if (!costCap.allowed) {
-      throw new CapExceededError(
-        "cap_cost_monthly",
-        "You have reached your monthly usage limit. Please contact support."
-      );
-    }
-  }
+  if (opts?.userId) await enforceCaps(opts.userId, BILLABLE_OPERATIONS.PRONUNCIATION);
 
   const t0 = Date.now();
   const result = await assessPronunciationAzure(audioBase64, referenceText, languageId);

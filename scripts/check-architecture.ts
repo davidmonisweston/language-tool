@@ -222,23 +222,28 @@ const AUTH_EXEMPT = new Set(
   ["app/api/cron/purge-audio/route.ts", "app/api/e2e/auth/route.ts"].map((f) => path.resolve(ROOT, f))
 );
 {
+  // Require the actual wrapping of an exported HTTP handler, not just a mention
+  // of the token — an import-only or commented `withApiAuth` must NOT pass.
+  const WRAPPED = /export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE)\s*=\s*withApiAuth\b/;
   const missing: string[] = [];
   for (const file of gatherFiles(["app/api/**/route.ts"])) {
     if (AUTH_EXEMPT.has(file)) continue;
-    if (!/\bwithApiAuth\b/.test(readFileSync(file, "utf-8"))) {
+    if (!WRAPPED.test(readFileSync(file, "utf-8"))) {
       missing.push(path.relative(ROOT, file).replace(/\\/g, "/"));
     }
   }
   if (missing.length > 0) {
-    console.error(`\narch-check FAIL [api_routes_require_withApiAuth]: every app/api/**/route.ts must use withApiAuth (the single auth boundary). Exempt: cron (shared secret), e2e/auth (test secret).`);
-    for (const m of missing) console.error(`  ${m}: no withApiAuth reference`);
+    console.error(`\narch-check FAIL [api_routes_require_withApiAuth]: every app/api/**/route.ts must export its handler as \`export const GET|POST|... = withApiAuth(...)\` (the single auth boundary). Exempt: cron (shared secret), e2e/auth (test secret).`);
+    for (const m of missing) console.error(`  ${m}: no HTTP handler wrapped with withApiAuth`);
     failures++;
   }
 }
 
-// Any file that records billable usage must also enforce a cap in the same
-// file — otherwise a paid operation can run unbounded (the TTS/STT/realtime
-// gap, June 2026). writeBillableUsage is defined in lib/store.ts (excluded).
+// Any FUNCTION that records billable usage must also call enforceCaps (the cap
+// chokepoint) — function-scoped, because a per-file check let one capped
+// function mask an uncapped sibling (the conversation-turn / feedback-explain
+// bypass, June 2026). writeBillableUsage is defined in lib/store.ts (excluded
+// by the glob); the registry/chokepoint live in lib/caps.ts + lib/limits.ts.
 {
   const missing: string[] = [];
   const billingFiles = gatherFiles(["lib/providers/**/*.ts", "app/api/**/route.ts"]).filter(
@@ -246,13 +251,19 @@ const AUTH_EXEMPT = new Set(
   );
   for (const file of billingFiles) {
     const contents = readFileSync(file, "utf-8");
-    if (/\bwriteBillableUsage\b/.test(contents) && !/\bcheckUserCap\b/.test(contents)) {
-      missing.push(path.relative(ROOT, file).replace(/\\/g, "/"));
+    if (!/\bwriteBillableUsage\b/.test(contents)) continue;
+    const rel = path.relative(ROOT, file).replace(/\\/g, "/");
+    // Split on function boundaries; route files use arrow handlers (one chunk).
+    for (const chunk of contents.split(/\n(?=(?:export\s+)?(?:async\s+)?function\s)/)) {
+      if (/\bwriteBillableUsage\b/.test(chunk) && !/\benforceCaps\b/.test(chunk)) {
+        missing.push(rel);
+        break;
+      }
     }
   }
   if (missing.length > 0) {
-    console.error(`\narch-check FAIL [billable_writes_require_cap]: a file that calls writeBillableUsage must also call checkUserCap, so a paid operation cannot run uncapped.`);
-    for (const m of missing) console.error(`  ${m}: writeBillableUsage without checkUserCap`);
+    console.error(`\narch-check FAIL [billable_writes_require_cap]: every function that records billable usage must also call enforceCaps (the cap chokepoint), so a paid op cannot run uncapped — and one capped function must not mask an uncapped sibling.`);
+    for (const m of missing) console.error(`  ${m}: a function records billable usage without enforceCaps`);
     failures++;
   }
 }

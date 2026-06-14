@@ -78,11 +78,12 @@ export function computeOpenAiAudioCost(
 
 // ── OpenAI transcription (gpt-4o-transcribe) ──────────────────────────────────
 //
-// Standalone speech-to-text via /v1/audio/transcriptions. Priced per minute of
-// audio input (~$0.006/min for gpt-4o-transcribe). We don't know the exact
-// duration server-side, so callers pass an estimate; this is a cost-CEILING
-// estimate for the monthly cap, not billing-accurate.
-const OPENAI_TRANSCRIBE_USD_PER_MINUTE = 0.006;
+// Standalone speech-to-text via /v1/audio/transcriptions. gpt-4o-transcribe is
+// token-metered (audio input + text output), NOT a flat per-minute rate
+// ($0.006/min is whisper-1). We can't compute exact tokens server-side, so we
+// apply a deliberately HIGH flat per-minute rate as a conservative cost CEILING
+// for the monthly cap — over-estimating is the safe direction. Not billing-accurate.
+const OPENAI_TRANSCRIBE_USD_PER_MINUTE = 0.012;
 
 export function computeOpenAiTranscriptionCost(audioSeconds: number): number {
   const usd = (Math.max(0, audioSeconds) / 60) * OPENAI_TRANSCRIBE_USD_PER_MINUTE;

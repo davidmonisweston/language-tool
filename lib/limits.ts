@@ -1,6 +1,8 @@
 // lib/limits.ts — pure cap definitions and enforcement helpers.
 // No DB, no env, no fetch. All queries happen in lib/store.ts.
 
+import type { BillableOperation } from "@/lib/billable-operations";
+
 // ── Input size caps (A10.4) ───────────────────────────────────────────────────
 
 /** Maximum characters accepted for a writing submission. */
@@ -38,6 +40,36 @@ export type CapErrorCode =
   | "cap_pronunciation_daily"
   | "cap_conversation_daily"
   | "cap_cost_monthly";
+
+/**
+ * Which caps each billable operation must enforce, BEFORE it spends. This is the
+ * single source of truth so "every paid op is capped" is a property of this
+ * table (checked by the meta-test) rather than something a per-file grep can be
+ * fooled by. Enforced via enforceCaps() in lib/caps.ts.
+ *
+ * `tts` is intentionally `[]` — routine lesson playback hits /api/tts constantly
+ * and per-call cost is negligible (~£0.00001); hard-capping it would 429 normal
+ * audio mid-lesson. TTS cost is still recorded and counts toward cost_monthly on
+ * the genuinely expensive operations.
+ */
+export const CAP_REGISTRY: Record<BillableOperation, CapKind[]> = {
+  rubric_grading: ["grading_daily", "cost_monthly"],
+  conversation_grading: ["conversation_daily", "cost_monthly"],
+  conversation_turn: ["cost_monthly"],
+  conversation_realtime_session: ["conversation_daily", "cost_monthly"],
+  pronunciation: ["pronunciation_daily", "cost_monthly"],
+  feedback_explain: ["cost_monthly"],
+  tts: [],
+  transcription: ["cost_monthly"],
+};
+
+/** Learner-facing message + error code for each cap kind (used by enforceCaps). */
+export const CAP_DETAILS: Record<CapKind, { code: CapErrorCode; message: string }> = {
+  grading_daily: { code: "cap_grading_daily", message: "You have reached your daily limit for written feedback. Your limit resets tomorrow." },
+  pronunciation_daily: { code: "cap_pronunciation_daily", message: "You have reached your daily limit for pronunciation assessments. Your limit resets tomorrow." },
+  conversation_daily: { code: "cap_conversation_daily", message: "You have reached your daily limit for conversation practice. Your limit resets tomorrow." },
+  cost_monthly: { code: "cap_cost_monthly", message: "You have reached your monthly usage limit. Please contact support." },
+};
 
 export type DailyUsage = {
   gradingCalls: number;

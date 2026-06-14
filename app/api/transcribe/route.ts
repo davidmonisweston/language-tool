@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { badRequest } from "@/app/_lib/api";
-import { AUDIO_MAX_BASE64_BYTES, checkUserCap, CapExceededError } from "@/lib/limits";
+import { AUDIO_MAX_BASE64_BYTES } from "@/lib/limits";
 import { fetchWithTimeout } from "@/lib/providers/http";
 import { errorEnvelope } from "@/lib/errors";
 import { MODELS } from "@/lib/providers/models";
 import { resolveTranscriptionLanguage, transcriptionSteerPrompt } from "@/lib/providers/transcription";
-import { getUserDailyUsage, writeBillableUsage } from "@/lib/store";
+import { writeBillableUsage } from "@/lib/store";
+import { enforceCaps } from "@/lib/caps";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { computeOpenAiTranscriptionCost } from "@/lib/providers/pricing";
 import { getActiveCohortContext } from "@/lib/auth/context";
@@ -35,14 +36,8 @@ export const POST = withApiAuth(async (request, { userId }) => {
     return badRequest("audio_too_large", "Audio upload is too long. Please record a shorter clip.");
   }
 
-  // Enforce the monthly cost ceiling before spending on transcription.
-  const usage = await getUserDailyUsage(userId);
-  if (!checkUserCap(usage, "cost_monthly").allowed) {
-    throw new CapExceededError(
-      "cap_cost_monthly",
-      "You have reached your monthly usage limit. Please contact support."
-    );
-  }
+  // Enforce caps before spending on transcription.
+  await enforceCaps(userId, BILLABLE_OPERATIONS.TRANSCRIPTION);
 
   const language = resolveTranscriptionLanguage(formData.get("language"));
 
@@ -74,9 +69,10 @@ export const POST = withApiAuth(async (request, { userId }) => {
   const data = await res.json() as { text?: string };
 
   // Record usage so the monthly cap reflects transcription spend. Estimate the
-  // audio duration from the upload size (compressed webm/opus ≈ 4 KB/s) — a
-  // cost-ceiling estimate, not billing-accurate.
-  const estimatedSeconds = Math.max(1, Math.round(audio.size / 4000));
+  // audio duration from the upload size; opus voice is ~1.5–3 KB/s, so divide by
+  // a deliberately low 2000 (≈2 KB/s) to bias duration — and thus cost — HIGH.
+  // A cost-ceiling estimate, not billing-accurate.
+  const estimatedSeconds = Math.max(1, Math.round(audio.size / 2000));
   const cohort = await getActiveCohortContext(userId).catch(() => ({ organisationId: null, cohortId: null }));
   await writeBillableUsage({
     userId,

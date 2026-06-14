@@ -16,8 +16,8 @@ import { gradeConversation as gradeConversationOpenAI } from "@/lib/providers/ad
 import { isMockEnabled, mockRubricGrade, mockConversationGrade } from "@/lib/providers/adapters/mock";
 import { getPrompt } from "@/prompts/index";
 import { computeAnthropicCost, estimateTokens } from "@/lib/providers/pricing";
-import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
-import { checkUserCap, CapExceededError } from "@/lib/limits";
+import { writeBillableUsage } from "@/lib/store";
+import { enforceCaps } from "@/lib/caps";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 import { MODELS } from "@/lib/providers/models";
@@ -37,24 +37,7 @@ export async function gradeWithRubric(
 ): Promise<ReturnType<typeof evaluateRubricWithAnthropic>> {
   if (isMockEnabled()) return mockRubricGrade(exercise, learnerInput);
 
-  if (opts?.userId) {
-    const usage = await getUserDailyUsage(opts.userId);
-    const cap = checkUserCap(usage, "grading_daily");
-    if (!cap.allowed) {
-      throw new CapExceededError(
-        "cap_grading_daily",
-        "You have reached your daily limit for writing feedback. Your limit resets tomorrow.",
-        cap.resetsAt
-      );
-    }
-    const costCap = checkUserCap(usage, "cost_monthly");
-    if (!costCap.allowed) {
-      throw new CapExceededError(
-        "cap_cost_monthly",
-        "You have reached your monthly usage limit. Please contact support."
-      );
-    }
-  }
+  if (opts?.userId) await enforceCaps(opts.userId, BILLABLE_OPERATIONS.RUBRIC_GRADING);
 
   const t0 = Date.now();
   const result = await evaluateRubricWithAnthropic(exercise, learnerInput);
@@ -98,6 +81,8 @@ export async function explainFeedback(
   opts?: GradingOpts
 ): Promise<string> {
   if (isMockEnabled()) return "[MOCK] Explanation not available in mock mode.";
+
+  if (opts?.userId) await enforceCaps(opts.userId, BILLABLE_OPERATIONS.FEEDBACK_EXPLAIN);
 
   const t0 = Date.now();
   const result = await answerFeedbackQuestionWithAnthropic(payload);

@@ -18,8 +18,8 @@ import {
   estimateAudioTokensFromBase64,
   estimateAudioSeconds,
 } from "@/lib/providers/pricing";
-import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
-import { checkUserCap, CapExceededError } from "@/lib/limits";
+import { writeBillableUsage } from "@/lib/store";
+import { enforceCaps } from "@/lib/caps";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 import { MODELS } from "@/lib/providers/models";
 
@@ -34,6 +34,7 @@ export async function getConversationOpening(
   targetGrammarNote?: string,
   opts?: ConvOpts,
 ): ReturnType<typeof getOpeningLine> {
+  if (opts?.userId) await enforceCaps(opts.userId, BILLABLE_OPERATIONS.CONVERSATION_TURN);
   const start = Date.now();
   const result = await getOpeningLine(scenario, openingInstruction, targetGrammarNote);
 
@@ -67,6 +68,7 @@ export async function submitConversationTurn(
   targetGrammarNote?: Parameters<typeof submitLearnerTurn>[3],
   opts?: ConvOpts,
 ): ReturnType<typeof submitLearnerTurn> {
+  if (opts?.userId) await enforceCaps(opts.userId, BILLABLE_OPERATIONS.CONVERSATION_TURN);
   const start = Date.now();
   const result = await submitLearnerTurn(history, learnerAudioBase64, scenario, targetGrammarNote);
 
@@ -105,24 +107,7 @@ export async function gradeConversation(
     return { score: 0.7, communicativeSuccess: true, hint: "[MOCK] Good work.", explanation: "[MOCK] Mock mode." };
   }
 
-  if (opts?.userId) {
-    const usage = await getUserDailyUsage(opts.userId);
-    const cap = checkUserCap(usage, "conversation_daily");
-    if (!cap.allowed) {
-      throw new CapExceededError(
-        "cap_conversation_daily",
-        "You have reached your daily limit for conversation grading. Your limit resets tomorrow.",
-        cap.resetsAt
-      );
-    }
-    const costCap = checkUserCap(usage, "cost_monthly");
-    if (!costCap.allowed) {
-      throw new CapExceededError(
-        "cap_cost_monthly",
-        "You have reached your monthly usage limit. Please contact support."
-      );
-    }
-  }
+  if (opts?.userId) await enforceCaps(opts.userId, BILLABLE_OPERATIONS.CONVERSATION_GRADING);
 
   const result = await gradeConversationOpenAI(transcript, scenario, targetGrammarNote, requiredWords, opts?.languageId);
 

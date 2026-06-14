@@ -7,8 +7,8 @@ import {
 } from "@/lib/providers/adapters/azure-speech";
 import { isMockEnabled, mockTts } from "@/lib/providers/adapters/mock";
 import { computeAzureTtsCost } from "@/lib/providers/pricing";
-import { writeBillableUsage, getUserDailyUsage } from "@/lib/store";
-import { checkUserCap, CapExceededError } from "@/lib/limits";
+import { writeBillableUsage } from "@/lib/store";
+import { enforceCaps } from "@/lib/caps";
 import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 
 export type { TtsOutcome };
@@ -21,17 +21,11 @@ export async function synthesizeSpeech(
 ): Promise<TtsOutcome> {
   if (isMockEnabled()) return mockTts();
 
-  // Enforce the monthly cost ceiling before spending on synthesis. (There is no
-  // per-day TTS cap; cost_monthly is the runaway-spend guard.)
-  if (opts?.userId) {
-    const usage = await getUserDailyUsage(opts.userId);
-    if (!checkUserCap(usage, "cost_monthly").allowed) {
-      throw new CapExceededError(
-        "cap_cost_monthly",
-        "You have reached your monthly usage limit. Please contact support."
-      );
-    }
-  }
+  // TTS is exempt from the hard cap (see CAP_REGISTRY): routine playback hits
+  // /api/tts constantly and per-call cost is negligible, so capping would 429
+  // normal lesson audio. enforceCaps is a no-op for TTS but keeps the chokepoint
+  // uniform (and would apply any future TTS cap automatically).
+  if (opts?.userId) await enforceCaps(opts.userId, BILLABLE_OPERATIONS.TTS);
 
   const result = await synthesizeSpeechAzure(options);
 

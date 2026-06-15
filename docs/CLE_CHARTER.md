@@ -112,7 +112,8 @@ This charter is the synthesis of a research + adversarial-review pass on
 - **Agentifying a function:** narrow measurable objective, simplest safe workflow,
   least-privilege, human-in-the-loop for high stakes, eval calibrated to humans
   (LangChain/AWS/Evidently 2026 agent-eval guidance).
-- **Why a human gate on pedagogy is non-negotiable:** L2-Bench (arXiv 2603.20088);
-  AI-tutor evaluation taxonomy (arXiv 2412.09416); TEACH-AI (arXiv 2512.04107).
+- **Why a human gate on pedagogy is non-negotiable:** L2-Bench (arXiv 2603.20088;
+  local copy `research/papers/l2-bench-2603.20088v2.pdf`); AI-tutor evaluation
+  taxonomy (arXiv 2412.09416); TEACH-AI (arXiv 2512.04107).
 
 See `docs/curriculum-decisions/` for live decisions and the L2-Bench mapping.

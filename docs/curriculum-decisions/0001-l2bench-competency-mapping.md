@@ -8,7 +8,8 @@
 
 ## Hypothesis
 
-L2-Bench (OUP/OII, arXiv 2603.20088) defines a validated **"learning experience
+L2-Bench (OUP/OII, arXiv 2603.20088; local copy:
+`research/papers/l2-bench-2603.20088v2.pdf`) defines a validated **"learning experience
 designer in second language education"** construct: 12 competencies / 31
 sub-competencies. If we map our current pedagogy (`docs/PEDAGOGY.md`) and our
 automated gates (`scripts/validate-lessons.ts`, the rubric grader, the Haiku sweep)

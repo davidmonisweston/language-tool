@@ -9,7 +9,7 @@ import { LESSONS_WITH_CONVERSATION, lessonConvId } from "@/lib/data";
 import { REQUIRED_TERM_GROUPS, exerciseStrands } from "@/lib/logic";
 import { extractClozeTemplate } from "@/lib/markdown";
 import type { Strand } from "@/lib/logic";
-import { CANONICAL_LESSON_STEP_ORDER, SCENARIO_ATTEMPT_STEP_ORDER } from "@/lib/types";
+import { CANONICAL_LESSON_STEP_ORDER, SCENARIO_ATTEMPT_STEP_ORDER, matchesTerm } from "@/lib/types";
 import type { Lesson, Exercise, LanguageItem, LessonStepType, LessonGenre, GrammarPattern, Misconception, Skill, ScenarioChunk, Scenario } from "@/lib/types";
 
 export type Violation = {
@@ -938,6 +938,76 @@ export function checkViolations(
         exerciseId: convId,
         detail: `Lesson is in LESSONS_WITH_CONVERSATION but conversation exercise "${convId}" does not exist in initialState.exercises`,
       });
+    }
+  }
+
+  // -----------------------------------------------------------------
+  // Rule conv-vocab-1 / conv-vocab-2: the final conversation in a unit must
+  // make the learner practise vocabulary drawn from the rest of the lesson.
+  //
+  // The conversation is the unit's communicative payoff: it should recycle the
+  // words/phrases the learner met in the preceding steps, not introduce an
+  // unrelated task. We encode that as two deterministic checks on the
+  // conversation's requiredTerms (the vocab it explicitly asks the learner to use):
+  //   conv-vocab-2: the conversation must declare at least one requiredTerm.
+  //   conv-vocab-1: every requiredTerm must also appear somewhere in the OTHER
+  //                 exercises of the same lesson (prompt / outputs / variants /
+  //                 requiredTerms / passage / hint / suggested responses /
+  //                 instruct cards). Matching reuses matchesTerm() so multi-word
+  //                 and "..." wildcard terms (e.g. "eerst...maar nu") are honoured.
+  //
+  // We deliberately gate on requiredTerms rather than targetItemIds: item ↔ text
+  // matching is unreliable (lemma vs inflected surface, e.g. "kunnen" vs "kan";
+  // sentence-form item text like "Ik woon in Utrecht.") and lesson.itemIds also
+  // carry review/prerequisite anchors that never surface in the lesson text by
+  // design — so an item-surface rule would false-positive on valid content.
+  // -----------------------------------------------------------------
+  const exerciseById = new Map(exercises.map((e) => [e.id, e]));
+  const lessonById = new Map(lessons.map((l) => [l.id, l]));
+  for (const lessonId of lessonsWithConversation) {
+    const convId = convIdFn(lessonId);
+    const conv = exerciseById.get(convId);
+    const lesson = lessonById.get(lessonId);
+    if (!conv || conv.stepType !== "conversation" || !lesson) continue; // missing-conv handled above
+
+    const requiredTerms = conv.requiredTerms ?? [];
+    if (requiredTerms.length === 0) {
+      violations.push({
+        rule: "conversation_missing_required_terms",
+        lessonId,
+        exerciseId: convId,
+        detail: `final conversation has no requiredTerms — it must ask the learner to reuse 1–3 words/phrases taught earlier in the lesson`,
+      });
+      continue;
+    }
+
+    // Build a corpus from every OTHER exercise in the lesson (exclude the
+    // conversation itself so a term cannot satisfy the rule via its own text).
+    const restCorpus = lesson.exerciseIds
+      .filter((id) => id !== convId)
+      .map((id) => exerciseById.get(id))
+      .filter((e): e is Exercise => Boolean(e))
+      .flatMap((e) => [
+        e.prompt,
+        ...(e.expectedOutputs ?? []),
+        ...(e.allowedVariants ?? []),
+        ...(e.requiredTerms ?? []),
+        e.passageText ?? "",
+        e.hint ?? "",
+        ...(e.conversationConfig?.suggestedResponses ?? []),
+        ...((e.instructCards ?? []).flatMap((c) => [c.title ?? "", c.body, c.exampleText ?? ""])),
+      ])
+      .join("  \n  ");
+
+    for (const term of requiredTerms) {
+      if (!matchesTerm(term, restCorpus)) {
+        violations.push({
+          rule: "conversation_required_term_not_practiced_in_lesson",
+          lessonId,
+          exerciseId: convId,
+          detail: `conversation requiredTerm "${term}" does not appear anywhere else in the lesson — the final conversation should reuse vocab from earlier steps, not introduce new vocab`,
+        });
+      }
     }
   }
 

@@ -392,6 +392,58 @@ describe("checkViolations — rule: missing_conversation_exercise", () => {
   });
 });
 
+describe("checkViolations — rule: conversation vocab drawn from the lesson", () => {
+  const NOT_PRACTISED = "conversation_required_term_not_practiced_in_lesson";
+  const MISSING_TERMS = "conversation_missing_required_terms";
+
+  function setup(opts: { convRequiredTerms?: string[]; transferRequiredTerms?: string[]; transferPrompt?: string }) {
+    const lesson = makeLesson({ id: "lesson-cv", exerciseIds: ["ex-transfer", "conv-cv"] });
+    const transferEx = makeExercise({
+      id: "ex-transfer",
+      lessonId: "lesson-cv",
+      stepType: "transfer",
+      prompt: opts.transferPrompt ?? "Schrijf een kort profiel.",
+      requiredTerms: opts.transferRequiredTerms ?? ["is afkomstig", "woont"],
+    });
+    const convEx = makeExercise({
+      id: "conv-cv",
+      lessonId: "lesson-cv",
+      stepType: "conversation",
+      prompt: "Vertel over Amara.",
+      requiredTerms: opts.convRequiredTerms,
+      conversationConfig: { turns: 2, scenario: "You are a Dutch-speaking friend. Ask about Amara." },
+    });
+    return checkViolations([lesson], [transferEx, convEx], noTermGroups, ["lesson-cv"], defaultConvId);
+  }
+
+  it("reports a violation when a conversation requiredTerm appears nowhere else in the lesson", () => {
+    const flagged = byRule(setup({ convRequiredTerms: ["is afkomstig", "zwemmen"] }), NOT_PRACTISED);
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0].detail).toContain("zwemmen");
+  });
+
+  it("does not fire when every conversation requiredTerm is practised earlier in the lesson", () => {
+    // both terms appear in the transfer step's requiredTerms / prompt
+    const result = setup({ convRequiredTerms: ["is afkomstig", "woont"] });
+    expect(byRule(result, NOT_PRACTISED)).toHaveLength(0);
+    expect(byRule(result, MISSING_TERMS)).toHaveLength(0);
+  });
+
+  it("matches multi-word and wildcard ('...') terms against the rest of the lesson", () => {
+    const result = setup({
+      convRequiredTerms: ["eerst...nu"],
+      transferPrompt: "Beschrijf: eerst woonde ze in Senegal, nu woont ze in Utrecht.",
+    });
+    expect(byRule(result, NOT_PRACTISED)).toHaveLength(0);
+  });
+
+  it("reports a violation when the final conversation declares no requiredTerms", () => {
+    const flagged = byRule(setup({ convRequiredTerms: undefined }), MISSING_TERMS);
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0].exerciseId).toBe("conv-cv");
+  });
+});
+
 describe("checkViolations — rule: multi_word_retrieval_not_in_REQUIRED_TERM_GROUPS", () => {
   it("reports 1 violation for a retrieval+variant exercise with multi-word output not in REQUIRED_TERM_GROUPS", () => {
     const lesson = makeLesson({ id: "lesson-multi", exerciseIds: ["ex-ret"] });

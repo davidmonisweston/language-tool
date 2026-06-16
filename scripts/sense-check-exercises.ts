@@ -7,6 +7,7 @@
  *   - Steps that don't match their declared type
  *   - Unnatural Dutch in prompts / hints
  *   - Transfer that doesn't genuinely extend production
+ *   - Incoherent scenarios whose premise contradicts the instruction
  *
  * Change-detection: each lesson's prompts block is hashed. Only changed or new
  * lessons are sent to Haiku. Verdicts are cached in scripts/.sense-check-cache.json
@@ -140,6 +141,17 @@ Review the exercises for these quality issues:
 5. TRANSFER vs PRODUCTION: Does the transfer step meaningfully extend beyond the production step?
    If both steps ask for the same kind of sentence about the same topic, the transfer is not genuinely extending the skill.
 
+6. SCENARIO COHERENCE: Does the task's framing make logical sense on its own terms?
+   Flag premises that contradict the instruction the learner is given. The classic case:
+   a prompt that establishes a reader/audience who cannot understand the language the learner
+   is told to write or speak in — e.g. "Your friend speaks no Dutch. Write them 3-4 sentences
+   in Dutch." (If the friend can't read Dutch, writing in Dutch is pointless.) Other examples:
+   asking the learner to "reply to the e-mail above" when no e-mail was presented, or telling
+   them to "use formal register" while the scenario is texting a close friend. Only flag a
+   genuine contradiction between the scenario and the task, not a merely unusual situation.
+   Remember language-mixing in INSTRUCTIONS is intentional (see above) — this rule is about the
+   fictional scenario's internal logic, not about which language the instruction itself uses.
+
 Return a JSON object with this exact structure:
 {
   "issues": [
@@ -156,6 +168,7 @@ Return a JSON object with this exact structure:
 If there are no issues, return: { "issues": [] }
 
 Be strict about retrieval prompts that don't name the recall target — this is always an error.
+Be strict about scenario coherence — a premise that contradicts the instruction is always an error.
 Be moderate about hints — only flag if clearly problematic.
 Use "error" for things that will confuse or mislead learners, "warning" for things that could be improved.
 Only flag real issues. Do not invent problems.`;

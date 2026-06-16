@@ -1690,6 +1690,13 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             </>
           ) : (
             <div className="stack">
+              {currentExercise.requiredTerms?.length ? (
+                <TermChips
+                  terms={currentExercise.requiredTerms}
+                  confirmedTerms={feedback?.confirmedTerms}
+                  label={t("answer.spokenTermsLabel")}
+                />
+              ) : null}
               <div className="row wrap">
                 <button type="button" className="button" onClick={handleStartRecording} disabled={isRecording || busy}>
                   {isRecording ? t("answer.recording") : t("answer.record")}

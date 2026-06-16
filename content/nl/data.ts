@@ -504,7 +504,7 @@ const chapterSeed: LessonSeed[] = [
       noticing: { prompt: "Welke tijduitdrukking laat zien hoe lang Amara al in Nederland woont?", outputs: ["vijf jaar geleden", "vijf jaar"], hint: "Kijk naar de eerste zin." },
       focus_on_form: { prompt: "Herschrijf de informatie als indirecte rede: 'Amara zegt dat ze...' (gebruik twee dingen uit de tekst)", outputs: ["amara zegt dat ze", "dat ze"], hint: "Amara zegt dat ze + volledige bijzin met werkwoord achteraan." },
       controlled_practice: { prompt: "Vul het profiel in voor Amara:\nNaam: ___\nHerkomst: ___\nWoonplaats nu: ___\nWoningtype: ___", outputs: ["Amara", "Senegal", "Utrecht", "een appartement met een tuin"], hint: "Gebruik de tekst als bron." },
-      production: { prompt: "Je vriend spreekt geen Nederlands. Schrijf hem/haar 3–4 zinnen in het Nederlands over Amara. Gebruik eigen woorden.", outputs: ["amara", "is", "heeft", "woont"], hint: "Gebruik de perfectum en de derde persoon." },
+      production: { prompt: "Je vriend kent Amara nog niet. Schrijf hem/haar 3–4 zinnen in het Nederlands over Amara. Gebruik eigen woorden.", outputs: ["amara", "is", "heeft", "woont"], hint: "Gebruik de perfectum en de derde persoon." },
       transfer: { prompt: "Schrijf nu een formeel kort profiel van Amara voor een inschrijvingsformulier (3–4 zinnen).", outputs: ["mevrouw", "is", "afkomstig", "woont"], hint: "Formeel register: mevrouw Diallo, is afkomstig uit, woont in...", requiredTerms: ["mevrouw", "is afkomstig", "woont"] },
       reflection: { prompt: "Wat vind je moeilijker: jouw eigen verhaal of het verhaal van iemand anders vertellen? Schrijf één zin.", outputs: [""] }
     }
@@ -2280,7 +2280,7 @@ const lessonConversationExercises: Exercise[] = [
     lessonId: "lesson-a2-mediation",
     stepType: "conversation",
     interactionMode: "speak_response",
-    prompt: "Jouw Engelstalige vriend vraagt naar Amara. Geef haar informatie in eigen woorden — derde persoon, perfectum.",
+    prompt: "Jouw vriend kent Amara nog niet en vraagt naar haar. Geef informatie in eigen woorden — derde persoon, perfectum.",
     expectedOutputs: ["heeft", "is", "ze", "zij"],
     allowedVariants: ["heeft", "is", "ze", "zij", "ze heeft", "ze is", "haar"],
     scoringMode: "rubric",
@@ -2289,8 +2289,8 @@ const lessonConversationExercises: Exercise[] = [
     requiredTerms: ["heeft", "is"],
     conversationConfig: {
       turns: 2,
-      openingInstruction: "Open in English with curiosity about Amara, e.g. 'Hi! I heard you know Amara. Can you tell me about her?' or 'Hello! What can you tell me about Amara?'",
-      scenario: "You are an English-speaking colleague who has heard about Amara but never met her. Ask the learner questions about her background, where she is from, and what she has done. Ask short, curious follow-up questions.",
+      openingInstruction: "Open in Dutch with curiosity about Amara, e.g. 'Hoi! Ik hoorde dat jij Amara kent. Kun je me iets over haar vertellen?' or 'Hallo! Wat kun je me over Amara vertellen?'",
+      scenario: "You are a Dutch-speaking colleague who has heard about Amara but never met her. Speak only Dutch throughout. Ask the learner questions about her background, where she is from, and what she has done. Ask short, curious follow-up questions.",
       suggestedResponses: [
         "Relay key facts: 'Amara komt uit Senegal. Ze is vijf jaar geleden naar Nederland verhuisd voor haar werk.'",
         "Continue: 'Ze heeft snel Nederlands geleerd en nieuwe vrienden gemaakt. Nu heeft ze een appartement in Utrecht.'",

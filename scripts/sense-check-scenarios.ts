@@ -9,6 +9,7 @@
  *   - chunk type alignment (phrase_chunk / domain_vocab / communicative_frame)
  *   - dependsOn pedagogical logic
  *   - Tier coverage across the scenario
+ *   - Incoherent scenarios whose premise contradicts their own content
  *
  * Change-detection: each scenario's chunks are hashed. Only changed or new
  * scenarios are sent to Haiku. Verdicts are cached in
@@ -159,6 +160,15 @@ Review the scenario and chunks for these quality issues:
 8. COMMUNICATIVE FUNCTION COVERAGE: Are the scenario's communicative functions reflected in its chunks?
    Flag communicative functions that have no corresponding chunk covering them.
 
+9. SCENARIO COHERENCE: Is the scenario's premise internally consistent with what it asks learners to do?
+   Flag contradictions between the scenario's label/description/communicativeFunctions and its chunks.
+   Examples: a description establishing an interlocutor who does not understand Dutch while the chunks
+   are Dutch phrases the learner must produce to them; a description framing an intimate/informal setting
+   (texting a close friend) while the chunks are uniformly formal register, or vice versa; a description
+   set in one situation (e.g. a doctor's visit) whose chunks belong to an unrelated situation. Only flag a
+   genuine contradiction between the scenario's stated premise and its content, not a merely unusual setup.
+   Use "scenario" as the chunkId and "general" as the field for premise-level contradictions.
+
 Return a JSON object with this exact structure:
 {
   "issues": [
@@ -176,6 +186,7 @@ Use "scenario" as chunkId for issues that apply to the scenario as a whole (not 
 If there are no issues, return: { "issues": [] }
 
 Use "error" for genuine mistakes (wrong Dutch, misleading gloss, major tier misassignment).
+Be strict about scenario coherence — a premise that contradicts the scenario's own content is always an error.
 Use "warning" for improvements (unnatural but not wrong, minor tier uncertainty, missing dependency).
 Only flag real issues. Do not invent problems.`;
 

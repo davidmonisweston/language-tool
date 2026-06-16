@@ -85,6 +85,7 @@ export const lesson = {
     transcribing: "Transcribing…",
     sendingToAzure: "Sending to Azure…",
     answerModeAriaLabel: "Answer mode",
+    spokenTermsLabel: "Include these words in your spoken answer:",
     skipExercise: "Skip this exercise →",
     audioFallback: "Your browser does not support audio playback.",
   },

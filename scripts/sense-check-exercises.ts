@@ -8,6 +8,7 @@
  *   - Unnatural Dutch in prompts / hints
  *   - Transfer that doesn't genuinely extend production
  *   - Incoherent scenarios whose premise contradicts the instruction
+ *   - Credited SRS target items the exercise never actually exercises
  *
  * Change-detection: each lesson's prompts block is hashed. Only changed or new
  * lessons are sent to Haiku. Verdicts are cached in scripts/.sense-check-cache.json
@@ -26,7 +27,7 @@ import { readFileSync, writeFileSync, existsSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 import { initialState } from "@/lib/data";
-import type { Lesson, Exercise } from "@/lib/types";
+import type { Lesson, Exercise, LanguageItem } from "@/lib/types";
 import { computeAnthropicCost } from "@/lib/providers/pricing";
 import { MODELS } from "@/lib/providers/models";
 import { writeBillableUsage } from "@/lib/store";
@@ -38,7 +39,7 @@ import { BILLABLE_OPERATIONS } from "@/lib/billable-operations";
 
 interface SenseIssue {
   stepType: string;
-  field: "prompt" | "hint" | "outputs" | "general";
+  field: "prompt" | "hint" | "outputs" | "targetItems" | "general";
   severity: "error" | "warning";
   description: string;
   suggestion?: string;
@@ -84,16 +85,43 @@ function saveCache(cache: Cache): void {
 // Hashing
 // ---------------------------------------------------------------------------
 
+const ITEMS_BY_ID = new Map(initialState.languageItems.map((i) => [i.id, i]));
+
+/** Dictionary glosses for the items an exercise credits to the SRS via targetItemIds. */
+function creditedTargetItems(ex: Exercise): { text: string; lemma: string; translation: string }[] {
+  return ex.targetItemIds
+    .map((id) => ITEMS_BY_ID.get(id))
+    .filter((it): it is LanguageItem => Boolean(it))
+    .map((it) => ({ text: it.text, lemma: it.lemma, translation: it.translation }));
+}
+
+/**
+ * The per-exercise payload the reviewer sees. Shared by hashLesson and callHaiku
+ * so the change-detection hash and the data actually reviewed never drift apart.
+ * Conversation steps additionally expose their scenario / suggested responses /
+ * grammar note so the reviewer can judge what the conversation really elicits.
+ */
+function exercisePayload(e: Exercise): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    stepType: e.stepType,
+    prompt: e.prompt,
+    hint: e.hint ?? null,
+    expectedOutputs: e.expectedOutputs,
+    creditedTargetItems: creditedTargetItems(e),
+  };
+  if (e.stepType === "conversation" && e.conversationConfig) {
+    base.conversationScenario = e.conversationConfig.scenario;
+    base.suggestedResponses = e.conversationConfig.suggestedResponses ?? [];
+    base.targetGrammarNote = e.conversationConfig.targetGrammarNote ?? null;
+  }
+  return base;
+}
+
 function hashLesson(lesson: Lesson, exercises: Exercise[]): string {
   const exs = exercises.filter((e) => lesson.exerciseIds.includes(e.id));
   const payload = JSON.stringify({
     title: lesson.title,
-    exercises: exs.map((e) => ({
-      stepType: e.stepType,
-      prompt: e.prompt,
-      hint: e.hint,
-      expectedOutputs: e.expectedOutputs,
-    })),
+    exercises: exs.map(exercisePayload),
   });
   return createHash("sha256").update(payload).digest("hex").slice(0, 16);
 }
@@ -141,7 +169,24 @@ Review the exercises for these quality issues:
 5. TRANSFER vs PRODUCTION: Does the transfer step meaningfully extend beyond the production step?
    If both steps ask for the same kind of sentence about the same topic, the transfer is not genuinely extending the skill.
 
-6. SCENARIO COHERENCE: Does the task's framing make logical sense on its own terms?
+6. TARGET ITEM COVERAGE: Each exercise lists "creditedTargetItems" — the vocabulary
+   items it credits to the learner's spaced-repetition schedule. The learner's review of
+   each credited item is advanced as if they practised it in this step, so a credited item
+   the step does not actually exercise corrupts that item's schedule. Flag any creditedTargetItem
+   whose meaning the exercise does NOT make the learner produce or use.
+   CRUCIAL — judge by MEANING, not surface string. An item counts as covered if the step
+   makes the learner produce or use it in ANY inflected or conjugated form, as part of a
+   phrase, or as a necessary part of the answer:
+     - item "kunnen" (to be able to) IS covered by a step eliciting "kan" / "kon" / "gekund".
+     - item "wonen" (to live) IS covered by "ik woon" / "ze woont".
+     - item "gaan" IS covered by "ga" / "ging" / "gegaan".
+   Only flag when the item's meaning is genuinely ABSENT from what the step asks for — e.g. a
+   relay conversation about someone's biography that credits "kopen" (to buy) and "gaan" (to go)
+   but whose scenario and suggestedResponses never involve buying or going anywhere. For
+   conversation steps, judge coverage against the conversationScenario + suggestedResponses +
+   targetGrammarNote, not just the prompt. Use the "targetItems" field and severity "error".
+
+7. SCENARIO COHERENCE: Does the task's framing make logical sense on its own terms?
    Flag premises that contradict the instruction the learner is given. The classic case:
    a prompt that establishes a reader/audience who cannot understand the language the learner
    is told to write or speak in — e.g. "Your friend speaks no Dutch. Write them 3-4 sentences
@@ -169,6 +214,7 @@ If there are no issues, return: { "issues": [] }
 
 Be strict about retrieval prompts that don't name the recall target — this is always an error.
 Be strict about scenario coherence — a premise that contradicts the instruction is always an error.
+Be strict about a credited target item whose meaning is wholly absent from the step — that is always an error — but never flag an item merely because its surface form is inflected/conjugated.
 Be moderate about hints — only flag if clearly problematic.
 Use "error" for things that will confuse or mislead learners, "warning" for things that could be improved.
 Only flag real issues. Do not invent problems.`;
@@ -197,12 +243,7 @@ async function callHaiku(lessonTitle: string, exercises: Exercise[]): Promise<Ha
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY not set");
 
-  const exData = exercises.map((e) => ({
-    stepType: e.stepType,
-    prompt: e.prompt,
-    hint: e.hint ?? null,
-    expectedOutputs: e.expectedOutputs,
-  }));
+  const exData = exercises.map(exercisePayload);
 
   const userMessage = `Lesson: "${lessonTitle}"
 

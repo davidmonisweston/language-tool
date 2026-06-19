@@ -461,6 +461,11 @@ export interface LessonSession {
   completedStepIds: string[];
   retryCounts: Record<string, number>;
   isReview?: boolean;
+  // Item-centric review composition (ADR-015): ordered exercise ids assembled
+  // at start for a review session, drawn across lessons rather than replaying
+  // one lesson verbatim. Absent for normal lessons; when present, getSessionView
+  // builds the step list from these instead of lesson.exerciseIds.
+  reviewExerciseIds?: string[];
   createdAt: string;
   updatedAt: string;
 }

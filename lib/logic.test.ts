@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant, buildFeedback } from "@/lib/logic";
+import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant, buildFeedback, composeReviewExercises, formatBand, selectSessionExercises, REVIEW_SESSION_MAX } from "@/lib/logic";
 import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS, DEFAULT_LANGUAGE_ID } from "@/lib/types";
 import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LanguageItem, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, ScenarioChunk, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID, initialState } from "@/lib/data";
@@ -1266,6 +1266,238 @@ describe("overdue priority — sortReviews via pickNextLesson", () => {
     const result = pickNextLesson(state, DEMO_USER_ID, null);
     expect(result?.isReview).toBe(true);
     expect(result?.lessonId).toBe("l-oldest");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ADR-015 — item-centric, varied review composition
+// ---------------------------------------------------------------------------
+
+function dueSched(itemId: string, overrides: Partial<ReviewSchedule> = {}): ReviewSchedule {
+  return makeSchedule({
+    id: `r-${itemId}`,
+    itemId,
+    dueAt: new Date(Date.now() - 1000).toISOString(),
+    status: "stable",
+    ...overrides,
+  });
+}
+
+describe("formatBand — desirable-difficulty ladder", () => {
+  it("returns the recall band for failed items regardless of stability", () => {
+    expect(formatBand({ status: "failed", stability: 100 })).toEqual(["retrieval", "controlled_practice"]);
+  });
+  it("returns the recall band for low stability", () => {
+    expect(formatBand({ status: "stable", stability: 3 })).toEqual(["retrieval", "controlled_practice"]);
+  });
+  it("returns the mid band for mid stability", () => {
+    expect(formatBand({ status: "stable", stability: 15 })).toEqual(["controlled_practice", "production"]);
+  });
+  it("returns the production/transfer band for high stability", () => {
+    expect(formatBand({ status: "stable", stability: 50 })).toEqual(["production", "transfer"]);
+  });
+  it("treats missing stability as weakest (recall band)", () => {
+    expect(formatBand({ status: "stable" })).toEqual(["retrieval", "controlled_practice"]);
+  });
+  it("every band is a subset of SELF_RATING_STEP_TYPES", () => {
+    for (const sched of [
+      { status: "failed" as const }, { status: "stable" as const, stability: 3 },
+      { status: "stable" as const, stability: 15 }, { status: "stable" as const, stability: 50 },
+    ]) {
+      for (const st of formatBand(sched)) expect(SELF_RATING_STEP_TYPES.has(st)).toBe(true);
+    }
+  });
+});
+
+describe("composeReviewExercises — item-centric review set", () => {
+  it("picks a different authored exercise across successive reviews (anti-repeat rotation)", () => {
+    const exA1 = makeStubExercise("ex-a1", "l1", { stepType: "controlled_practice", targetItemIds: ["item-a"] });
+    const exA2 = makeStubExercise("ex-a2", "l2", { stepType: "controlled_practice", targetItemIds: ["item-a"] });
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-a1"] }), makeStubLesson("l2", { exerciseIds: ["ex-a2"] })];
+    const state = makeAdvanceState({ lessons, exercises: [exA1, exA2] });
+
+    state.reviewSchedules = [dueSched("item-a", { timesSeen: 0 })];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual(["ex-a1"]);
+    state.reviewSchedules = [dueSched("item-a", { timesSeen: 1 })];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual(["ex-a2"]);
+  });
+
+  it("falls back to the sole authored exercise when an item appears in only one", () => {
+    const exA1 = makeStubExercise("ex-a1", "l1", { stepType: "controlled_practice", targetItemIds: ["item-a"] });
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-a1"] })];
+    const state = makeAdvanceState({ lessons, exercises: [exA1] });
+    state.reviewSchedules = [dueSched("item-a", { timesSeen: 5 })];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual(["ex-a1"]);
+  });
+
+  it("restricts the pool to SELF_RATING_STEP_TYPES (never grades an item off an input step)", () => {
+    const exIn = makeStubExercise("ex-in", "l1", { stepType: "input", targetItemIds: ["item-b"] });
+    const exCp = makeStubExercise("ex-cp", "l1", { stepType: "controlled_practice", targetItemIds: ["item-b"] });
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-in", "ex-cp"] })];
+    const state = makeAdvanceState({ lessons, exercises: [exIn, exCp] });
+    state.reviewSchedules = [dueSched("item-b")];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual(["ex-cp"]);
+  });
+
+  it("skips an item whose only exercises are non-self-rating", () => {
+    const exIn = makeStubExercise("ex-in", "l1", { stepType: "input", targetItemIds: ["item-b"] });
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-in"] })];
+    const state = makeAdvanceState({ lessons, exercises: [exIn] });
+    state.reviewSchedules = [dueSched("item-b")];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual([]);
+  });
+
+  it("honours the format band: strong items get transfer, weak items get recall", () => {
+    const exRet = makeStubExercise("ex-c-ret", "l1", { stepType: "retrieval", targetItemIds: ["item-c"] });
+    const exTr = makeStubExercise("ex-c-tr", "l2", { stepType: "transfer", targetItemIds: ["item-c"] });
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-c-ret"] }), makeStubLesson("l2", { exerciseIds: ["ex-c-tr"] })];
+    const state = makeAdvanceState({ lessons, exercises: [exRet, exTr] });
+
+    state.reviewSchedules = [dueSched("item-c", { status: "stable", stability: 60, timesSeen: 0 })];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual(["ex-c-tr"]);
+    state.reviewSchedules = [dueSched("item-c", { status: "stable", stability: 2, timesSeen: 0 })];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual(["ex-c-ret"]);
+  });
+
+  it("emits a shared exercise once when it covers two due items", () => {
+    const exAB = makeStubExercise("ex-ab", "l1", { stepType: "controlled_practice", targetItemIds: ["item-a", "item-b"] });
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-ab"] })];
+    const state = makeAdvanceState({ lessons, exercises: [exAB] });
+    state.reviewSchedules = [dueSched("item-a"), dueSched("item-b")];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual(["ex-ab"]);
+  });
+
+  it("caps the session at REVIEW_SESSION_MAX, one graded exercise per item", () => {
+    const exercises: Exercise[] = [];
+    const schedules: ReviewSchedule[] = [];
+    for (let i = 0; i < 9; i++) {
+      exercises.push(makeStubExercise(`ex-${i}`, `l-${i}`, { stepType: "controlled_practice", targetItemIds: [`item-${i}`] }));
+      schedules.push(dueSched(`item-${i}`, { dueAt: new Date(Date.now() - (100 - i) * 1000).toISOString() }));
+    }
+    const lessons = exercises.map((e) => makeStubLesson(e.lessonId, { exerciseIds: [e.id] }));
+    const state = makeAdvanceState({ lessons, exercises });
+    state.reviewSchedules = schedules;
+    const result = composeReviewExercises(state, DEMO_USER_ID);
+    expect(result).toHaveLength(REVIEW_SESSION_MAX);
+    expect(new Set(result).size).toBe(REVIEW_SESSION_MAX);
+  });
+
+  it("interleaves: avoids two consecutive exercises from the same origin lesson", () => {
+    // Two items both authored in l1, one in l2. Greedy interleave must not place
+    // the two l1 exercises adjacently.
+    const exA = makeStubExercise("ex-a", "l1", { stepType: "controlled_practice", targetItemIds: ["item-a"] });
+    const exB = makeStubExercise("ex-b", "l1", { stepType: "controlled_practice", targetItemIds: ["item-b"] });
+    const exC = makeStubExercise("ex-c", "l2", { stepType: "controlled_practice", targetItemIds: ["item-c"] });
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-a", "ex-b"] }), makeStubLesson("l2", { exerciseIds: ["ex-c"] })];
+    const state = makeAdvanceState({ lessons, exercises: [exA, exB, exC] });
+    state.reviewSchedules = [
+      dueSched("item-a", { dueAt: new Date(Date.now() - 3000).toISOString() }),
+      dueSched("item-b", { dueAt: new Date(Date.now() - 2000).toISOString() }),
+      dueSched("item-c", { dueAt: new Date(Date.now() - 1000).toISOString() }),
+    ];
+    const result = composeReviewExercises(state, DEMO_USER_ID);
+    expect(result).toHaveLength(3);
+    const lessonOf = (id: string) => state.exercises.find((e) => e.id === id)!.lessonId;
+    for (let i = 1; i < result.length; i++) {
+      expect(lessonOf(result[i])).not.toBe(lessonOf(result[i - 1]));
+    }
+  });
+
+  it("every emitted exercise has a stepType in SELF_RATING_STEP_TYPES (FSRS invariant)", () => {
+    const exercises = [
+      makeStubExercise("ex-ret", "l1", { stepType: "retrieval", targetItemIds: ["item-a"] }),
+      makeStubExercise("ex-in", "l1", { stepType: "input", targetItemIds: ["item-a"] }),
+      makeStubExercise("ex-tr", "l2", { stepType: "transfer", targetItemIds: ["item-b"] }),
+      makeStubExercise("ex-fb", "l2", { stepType: "feedback", targetItemIds: ["item-b"] }),
+    ];
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-ret", "ex-in"] }), makeStubLesson("l2", { exerciseIds: ["ex-tr", "ex-fb"] })];
+    const state = makeAdvanceState({ lessons, exercises });
+    state.reviewSchedules = [dueSched("item-a", { stability: 2 }), dueSched("item-b", { stability: 60 })];
+    const result = composeReviewExercises(state, DEMO_USER_ID);
+    for (const id of result) {
+      const ex = state.exercises.find((e) => e.id === id)!;
+      expect(SELF_RATING_STEP_TYPES.has(ex.stepType)).toBe(true);
+    }
+  });
+
+  it("ignores exercises from unpublished lessons", () => {
+    const exPub = makeStubExercise("ex-pub", "l1", { stepType: "controlled_practice", targetItemIds: ["item-a"] });
+    const exUnpub = makeStubExercise("ex-unpub", "l2", { stepType: "controlled_practice", targetItemIds: ["item-a"] });
+    const lessons = [
+      makeStubLesson("l1", { exerciseIds: ["ex-pub"] }),
+      makeStubLesson("l2", { exerciseIds: ["ex-unpub"], published: false }),
+    ];
+    const state = makeAdvanceState({ lessons, exercises: [exPub, exUnpub] });
+    // timesSeen would rotate to the second candidate if the unpublished one counted.
+    state.reviewSchedules = [dueSched("item-a", { timesSeen: 1 })];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual(["ex-pub"]);
+  });
+
+  it("returns [] when no items are due", () => {
+    const exA = makeStubExercise("ex-a", "l1", { stepType: "controlled_practice", targetItemIds: ["item-a"] });
+    const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-a"] })];
+    const state = makeAdvanceState({ lessons, exercises: [exA] });
+    state.reviewSchedules = [dueSched("item-a", { status: "stable", dueAt: new Date(Date.now() + 86400000).toISOString() })];
+    expect(composeReviewExercises(state, DEMO_USER_ID)).toEqual([]);
+  });
+});
+
+describe("selectSessionExercises — review vs lesson playback", () => {
+  const exL = makeStubExercise("ex-l", "l1", {});
+  const exR1 = makeStubExercise("ex-r1", "l2", {});
+  const exR2 = makeStubExercise("ex-r2", "l3", {});
+  const lessons = [makeStubLesson("l1", { exerciseIds: ["ex-l"] })];
+  const state = makeAdvanceState({ lessons, exercises: [exL, exR1, exR2] });
+
+  it("plays the lesson's own steps for a normal session", () => {
+    expect(selectSessionExercises(state, { lessonId: "l1" }).map((e) => e.id)).toEqual(["ex-l"]);
+  });
+  it("plays the composed review set when reviewExerciseIds is present", () => {
+    expect(
+      selectSessionExercises(state, { lessonId: "l1", reviewExerciseIds: ["ex-r1", "ex-r2"] }).map((e) => e.id)
+    ).toEqual(["ex-r1", "ex-r2"]);
+  });
+  it("filters out review ids that no longer resolve", () => {
+    expect(
+      selectSessionExercises(state, { lessonId: "l1", reviewExerciseIds: ["ex-r1", "ghost"] }).map((e) => e.id)
+    ).toEqual(["ex-r1"]);
+  });
+  it("falls back to the anchor lesson when the whole composition is stale", () => {
+    expect(
+      selectSessionExercises(state, { lessonId: "l1", reviewExerciseIds: ["ghost"] }).map((e) => e.id)
+    ).toEqual(["ex-l"]);
+  });
+});
+
+describe("computeAdvance — review session walks the composed set", () => {
+  it("advances through reviewExerciseIds, not the (shorter) anchor lesson", () => {
+    // Anchor lesson has a single step; the composed review set has two steps
+    // drawn from other lessons. Before ADR-015 wired computeAdvance to the
+    // composed list, the first advance would wrongly complete at the anchor's
+    // length of 1.
+    const exAnchor = makeStubExercise("ex-anchor", "l1", { stepType: "controlled_practice" });
+    const exR1 = makeStubExercise("ex-r1", "l2", { stepType: "controlled_practice" });
+    const exR2 = makeStubExercise("ex-r2", "l3", { stepType: "transfer" });
+    const lessons = [
+      makeStubLesson("l1", { exerciseIds: ["ex-anchor"] }),
+      makeStubLesson("l2", { exerciseIds: ["ex-r1"] }),
+      makeStubLesson("l3", { exerciseIds: ["ex-r2"] }),
+    ];
+    const session = makeStubSession("s1", "l1", {
+      currentStepIndex: 0,
+      isReview: true,
+      reviewExerciseIds: ["ex-r1", "ex-r2"],
+    });
+    const state = makeAdvanceState({ lessons, exercises: [exAnchor, exR1, exR2], sessions: [session] });
+
+    const first = computeAdvance(state, "s1", DEMO_USER_ID);
+    expect(first.completed).toBe(false);
+    if (!first.completed) expect(first.nextExerciseId).toBe("ex-r2");
+    expect(state.lessonSessions[0].currentStepIndex).toBe(1);
+
+    const second = computeAdvance(state, "s1", DEMO_USER_ID);
+    expect(second.completed).toBe(true);
+    expect(state.lessonSessions[0].state).toBe("completed");
   });
 });
 

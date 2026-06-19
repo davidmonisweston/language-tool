@@ -2,7 +2,7 @@ import { gradeWithRubric as evaluateRubricWithAnthropic, RubricEvaluation } from
 import { getAppStateForUser, saveLessonSession, recordStepAttempt, upsertUserPreferences } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
-import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, MasteryStatus, NextAction, NextExercise, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
+import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, MasteryStatus, NextAction, NextExercise, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
 
 export interface DashboardData {
   user: UserProfile;
@@ -1156,9 +1156,9 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
     if (lesson) {
       // Count only resolvable exercises — the same denominator getSessionView /
       // the player use — so "Step 5 / 7" can't disagree with the real playable
-      // step count when an exerciseId is dangling.
-      const exerciseIds = new Set(state.exercises.map((e) => e.id));
-      const totalSteps = lesson.exerciseIds.filter((id) => exerciseIds.has(id)).length;
+      // step count when an exerciseId is dangling. For a review session this is
+      // the composed cross-lesson set (ADR-015), not the anchor lesson's steps.
+      const totalSteps = selectSessionExercises(state, activeSession).length;
       activeLesson = {
         title: lesson.title,
         currentStep: Math.min(activeSession.currentStepIndex + 1, Math.max(totalSteps, 1)),
@@ -1649,6 +1649,124 @@ function sortReviews(state: AppState) {
   });
 }
 
+// ADR-015: item-centric review composition.
+export const REVIEW_SESSION_MAX = 7;
+
+const REVIEW_RECALL_BAND: LessonStepType[] = ["retrieval", "controlled_practice"];
+const REVIEW_MID_BAND: LessonStepType[] = ["controlled_practice", "production"];
+const REVIEW_PRODUCTION_BAND: LessonStepType[] = ["production", "transfer"];
+
+/**
+ * Desirable-difficulty ladder (ADR-015): map an item's FSRS state to the
+ * retrieval formats best suited to its memory strength. Weak/lapsed items get
+ * cued recall; strong items get free production / transfer in a new context.
+ * Every returned step type is in SELF_RATING_STEP_TYPES, so a review picked to
+ * match a band still produces a valid self-rating grade for FSRS (ADR-005).
+ */
+export function formatBand(schedule: Pick<ReviewSchedule, "status" | "stability">): LessonStepType[] {
+  if (schedule.status === "failed") return REVIEW_RECALL_BAND;
+  const stability = schedule.stability ?? 0;
+  if (stability < 7) return REVIEW_RECALL_BAND;
+  if (stability < 30) return REVIEW_MID_BAND;
+  return REVIEW_PRODUCTION_BAND;
+}
+
+/**
+ * Build the ordered exercise list for an item-centric review session (ADR-015).
+ *
+ * Rather than replaying the lesson that introduced a due item, retrieve each
+ * due item through a *different* authored exercise drawn from the cross-lesson
+ * pool of exercises that target it — restricted to SELF_RATING_STEP_TYPES so the
+ * grade is a valid FSRS signal (ADR-005). Format escalates by FSRS state
+ * (formatBand) and items are interleaved across origin lessons. Pure and
+ * deterministic in state: rotation is keyed off the persisted timesSeen, so
+ * successive reviews of the same item cycle through its alternatives.
+ *
+ * Returns an ordered list of exercise ids, capped at REVIEW_SESSION_MAX. Empty
+ * when no due item has a self-rating exercise — callers then fall back to the
+ * legacy lesson replay so a review is never blocked.
+ */
+export function composeReviewExercises(state: AppState, userId: string): string[] {
+  const now = Date.now();
+  const dueReviews = sortReviews(state)
+    .filter((r) => r.userId === userId && (r.status === "failed" || new Date(r.dueAt).getTime() <= now))
+    .slice(0, REVIEW_SESSION_MAX);
+  if (dueReviews.length === 0) return [];
+
+  const publishedLessonIds = new Set(state.lessons.filter((l) => l.published).map((l) => l.id));
+  const isReviewable = (e: Exercise) =>
+    SELF_RATING_STEP_TYPES.has(e.stepType) && publishedLessonIds.has(e.lessonId);
+
+  type ReviewPick = { exerciseId: string; lessonId: string };
+  const picks: ReviewPick[] = [];
+  const chosen = new Set<string>();
+
+  for (const review of dueReviews) {
+    const pool = state.exercises
+      .filter((e) => isReviewable(e) && e.targetItemIds.includes(review.itemId))
+      .sort((a, b) => a.id.localeCompare(b.id));
+    if (pool.length === 0) continue; // no valid self-rating review for this item
+
+    // If an already-chosen exercise covers this item, it is already credited
+    // (grading updates all of its targetItemIds) — skip to avoid duplicates.
+    if (pool.some((e) => chosen.has(e.id))) continue;
+
+    // Prefer the format band matching the item's memory strength; fall back to
+    // the whole pool when no exercise sits in the preferred band.
+    const band = formatBand(review);
+    const preferred = pool.filter((e) => band.includes(e.stepType));
+    const candidates = preferred.length > 0 ? preferred : pool;
+
+    // Deterministic anti-repeat rotation keyed off timesSeen.
+    const start = ((review.timesSeen % candidates.length) + candidates.length) % candidates.length;
+    let pick: Exercise | undefined;
+    for (let i = 0; i < candidates.length; i++) {
+      const cand = candidates[(start + i) % candidates.length];
+      if (!chosen.has(cand.id)) { pick = cand; break; }
+    }
+    if (!pick) continue;
+    chosen.add(pick.id);
+    picks.push({ exerciseId: pick.id, lessonId: pick.lessonId });
+  }
+
+  // Interleave: greedily avoid two consecutive exercises from the same origin
+  // lesson while otherwise preserving most-overdue-first order.
+  const ordered: string[] = [];
+  const remaining = [...picks];
+  let lastLesson: string | null = null;
+  while (remaining.length > 0) {
+    let idx = remaining.findIndex((p) => p.lessonId !== lastLesson);
+    if (idx === -1) idx = 0;
+    const [next] = remaining.splice(idx, 1);
+    ordered.push(next.exerciseId);
+    lastLesson = next.lessonId;
+  }
+  return ordered;
+}
+
+/**
+ * Resolve the ordered exercises a session should play (ADR-015). A review
+ * session plays its composed cross-lesson set (reviewExerciseIds); a normal
+ * session plays its lesson's own steps. Ids that no longer resolve (e.g. an
+ * exercise deleted after composition) are filtered out defensively, and an
+ * empty/stale review composition falls back to the anchor lesson's exercises so
+ * a session is never left with no steps. Pure: no I/O.
+ */
+export function selectSessionExercises(
+  state: AppState,
+  session: Pick<LessonSession, "lessonId" | "reviewExerciseIds">,
+): Exercise[] {
+  const byId = (id: string) => state.exercises.find((e) => e.id === id);
+  const lesson = state.lessons.find((l) => l.id === session.lessonId);
+  const fromLesson = (lesson?.exerciseIds ?? [])
+    .map(byId)
+    .filter((e): e is Exercise => Boolean(e));
+  const fromReview = (session.reviewExerciseIds ?? [])
+    .map(byId)
+    .filter((e): e is Exercise => Boolean(e));
+  return fromReview.length > 0 ? fromReview : fromLesson;
+}
+
 /**
  * Pure sequencer: given the current app state, a user ID, and an optional
  * requested lesson ID, returns the lesson to start next and whether it is a
@@ -1763,6 +1881,9 @@ export async function startLesson(userId: string, lessonId: string | null = null
   }
 
   const { lessonId: selectedLessonId, isReview } = picked;
+  // ADR-015: compose an item-centric, varied review set. Falls back to the
+  // anchor lesson's own exercises (legacy replay) when composition is empty.
+  const reviewExerciseIds = isReview ? composeReviewExercises(state, userId) : [];
   const now = new Date().toISOString();
   const session: LessonSession = {
     id: opts.sessionId ?? crypto.randomUUID(),
@@ -1773,6 +1894,7 @@ export async function startLesson(userId: string, lessonId: string | null = null
     completedStepIds: [],
     retryCounts: {},
     isReview,
+    reviewExerciseIds: reviewExerciseIds.length > 0 ? reviewExerciseIds : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -1786,9 +1908,7 @@ export async function getSessionView(sessionId: string, userId: string) {
   if (!session) throw new Error("Lesson session not found.");
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
   if (!lesson) throw new Error("Lesson not found.");
-  const exercises = lesson.exerciseIds
-    .map((exerciseId) => state.exercises.find((entry) => entry.id === exerciseId))
-    .filter((entry): entry is Exercise => Boolean(entry));
+  const exercises = selectSessionExercises(state, session);
   // Clamp the step index defensively: if lesson content shrank under an
   // in-flight session, an out-of-range index would make the player dereference
   // an undefined exercise and crash. Clamp for display; the player reads
@@ -1906,9 +2026,9 @@ export function computeAdvance(
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
   if (!lesson) throw new Error("Lesson not found.");
 
-  const exercises = lesson.exerciseIds
-    .map((id) => state.exercises.find((e) => e.id === id))
-    .filter((e): e is Exercise => Boolean(e));
+  // ADR-015: advance over the same exercise list the player renders — the
+  // composed review set for a review session, the lesson's own steps otherwise.
+  const exercises = selectSessionExercises(state, session);
 
   let nextIndex = session.currentStepIndex + 1;
 
@@ -1945,7 +2065,7 @@ export function computeAdvance(
   }
   // reflection is never auto-skipped — learner must advance through it manually
 
-  if (nextIndex >= lesson.exerciseIds.length) {
+  if (nextIndex >= exercises.length) {
     session.state = "completed";
     session.updatedAt = new Date().toISOString();
     // On completion, update any lesson items not already scheduled via exercise advances
@@ -1966,7 +2086,7 @@ export function computeAdvance(
 
   session.currentStepIndex = nextIndex;
   session.updatedAt = new Date().toISOString();
-  return { state, completed: false, nextExerciseId: lesson.exerciseIds[nextIndex] };
+  return { state, completed: false, nextExerciseId: exercises[nextIndex].id };
 }
 
 export async function advanceLesson(sessionId: string, userId: string, grade?: FSRSGrade) {
@@ -2003,11 +2123,13 @@ export async function jumpToStep(sessionId: string, targetIndex: number, userId:
   if (!session) throw new Error("Session not found.");
   const lesson = state.lessons.find((entry) => entry.id === session.lessonId);
   if (!lesson) throw new Error("Lesson not found.");
-  if (targetIndex >= lesson.exerciseIds.length) {
+  // ADR-015: navigate within the rendered list (composed review set or lesson).
+  const exercises = selectSessionExercises(state, session);
+  if (targetIndex >= exercises.length) {
     throw new Error("Target step out of range.");
   }
-  const completedIndex = lesson.exerciseIds.reduce((max, id, idx) => {
-    return session.completedStepIds.includes(id) && idx > max ? idx : max;
+  const completedIndex = exercises.reduce((max, ex, idx) => {
+    return session.completedStepIds.includes(ex.id) && idx > max ? idx : max;
   }, -1);
   const maxReached = Math.max(session.currentStepIndex, completedIndex);
   if (targetIndex > maxReached) {

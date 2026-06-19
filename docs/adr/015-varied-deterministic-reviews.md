@@ -1,6 +1,6 @@
 # ADR-015: Varied, item-centric reviews (Phase 1, deterministic)
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-06-19
 
 ## Context
@@ -66,7 +66,7 @@ The thresholds reuse the existing stability semantics (interval ≈ stability da
 
 - **`LessonSession.reviewExerciseIds?: string[]`** — new optional field. Populated by `startLesson` when `isReview` is true, by calling `composeReviewExercises`. Absent for normal lessons.
 - `pickNextLesson` is **unchanged** in its review-vs-new-content decision (reviews still always win when due — no session-count gate). It still returns an anchor `lessonId` (the highest-overlap lesson) for labelling/back-compat.
-- `getSessionView` (`lib/logic.ts:1783`): **if `session.reviewExerciseIds` is present, build `exercises` from it** (resolving ids across all lessons) instead of `lesson.exerciseIds`. `languageItems` continues to derive from the composed exercises' `targetItemIds`, so the panel is correct automatically.
+- **`selectSessionExercises(state, session)`** is the single playback-resolution helper: returns the composed set when `reviewExerciseIds` is present (filtering ids that no longer resolve, falling back to the anchor lesson when the composition is empty/stale), else the lesson's own steps. **Every consumer that walks a session's steps routes through it** — `getSessionView` (render), `computeAdvance` (step advance + completion length), `jumpToStep` (navigation), and the dashboard step counter — so the rendered list, the advance index, and "step N of M" can never disagree. `languageItems` continues to derive from the resolved exercises' `targetItemIds`.
 - **Step-order validation is skipped for review sessions.** `CANONICAL_LESSON_STEP_ORDER` describes an authored lesson arc; a composed cross-lesson review set is not a canonical lesson and the player must not enforce that order on it.
 - On submit, the existing path updates the FSRS schedule for the exercise's `targetItemIds` — unchanged, and now valid by the §1 invariant.
 
@@ -103,7 +103,7 @@ For `retrieval`/`controlled_practice` items whose underlying `LanguageItem` alre
 ## Enforcement
 
 - **Types:** `LessonSession.reviewExerciseIds?: string[]` typed in the single types file (ADR-002); `composeReviewExercises` and `formatBand` typed against `Exercise` / `ReviewSchedule`.
-- **Selection invariant:** `composeReviewExercises` is the single decision point for review composition — `startLesson` is the only caller, and `getSessionView` only *reads* `reviewExerciseIds`. Components and API routes must not re-compose reviews.
+- **Selection invariant:** `composeReviewExercises` is the single decision point for review *composition* — `startLesson` is its only caller. All *playback* resolution goes through `selectSessionExercises` (render, advance, jump, dashboard count); no component or API route re-composes or re-resolves a session's step list independently.
 - **`SELF_RATING_STEP_TYPES` invariant** is asserted in a unit test: every exercise the composer can emit has a stepType in that set (origin-exercise fallback included), so no review can grade an item off a non-self-rating step.
 - **Test coverage (`lib/logic.test.ts`):**
   - picks an *alternative* exercise when the item appears in more than one;

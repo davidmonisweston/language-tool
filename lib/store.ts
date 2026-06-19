@@ -205,6 +205,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
       completedStepIds: (row.metadata?.completedStepIds as string[]) ?? [],
       retryCounts: (row.metadata?.retryCounts as Record<string, number>) ?? {},
       isReview: (row.metadata?.isReview as boolean) ?? false,
+      reviewExerciseIds: (row.metadata?.reviewExerciseIds as string[] | undefined) ?? undefined,
       createdAt: row.started_at,
       updatedAt: row.completed_at ?? row.started_at,
     })
@@ -317,6 +318,7 @@ export async function saveLessonSession(
         completedStepIds: session.completedStepIds,
         retryCounts: session.retryCounts,
         isReview: session.isReview ?? false,
+        reviewExerciseIds: session.reviewExerciseIds ?? null,
       },
     },
     { onConflict: "id" }

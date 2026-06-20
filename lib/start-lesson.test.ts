@@ -105,6 +105,47 @@ describe("startLesson", () => {
   });
 });
 
+describe("adminStartLessonAtStep — admin jump to any lesson/step", () => {
+  let state: AppState;
+  beforeEach(() => {
+    getAppStateForUserMock.mockReset();
+    saveLessonSessionMock.mockReset();
+    state = stateWith([]); // no active session
+    getAppStateForUserMock.mockImplementation(async () => state);
+    // Reflect saves back into the mocked state so the helper's second read sees
+    // the freshly-created pinned session.
+    saveLessonSessionMock.mockImplementation(async (s: LessonSession) => {
+      const idx = state.lessonSessions.findIndex((x) => x.id === s.id);
+      if (idx >= 0) state.lessonSessions[idx] = s;
+      else state.lessonSessions.push(s);
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("starts an out-of-band lesson at the requested step, bypassing gating", async () => {
+    // A lesson NOT in the learner's current band — normal sequencing would gate
+    // it, but an admin pin must start it anyway.
+    const lesson =
+      initialState.lessons.find((l) => l.cefrBand !== userProfile.currentBand && l.exerciseIds.length >= 3) ??
+      initialState.lessons.find((l) => l.exerciseIds.length >= 3)!;
+    const { adminStartLessonAtStep } = await import("@/lib/logic");
+
+    const result = await adminStartLessonAtStep("user-1", lesson.id, 2);
+    expect(result.lessonId).toBe(lesson.id);
+    expect(result.stepIndex).toBe(2);
+    const saved = state.lessonSessions.find((s) => s.id === result.sessionId);
+    expect(saved?.currentStepIndex).toBe(2);
+    expect(saved?.lessonId).toBe(lesson.id);
+  });
+
+  it("clamps an out-of-range step to the last playable step", async () => {
+    const lesson = initialState.lessons.find((l) => l.exerciseIds.length >= 2)!;
+    const { adminStartLessonAtStep } = await import("@/lib/logic");
+    const result = await adminStartLessonAtStep("user-1", lesson.id, 999);
+    expect(result.stepIndex).toBe(lesson.exerciseIds.length - 1);
+  });
+});
+
 describe("computeDashboard / startLesson agree on the active session", () => {
   it("both pick the same session, and the dashboard reports where you left off", async () => {
     getAppStateForUserMock.mockReset();

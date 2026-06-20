@@ -2141,6 +2141,35 @@ export async function jumpToStep(sessionId: string, targetIndex: number, userId:
   return { currentStepIndex: targetIndex };
 }
 
+/**
+ * Admin-only: start an arbitrary lesson at an arbitrary step for `userId`,
+ * bypassing band/completion gating. Pins the lesson via startLesson (which
+ * already ignores sequencing for a requested lessonId and retires any active
+ * session), then sets the step directly — deliberately skipping jumpToStep's
+ * "step not yet reached" guard, which is the whole point of an admin jump.
+ * The step is clamped to the lesson's real playable length. Auth (checkIsAdmin)
+ * is enforced by the caller (the settings server action).
+ */
+export async function adminStartLessonAtStep(
+  userId: string,
+  lessonId: string,
+  stepIndex: number,
+): Promise<{ sessionId: string; lessonId: string; stepIndex: number }> {
+  const started = await startLesson(userId, lessonId);
+  const sessionId = started.sessionId;
+  const state = await getAppStateForUser(userId);
+  const session = state.lessonSessions.find((s) => s.id === sessionId);
+  if (!session) throw new Error("Session not found after start.");
+  const stepCount = selectSessionExercises(state, session).length;
+  const clamped = Math.max(0, Math.min(Math.trunc(stepIndex) || 0, Math.max(stepCount - 1, 0)));
+  if (clamped !== session.currentStepIndex) {
+    session.currentStepIndex = clamped;
+    session.updatedAt = new Date().toISOString();
+    await saveLessonSession(session, { organisationId: null, cohortId: null });
+  }
+  return { sessionId, lessonId: session.lessonId, stepIndex: clamped };
+}
+
 export async function getReviewsQueue(userId: string) {
   const state = await getAppStateForUser(userId);
   const sorted = sortReviews(state);

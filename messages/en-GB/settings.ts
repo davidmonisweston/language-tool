@@ -23,4 +23,14 @@ export const settings = {
   deletionSuccess: "Your deletion request has been received. We will process it within 30 days.",
   deletionWarning:
     "Requesting deletion will permanently remove your account and all practice data. This cannot be undone.",
+
+  // Admin-only tools (rendered only for platform admins)
+  adminTools: "Admin tools",
+  adminNextLessonHelp:
+    "Jump straight into any lesson at any step, bypassing the normal sequence and gating. This replaces your current in-progress session.",
+  adminLessonLabel: "Lesson",
+  adminStepLabel: "Start at step",
+  adminStartButton: "Start lesson",
+  adminStartPending: "Starting…",
+  adminNoLessons: "No lessons are available to start.",
 } as const;

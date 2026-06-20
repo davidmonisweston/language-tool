@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   updateProfileAction,
   requestDeletionAction,
+  adminStartLessonAction,
   type SettingsFormState,
   type DeletionFormState,
+  type AdminNextLessonState,
 } from "./actions";
 import type { Profile } from "@/lib/types";
 import { useTranslations } from "next-intl";
@@ -71,6 +73,87 @@ export function ProfileForm({ profile }: { profile: Profile }) {
 
       <button className="auth-btn" type="submit" disabled={pending}>
         {pending ? t("savePending") : t("saveIdle")}
+      </button>
+    </form>
+  );
+}
+
+export type AdminLessonOption = {
+  id: string;
+  title: string;
+  cefrBand: string;
+  steps: { index: number; stepType: string }[];
+};
+
+/**
+ * Admin-only control: jump the current admin straight into any lesson at any
+ * step, bypassing the normal sequencer/gating. The server action re-checks
+ * admin status, so rendering this is a convenience, not a security boundary.
+ */
+export function AdminNextLessonForm({ lessons }: { lessons: AdminLessonOption[] }) {
+  const t = useTranslations("settings");
+  const [state, formAction, pending] = useActionState(adminStartLessonAction, {} as AdminNextLessonState);
+  const [lessonId, setLessonId] = useState(lessons[0]?.id ?? "");
+
+  if (lessons.length === 0) {
+    return (
+      <section className="settings-form">
+        <h2>{t("adminTools")}</h2>
+        <p className="muted small">{t("adminNoLessons")}</p>
+      </section>
+    );
+  }
+
+  const selected = lessons.find((l) => l.id === lessonId) ?? lessons[0];
+  const steps = selected?.steps ?? [];
+
+  // Group consecutive same-band lessons into <optgroup>s (lessons arrive
+  // band-sorted from the server). Labels are built as variables so the i18n
+  // lint doesn't flag the dynamic content as hardcoded copy.
+  const groups: { band: string; items: AdminLessonOption[] }[] = [];
+  for (const l of lessons) {
+    const last = groups[groups.length - 1];
+    if (last && last.band === l.cefrBand) last.items.push(l);
+    else groups.push({ band: l.cefrBand, items: [l] });
+  }
+  const stepLabel = (s: { index: number; stepType: string }) => `${s.index + 1}. ${s.stepType}`;
+
+  return (
+    <form action={formAction} className="settings-form">
+      <h2>{t("adminTools")}</h2>
+      <p className="muted small">{t("adminNextLessonHelp")}</p>
+      {state.error && <div className="auth-notice error">{state.error}</div>}
+
+      <div className="field">
+        <label htmlFor="admin_lesson">{t("adminLessonLabel")}</label>
+        <select
+          id="admin_lesson"
+          name="lessonId"
+          value={lessonId}
+          onChange={(e) => setLessonId(e.target.value)}
+        >
+          {groups.map((g) => (
+            <optgroup key={g.band} label={g.band}>
+              {g.items.map((l) => (
+                <option key={l.id} value={l.id}>{l.title}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+
+      <div className="field">
+        <label htmlFor="admin_step">{t("adminStepLabel")}</label>
+        {/* key forces the step selector to reset to step 1 when the lesson changes */}
+        <select id="admin_step" name="stepIndex" key={lessonId} defaultValue="0">
+          {steps.map((s) => (
+            <option key={s.index} value={s.index}>{stepLabel(s)}</option>
+          ))}
+        </select>
+      </div>
+
+      <button className="auth-btn" type="submit" disabled={pending || !lessonId}>
+        {pending ? t("adminStartPending") : t("adminStartButton")}
       </button>
     </form>
   );

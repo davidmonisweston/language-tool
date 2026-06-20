@@ -59,9 +59,11 @@ const NAV_ICONS = {
 
 type NavKey = "home" | "learn" | "review" | "progress" | "settings" | "admin";
 
+// Placement is intentionally absent: it is reachable only by direct URL now
+// (ADR/none — product decision), so an idle visit can't recalibrate the band.
+// The dashboard ("home") is the learning hub via StartLessonButton.
 const NAV_LINKS: { href: Route; key: NavKey }[] = [
   { href: "/dashboard" as Route, key: "home" },
-  { href: "/placement" as Route, key: "learn" },
   { href: "/reviews" as Route, key: "review" },
   { href: "/progress" as Route, key: "progress" },
   { href: "/settings" as Route, key: "settings" },

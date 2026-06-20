@@ -1,12 +1,15 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { updateProfile } from "@/lib/auth/profile";
 import { requestDataDeletion, getActiveDeletionRequest } from "@/lib/auth/deletion";
 import { revalidatePath } from "next/cache";
 import { sendDeletionAlert } from "@/lib/email/send";
 import { isSupportedLocale } from "@/lib/i18n/locales";
+import { checkIsAdmin } from "@/lib/admin/stats";
+import { adminStartLessonAtStep } from "@/lib/logic";
 
 export type SettingsFormState = { error?: string; success?: string };
 
@@ -60,4 +63,37 @@ export async function requestDeletionAction(
   }).catch(() => {});
 
   return { requested: true };
+}
+
+export type AdminNextLessonState = { error?: string };
+
+/**
+ * Admin-only: start any lesson at any step for the logged-in admin, then route
+ * straight into the player. Re-checks checkIsAdmin server-side (the UI gate is
+ * not trusted). Fails closed for non-admins.
+ */
+export async function adminStartLessonAction(
+  _: AdminNextLessonState,
+  formData: FormData
+): Promise<AdminNextLessonState> {
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated." };
+
+  if (!(await checkIsAdmin(user.id))) return { error: "Not authorised." };
+
+  const lessonId = (formData.get("lessonId") as string | null)?.trim();
+  if (!lessonId) return { error: "Choose a lesson." };
+  const stepIndex = Number.parseInt((formData.get("stepIndex") as string | null) ?? "0", 10) || 0;
+
+  let sessionId: string;
+  try {
+    const result = await adminStartLessonAtStep(user.id, lessonId, stepIndex);
+    sessionId = result.sessionId;
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not start that lesson." };
+  }
+
+  // Outside the try: redirect() throws a control-flow signal Next intercepts.
+  redirect(`/lessons/${sessionId}`);
 }

@@ -1794,8 +1794,23 @@ export function pickNextLesson(
   const eligibleLessons = state.lessons.filter((l) => l.published && lessonReadiness(user.currentBand, l, user.overrideB1));
   const done = completedLessonIds(state, userId);
 
-  const uncompletedBandLessons = eligibleLessons.filter((l) => l.cefrBand === user.currentBand && !done.has(l.id));
-  const uncompletedStretchLessons = eligibleLessons.filter((l) => l.stretchPreview && l.cefrBand !== user.currentBand && !done.has(l.id));
+  // First-run-through ordering: serve NEW content in CourseSection.ordering
+  // order rather than raw array position (decision 0002 item A). Lessons whose
+  // section is unknown sort to the end; Array.prototype.sort is stable, so
+  // lessons within the same section — and the no-courseSections case — keep
+  // their array order. This is applied to new-content selection ONLY; the
+  // review path below is intentionally left ordered by due-item overlap so it
+  // never collapses back into verbatim lesson order (ADR-015).
+  const sectionOrdering = new Map(state.courseSections.map((s) => [s.id, s.ordering]));
+  const bySectionOrdering = (a: Lesson, b: Lesson) =>
+    (sectionOrdering.get(a.sectionId) ?? Infinity) - (sectionOrdering.get(b.sectionId) ?? Infinity);
+
+  const uncompletedBandLessons = eligibleLessons
+    .filter((l) => l.cefrBand === user.currentBand && !done.has(l.id))
+    .sort(bySectionOrdering);
+  const uncompletedStretchLessons = eligibleLessons
+    .filter((l) => l.stretchPreview && l.cefrBand !== user.currentBand && !done.has(l.id))
+    .sort(bySectionOrdering);
 
   const reviewCandidates = dueItemIds.size > 0
     ? eligibleLessons
@@ -1823,8 +1838,8 @@ export function pickNextLesson(
     isReview = true;
   } else {
     selectedLesson =
-      eligibleLessons.filter((l) => l.cefrBand === user.currentBand)[0] ??
-      eligibleLessons[0];
+      eligibleLessons.filter((l) => l.cefrBand === user.currentBand).sort(bySectionOrdering)[0] ??
+      [...eligibleLessons].sort(bySectionOrdering)[0];
   }
 
   if (!selectedLesson) return null;

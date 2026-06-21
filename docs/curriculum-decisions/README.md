@@ -45,3 +45,4 @@ confidence.
 | # | Title | Status | Date |
 |---|---|---|---|
 | [0001](0001-l2bench-competency-mapping.md) | Map our pedagogy & gates onto the L2-Bench competency taxonomy | Proposed | 2026-06-15 |
+| [0002](0002-ontology-lessons-from-oak.md) | Strengthen the curriculum/progression ontology — lessons from Oak National | Proposed | 2026-06-21 |

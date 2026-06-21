@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant, buildFeedback, composeReviewExercises, formatBand, selectSessionExercises, REVIEW_SESSION_MAX } from "@/lib/logic";
 import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS, DEFAULT_LANGUAGE_ID } from "@/lib/types";
-import type { AppState, Attempt, CanDoStatement, CEFRBand, Exercise, FSRSGrade, Lesson, LanguageItem, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, ScenarioChunk, UserProfile } from "@/lib/types";
+import type { AppState, Attempt, CanDoStatement, CEFRBand, CourseSection, Exercise, FSRSGrade, Lesson, LanguageItem, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, ScenarioChunk, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID, initialState } from "@/lib/data";
 import { migrateState } from "@/lib/store";
 
@@ -1084,6 +1084,94 @@ describe("pickNextLesson — basic sequencing", () => {
     expect(result!.isReview).toBe(true);
     // sortReviews sorts by dueAt ascending (oldest first), so the most-overdue lesson comes first
     expect(result!.lessonId).toBe("l-overdue");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// pickNextLesson — first-run-through sequencing respects CourseSection.ordering
+// (curriculum-decisions/0002 item A). Section ordering governs NEW-content
+// selection only; it must NOT reorder the dynamic review path (ADR-015).
+// ---------------------------------------------------------------------------
+
+function makeSection(id: string, ordering: number, overrides: Partial<CourseSection> = {}): CourseSection {
+  return {
+    id,
+    phase: "phase_1",
+    label: id,
+    cefrBand: "Intro",
+    ordering,
+    ...overrides,
+  };
+}
+
+describe("pickNextLesson — section ordering (decision 0002 item A)", () => {
+  it("serves new-content lessons in CourseSection.ordering order, not array position", () => {
+    // Two sections in the same band; the array is deliberately mis-ordered so
+    // array-position selection (the pre-fix behaviour) would pick the wrong one.
+    const lessons = [
+      makeLesson("l-late", { sectionId: "s-late" }), // ordering 2, but first in array
+      makeLesson("l-early", { sectionId: "s-early" }), // ordering 1, but second in array
+    ];
+    const state = {
+      ...makeSequencerState(lessons, []),
+      courseSections: [makeSection("s-late", 2), makeSection("s-early", 1)],
+    };
+    const result = pickNextLesson(state, DEMO_USER_ID, null);
+    expect(result).not.toBeNull();
+    expect(result!.isReview).toBe(false);
+    // Pre-fix this returns "l-late" (array[0]); the fix must return "l-early".
+    expect(result!.lessonId).toBe("l-early");
+  });
+
+  it("preserves array order within a section and when ordering is equal (stable)", () => {
+    const lessons = [
+      makeLesson("l1", { sectionId: "s1" }),
+      makeLesson("l2", { sectionId: "s1" }),
+    ];
+    const state = {
+      ...makeSequencerState(lessons, []),
+      courseSections: [makeSection("s1", 1)],
+    };
+    const result = pickNextLesson(state, DEMO_USER_ID, null);
+    expect(result!.lessonId).toBe("l1");
+  });
+
+  it("degrades to array order when there are no courseSections (no regression)", () => {
+    const lessons = [makeLesson("l1"), makeLesson("l2"), makeLesson("l3")];
+    const state = makeSequencerState(lessons, []); // courseSections: []
+    const result = pickNextLesson(state, DEMO_USER_ID, null);
+    expect(result!.lessonId).toBe("l1");
+  });
+
+  it("does NOT apply section ordering to the review path (ADR-015 dynamism preserved)", () => {
+    // Two equally-overlapping review candidates; array order is [l-B, l-A] but
+    // section ordering would put l-A (ordering 1) first. The review path must
+    // ignore section ordering and keep its own selection (array order here).
+    const lessons = [
+      makeLesson("l-B", { sectionId: "s-B", itemIds: ["item-B"] }), // section ordering 2
+      makeLesson("l-A", { sectionId: "s-A", itemIds: ["item-A"] }), // section ordering 1
+    ];
+    const due = (id: string, itemId: string): ReviewSchedule => ({
+      id,
+      itemId,
+      userId: DEMO_USER_ID,
+      status: "failed",
+      intervalDays: 1,
+      dueAt: new Date(Date.now() - 1000).toISOString(),
+      lastResult: "failure",
+      timesSeen: 2,
+      consecutiveSuccesses: 0,
+      lapsesCount: 1,
+    });
+    const state = {
+      ...makeSequencerState(lessons, ["l-B", "l-A"], [due("r-b", "item-B"), due("r-a", "item-A")]),
+      courseSections: [makeSection("s-B", 2), makeSection("s-A", 1)],
+    };
+    const result = pickNextLesson(state, DEMO_USER_ID, null);
+    expect(result).not.toBeNull();
+    expect(result!.isReview).toBe(true);
+    // If section ordering leaked into the review path, this would be "l-A".
+    expect(result!.lessonId).toBe("l-B");
   });
 });
 

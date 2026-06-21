@@ -31,7 +31,7 @@ You are the orchestrator. Subagents gather evidence; **you** decide and edit. Ne
 State the target precisely: a commit (`git show <sha> --stat`), a range, a feature area, or a behaviour. Give the subagents the *why* (what the change claims to do) so they can judge whether it delivers.
 
 ### Step 2 — Reviewer subagent
-Spawn with the Agent tool (`subagent_type: general-purpose`, `run_in_background: true` so you can prep while it runs). Scale the depth to the risk. Fill the template:
+Spawn with the Agent tool (`subagent_type: general-purpose`, `model: "opus"`, `run_in_background: true` so you can prep while it runs). Always run reviewer and critic subagents on opus — adversarial review is high-stakes reasoning where model capability matters most. Scale the depth to the risk. Fill the template:
 
 ```
 You are a ruthless, adversarial senior reviewer. Find REAL flaws — correctness
@@ -59,7 +59,7 @@ If something is genuinely fine after investigating, say so briefly — don't inv
 The **"Attack specifically" list is the highest-leverage part** — generic prompts get generic findings. Aim each question at where this particular change most plausibly fails.
 
 ### Step 3 — Critic subagent ("review of the review")
-After the reviewer returns, spawn a second agent to pick holes in the *review*. This removes single-judge bias and false positives.
+After the reviewer returns, spawn a second agent (Agent tool, `model: "opus"`) to pick holes in the *review*. This removes single-judge bias and false positives.
 
 ```
 You are a sharp, fair critic of a code review. Verify each finding against the
@@ -97,6 +97,7 @@ For each real bug, add a regression test/check that fails before the fix (the pr
 
 ## Tips
 - **Scale to risk.** Routine change → one reviewer, light critic. "Audit this thoroughly" / money/auth/isolation → sharper attack list, and consider a *panel* of reviewers with different lenses (correctness / security / abuse) before the critic.
+- **Run subagents on opus.** Pass `model: "opus"` to every reviewer and critic Agent call; the quality of an adversarial review is bounded by the reasoning of the agents doing it.
 - **Run the reviewer in the background** and do prep (reading the touched code, lining up the critic) while it works.
 - **Don't overlap.** While a subagent reads files X/Y, work elsewhere or wait.
 - **Keep agents read-only.** They gather; you edit. This keeps the diff yours and reviewable.

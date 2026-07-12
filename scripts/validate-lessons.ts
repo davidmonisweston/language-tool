@@ -844,6 +844,53 @@ export function checkViolations(
         }
       }
     }
+
+    // -----------------------------------------------------------------
+    // Rule practice-text-1: controlled_practice cloze template must share
+    // content words with the lesson's source passage.
+    //
+    // Discovered via live testing of b1-ch-12: practicePrompt was
+    // "Vul in: 'Het museum ___ in 1895 ___.' (oprichten, passief verleden
+    // tijd)" — neither "museum" nor "1895" appears in the Grachtengordel
+    // passage shown as "Source text". The learner is told to use the
+    // passage but it is irrelevant to the question.
+    //
+    // Heuristic: extract content words (≥ 4 characters) from the fixed
+    // (non-blank) parts of the quoted template. At least one must appear
+    // in the lesson's passageText. Exercises without a quoted cloze
+    // template or without a passageText are exempt.
+    // -----------------------------------------------------------------
+    {
+      const practiceEx = exs.find((e) => e.stepType === "controlled_practice");
+      if (practiceEx && inputEx?.passageText) {
+        const quoteRe = /['\"''""]([^'"''""]*_{2,}[^'"''""]*)['\"''"]/;
+        const tmMatch = practiceEx.prompt.match(quoteRe);
+        if (tmMatch) {
+          const template = tmMatch[1];
+          const fixedParts = template.split(/_{2,}/);
+          const contentWords = fixedParts
+            .flatMap((part) =>
+              normalizeText(part)
+                .replace(/[.,!?;:()]/g, "")
+                .split(/\s+/)
+                .filter((t) => t.length >= 4),
+            )
+            .filter(Boolean);
+          if (contentWords.length > 0) {
+            const passageNorm = normalizeText(inputEx.passageText);
+            const anyMatch = contentWords.some((w) => passageNorm.includes(w));
+            if (!anyMatch) {
+              violations.push({
+                rule: "practice_template_not_in_passage",
+                lessonId: lesson.id,
+                exerciseId: practiceEx.id,
+                detail: `controlled_practice cloze template "${template}" has no content words (≥ 4 chars) in the lesson passage. The "Source text" shown alongside this question is irrelevant — the learner cannot use it to answer. Rewrite the template using a sentence from the passage. Content words checked: [${contentWords.join(", ")}]`,
+              });
+            }
+          }
+        }
+      }
+    }
   }
 
   // -----------------------------------------------------------------

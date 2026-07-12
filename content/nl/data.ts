@@ -445,7 +445,7 @@ const chapterSeed: LessonSeed[] = [
       comprehension_task: { prompt: "Wat heeft Tom dit weekend gedaan?", outputs: ["thuis gewerkt", "gewerkt", "saai"], hint: "Denk aan wat Tom zei over zijn eigen weekend." },
       noticing: { prompt: "Welk hulpwerkwoord wordt in alle perfectumzinnen in de chat gebruikt?", outputs: ["heb", "hebben"], hint: "Kijk naar het hulpwerkwoord, niet het deelwoord." },
       focus_on_form: { prompt: "Maak het voltooid deelwoord: werken → ___, kopen → ___, kijken → ___", outputs: ["gewerkt", "gekocht", "gekeken"], hint: "Ge- + stam + -t of -d" },
-      controlled_practice: { prompt: "Schrijf: 'Gisteren ___ ik brood ___.' (kopen)", outputs: ["heb", "gekocht"], hint: "Heb + voltooid deelwoord aan het eind." },
+      controlled_practice: { prompt: "Schrijf: 'Gisteren ___ ik nieuwe schoenen ___.' (kopen)", outputs: ["heb", "gekocht"], hint: "Heb + voltooid deelwoord aan het eind." },
       production: { prompt: "Schrijf 3–4 zinnen over wat jij dit weekend hebt gedaan. Gebruik hebben + voltooid deelwoord.", outputs: ["heb", "hebben", "gekocht", "gezien"], hint: "Gebruik minstens twee verschillende deelwoorden." },
       transfer: { prompt: "Vertel in 2–3 zinnen over het weekend van een vriend of vriendin. Gebruik de derde persoon.", outputs: ["heeft", "hebben"], hint: "Derde persoon enkelvoud: heeft + deelwoord.", requiredTerms: ["heeft", "gedaan"] },
       reflection: { prompt: "Schrijf één zin over iets dat je gisteren hebt gedaan.", outputs: [""] }
@@ -658,7 +658,7 @@ const chapterSeed: LessonSeed[] = [
         }
       },
       focus_on_form: { prompt: "Gebruik 'werkzaam als' in een zin over jezelf of iemand die je kent.", outputs: ["werkzaam als", "ik ben werkzaam als"], hint: "Ik ben werkzaam als + functietitel." },
-      controlled_practice: { prompt: "Vul in: 'Ik ___ in 2021 ___ aan de Hogeschool.' (afstuderen, perfectum met zijn)", outputs: ["ben", "afgestudeerd"], hint: "Afstuderen gebruikt zijn in de perfectum." },
+      controlled_practice: { prompt: "Vul in: 'Ik ___ in 2019 ___ aan de TU Delft.' (afstuderen, perfectum met zijn)", outputs: ["ben", "afgestudeerd"], hint: "Afstuderen gebruikt zijn in de perfectum." },
       production: { prompt: "Schrijf 3–4 zinnen over jouw werk- of studiegeschiedenis. Gebruik chronologische tijduitdrukkingen en de perfectum.", outputs: ["heb", "ben", "eerst", "daarna", "nu", "op dit moment"], hint: "Van vroeger naar nu: eerst..., daarna..., nu..." },
       transfer: { prompt: "Schrijf een korte LinkedIn-bio voor jezelf of een fictief persoon (4–5 zinnen). Gebruik werkzaam als en chronologische uitdrukkingen.", outputs: ["werkzaam als", "afgestudeerd", "op dit moment", "daarvoor"], hint: "Professioneel maar niet te formeel.", requiredTerms: ["werkzaam als", "daarvoor", "op dit moment"] },
       reflection: { prompt: "Welk onderdeel van je professionele verhaal is het moeilijkst in het Nederlands? Schrijf één zin.", outputs: [""] }
@@ -1088,8 +1088,8 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     noticingOutputs: ["is opgenomen", "opgenomen", "zijn gebouwd", "gebouwd"],
     focusPrompt: "Gebruik de passief verleden tijd: 'De grachten ___ in de 17e eeuw ___.' (bouwen)",
     focusOutputs: ["zijn", "gebouwd"],
-    practicePrompt: "Vul in: 'Het museum ___ in 1895 ___.' (oprichten, passief verleden tijd)",
-    practiceOutputs: ["is", "opgericht"]
+    practicePrompt: "Vul in: 'De grachtengordel ___ in 2010 op de UNESCO-lijst ___.' (opnemen, passief verleden tijd)",
+    practiceOutputs: ["is", "opgenomen"]
   },
   "b1-ch-13": {
     passageType: "sign",

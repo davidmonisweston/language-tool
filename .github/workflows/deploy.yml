@@ -1,4 +1,18 @@
-name: Build and deploy
+# Verification only. This workflow used to scp a build to the Oracle micro at
+# 141.147.118.120 and run it under pm2 — that path is dead:
+#
+#   * language.informededucation.com is a CNAME to Vercel, and the live site
+#     answers with `server: Vercel`.
+#   * On that box, /home/ubuntu/language-tool still exists but pm2 reports zero
+#     online processes, so the app was not running there either.
+#   * The web estate moved to 132.145.68.250 on 17 Aug 2026 and the old box is
+#     being retired, so the old address would soon point at nothing at all.
+#
+# The deploy job was therefore removed rather than repointed: sending a build to
+# a second server that also does not serve this site would only move the
+# problem. Deployment happens through Vercel. The git history holds the old job
+# if a self-hosted path is ever wanted again — it would need the new host.
+name: Verify
 
 on:
   workflow_dispatch:
@@ -33,92 +47,3 @@ jobs:
         run: npm ci
       - name: Run full check suite
         run: npm run check
-
-  deploy:
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Build
-        run: npm run build
-
-      - name: Package build artifact
-        run: |
-          tar \
-            --exclude='.git' \
-            --exclude='.github' \
-            --exclude='node_modules' \
-            --exclude='.env.local' \
-            --exclude='.env.*.local' \
-            --exclude='data/app-state.json' \
-            --exclude='ecosystem.config.js' \
-            -czf /tmp/language-tool.tar.gz .
-
-      - name: Configure SSH
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H 141.147.118.120 >> ~/.ssh/known_hosts
-
-      - name: Upload artifact
-        run: |
-          scp -i ~/.ssh/deploy_key /tmp/language-tool.tar.gz ubuntu@141.147.118.120:/tmp/language-tool.tar.gz
-
-      - name: Deploy on server
-        run: |
-          ssh -i ~/.ssh/deploy_key ubuntu@141.147.118.120 'set -euo pipefail
-            APP_DIR=/home/ubuntu/language-tool
-            RELEASE_DIR=/tmp/language-tool-release
-
-            rm -rf "$RELEASE_DIR"
-            mkdir -p "$RELEASE_DIR"
-            tar -xzf /tmp/language-tool.tar.gz -C "$RELEASE_DIR"
-
-            mkdir -p "$APP_DIR/data"
-            if [ ! -f "$APP_DIR/data/app-state.json" ] && [ -f "$RELEASE_DIR/data/app-state.json" ]; then
-              cp "$RELEASE_DIR/data/app-state.json" "$APP_DIR/data/app-state.json"
-            fi
-
-            for path in "$APP_DIR"/* "$APP_DIR"/.[!.]* "$APP_DIR"/..?*; do
-              [ -e "$path" ] || continue
-              name="$(basename "$path")"
-              case "$name" in
-                .env.local|.env.*.local|data|ecosystem.config.js)
-                  continue
-                  ;;
-              esac
-              rm -rf -- "$path"
-            done
-
-            cp -a "$RELEASE_DIR"/. "$APP_DIR"/
-
-            cd "$APP_DIR"
-            npm ci --omit=dev
-
-            pm2 delete language-tool >/dev/null 2>&1 || true
-            pm2 start node_modules/.bin/next --name language-tool -- start --port 3000
-            pm2 save
-
-            rm -rf "$RELEASE_DIR" /tmp/language-tool.tar.gz
-          '

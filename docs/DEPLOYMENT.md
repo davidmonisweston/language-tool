@@ -26,20 +26,25 @@ The existing helper script also starts the same local dev server:
 
 The `language-tool` PM2 process on the VM has been deleted and the empty PM2 process list saved, so `language.informededucation.com` is no longer expected to serve this app.
 
-If remote deployment is needed again later, manually run the `Build and deploy` workflow from GitHub Actions.
+## Where this actually runs
 
-## GitHub Secret
+**Vercel.** `language.informededucation.com` is a CNAME to Vercel and the live
+site answers with `server: Vercel`.
 
-Add this repository secret:
+The old self-hosted path is gone. It deployed over SSH to an Oracle micro at
+`141.147.118.120` and ran under PM2 there. As of 18 Aug 2026 that was doubly
+dead: the site had already moved to Vercel, and on the box itself PM2 reported
+zero online processes, so the app was not running there either. The rest of the
+web estate moved to a new server on 17 Aug 2026 and the micro is being retired.
 
-- `DEPLOY_SSH_KEY`: the private SSH key that can log in as `ubuntu` on `141.147.118.120`.
+The `deploy` job was therefore **removed** from the workflow rather than
+repointed at the new server — sending builds to a second machine that also does
+not serve this site would only have moved the problem. The workflow now only
+verifies (`npm run check`). Git history holds the old job if a self-hosted path
+is ever wanted again; it would need the new host, not the address above.
 
-The workflow currently deploys to:
-
-- host: `141.147.118.120`
-- user: `ubuntu`
-- app path: `/home/ubuntu/language-tool`
-- PM2 app: `language-tool`
+No `DEPLOY_SSH_KEY` secret is needed any more, and it should be revoked from the
+repository settings if it is still present.
 
 ## Preserved Server Files
 

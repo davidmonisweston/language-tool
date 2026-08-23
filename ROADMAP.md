@@ -37,6 +37,39 @@ Long-term, the codebase becomes a **curriculum engine**: lessons are structured 
 
 ---
 
+## Ideas — not yet scheduled
+
+Captured, not committed. These arrived as loose notes and are parked here until they
+either earn a strategic priority above or a GitHub issue.
+
+**Learning engineering assessment tooling.** Build out the instrumentation needed to
+evaluate impact properly, rather than inferring it from usage. This is the tooling
+underneath priority 6 — efficacy measurement names the *instrument* (pre/post calibrated,
+at intake and 3-month intervals); this is the harness around it.
+
+**Show the skill being strengthened, not just the answer being marked.** After each
+exercise is marked, visually surface which skills it moved — one sketch was challenges
+rendered as post-it notes the learner can watch accumulate. The pull is making cumulative
+spaced review legible to the learner, which is exactly the mechanic mainstream apps hide
+behind streaks and XP. Guardrail: this has to show learning gain, not become another
+engagement surface (see the last design principle below).
+
+**A/B testing for efficacy, two flavours.**
+- Mini RCT-style tests of whether a change actually teaches better.
+- Mechanical Turk comparisons — different lesson sequences against each other, and the
+  tool against ordinary learning.
+
+The second is the one that answers "does this beat the alternative", which no amount of
+internal metrics can. Both feed priority 6.
+
+**Business function map.** A planning exercise rather than a product one: map what needs
+developing across research & evaluation, marketing & sales, finance & ops, legal &
+compliance, engineering, UX, user testing, security, and customer service — to find the
+gaps and rank them. Most of this roadmap is curriculum and engineering; this is the
+deliberate look at everything that is neither.
+
+---
+
 ## Curriculum engine design principles
 
 When content authoring shifts from hand-written to generated, these are the non-negotiable rules (evidence-grounded, see [`docs/PEDAGOGY.md`](docs/PEDAGOGY.md)):

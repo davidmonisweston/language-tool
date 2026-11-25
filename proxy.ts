@@ -16,7 +16,9 @@ function ensureRequestId(request: NextRequest, response: NextResponse): NextResp
 const AUTH_PAGES = ["/sign-in", "/sign-up", "/callback"];
 
 // Public paths: accessible without authentication.
-const PUBLIC_PREFIXES = [...AUTH_PAGES, "/c/", "/o/"];
+// "/dev-login" is a dev-only sign-in helper; its route handler self-gates to
+// non-production (404s otherwise), so listing it here is safe.
+const PUBLIC_PREFIXES = [...AUTH_PAGES, "/c/", "/o/", "/dev-login"];
 
 function captureAttributionCookies(request: NextRequest, response: NextResponse): void {
   const { pathname, searchParams } = request.nextUrl;

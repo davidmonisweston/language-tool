@@ -21,3 +21,7 @@ test-results/
 .ai-review/
 scripts/.sense-check-*.txt
 scripts/.sense-check-cache.json
+.env*
+!.env.example
+env.local
+*:Zone.Identifier

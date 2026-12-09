@@ -14,4 +14,4 @@ export function getResend(): Resend {
 }
 
 export const FROM_ADDRESS = "hello@language.informededucation.com";
-export const ADMIN_EMAIL = "davidaweston+language@gmail.com";
+export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? FROM_ADDRESS;

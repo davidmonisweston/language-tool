@@ -2,7 +2,7 @@
 
 Full, unedited output of a local `--all` run of the AI sense-check suites, preserved as the baseline referenced by the triage issue.
 
-- **Triage summary / themes / priority fixes:** GitHub issue [#12](https://github.com/davidmonisweston-pv/language-tool/issues/12)
+- **Triage summary / themes / priority fixes:** GitHub issue [#12](https://github.com/davidmonisweston/language-tool/issues/12)
 - **Suites:** `scripts/sense-check-exercises.ts` and `scripts/sense-check-scenarios.ts` (Claude Haiku)
 - **Result this run:** 102 exercise findings across 32 lessons (3 clean); 0 scenario findings.
 

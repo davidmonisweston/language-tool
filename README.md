@@ -2,19 +2,83 @@
 
 *Turn passive Dutch into usable Dutch.*
 
-A hosted, partner-aware practice app for post-Duolingo / A2-wall learners. Learners complete structured scenario-led sessions, get AI-graded writing feedback, and speak with Azure Pronunciation Assessment — all scheduled by FSRS-5 spaced repetition.
+A pre-beta, partner-aware adaptive Dutch tutor for post-Duolingo / A2-wall learners. Learners complete structured scenario-led sessions across 19 curriculum sections (41 lessons, 417 exercises, and 3 live conversation scenarios), receive Claude-graded writing feedback, and practise spoken Dutch with Azure Pronunciation Assessment — scheduled by FSRS-5 spaced repetition.
 
 ---
 
-## Prerequisites
+## What this project demonstrates
+
+- **Structured Claude grading & regression evals** — Open-ended writing is graded via forced tool use (`submit_rubric_grade`) on Claude Haiku ([`lib/providers/adapters/anthropic.ts`](lib/providers/adapters/anthropic.ts), [ADR-007](docs/adr/007-llm-rubric-grading.md)), backed by live Anthropic grader evals ([`tests/grader/grader.test.ts`](tests/grader/grader.test.ts)), prompt snapshot tests ([`prompts/prompts.test.ts`](prompts/prompts.test.ts)), and a deterministic mock mode (`PROVIDER_MOCK=true`) for offline CI.
+- **Evidence-grounded pedagogy & human-in-the-loop governance** — Lessons follow a seven-stage loop grounded in second-language acquisition research, with prompt-first repair and FSRS-5 scheduling ([`docs/PEDAGOGY.md`](docs/PEDAGOGY.md)). The [Chief Learning Engineer Charter](docs/CLE_CHARTER.md) defines explicit boundaries on where AI assists versus where calibrated humans sign off, and [curriculum decision 0002](docs/curriculum-decisions/0002-ontology-lessons-from-oak.md) benchmarks the progression ontology against Oak National Academy's open curriculum ontology.
+- **Multi-provider capability abstraction** — All AI and speech calls sit behind a capability layer ([ADR-011](docs/adr/011-provider-abstraction.md), [`lib/providers/models.ts`](lib/providers/models.ts)) that uses Claude for structured rubric grading and learner explanations, OpenAI Realtime/Audio for live voice conversation and transcription, and Azure Speech for phoneme-level pronunciation assessment and TTS.
+- **Institutional governance, security, and cost controls** — Built for cohort and partner pilots ([`docs/PARTNER_PILOT_RUNBOOK.md`](docs/PARTNER_PILOT_RUNBOOK.md)) with Supabase Row Level Security + automated RLS auditing (`npm run audit-rls`), GDPR consent capture and a 30-day audio retention purge cron ([`docs/SECURITY_NOTES.md`](docs/SECURITY_NOTES.md)), per-user spend caps ([`lib/limits.ts`](lib/limits.ts)), and `next-intl` i18n enforced by AST lint.
+- **Automated quality gates & Claude Code workflow** — `npm run check` runs TypeScript, ESLint (including a no-hardcoded-UI-strings rule), a build-time pedagogical content validator ([`scripts/validate-lessons.ts`](scripts/validate-lessons.ts)), dependency-cruiser boundary checks, structural ADR checks, and 660+ unit tests. Project conventions are documented in [`CLAUDE.md`](CLAUDE.md), alongside a two-stage adversarial review skill in [`.claude/skills/adversarial-review/SKILL.md`](.claude/skills/adversarial-review/SKILL.md).
+
+---
+
+## Author & context
+
+Built by **David Monis-Weston** ([informededucation.com](https://www.informededucation.com)) — former secondary maths, physics, and ICT teacher (MEng Engineering & Computing Science, Oxford), founder and former CEO of the Teacher Development Trust, Department for Education adviser on teacher development and national frameworks, co-lead of the *Maths Horizons* national review, and Head of EdTech at Purposeful Ventures.
+
+This is an independent, pre-beta project exploring what it takes to build an adaptive AI tutor that holds up to pedagogical, evaluation, and institutional governance standards rather than engagement metrics.
+
+---
+
+## Architecture overview
+
+```
+content/nl/          — Dutch curriculum data, scenarios, skills, misconceptions, versioned prompts
+lib/types.ts         — shared types and constants (single source of truth)
+lib/logic.ts         — domain logic: scoring, FSRS-5 SRS, sequencing (pure, no I/O)
+lib/providers/       — provider capability layer + adapters (Anthropic, Azure Speech, OpenAI, Mock)
+lib/store.ts         — Supabase read/write adapter (all DB access here)
+app/api/             — thin HTTP handlers (validate input → call logic → return)
+app/                 — Next.js App Router pages and layouts (no business logic)
+components/          — UI components (receive data as props, no direct API calls)
+scripts/             — build-time content validators, architecture checks, ops scripts
+docs/adr/            — 15 Architecture Decision Records
+docs/INFRA.md        — Supabase projects, Vercel deployments, migration discipline
+```
+
+Full module map, canonical locations, boundary rules, and data-flow diagram: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+**Key invariants (enforced in CI):**
+- `lib/logic.ts` is pure — no I/O, no `process.env`. Fully unit-testable.
+- API routes are thin — business logic lives in `lib/logic.ts`, not route handlers.
+- `content/nl/data.ts` is data only — no scoring or sequencing.
+- `lib/types.ts` is the single source of truth for all shared types and constants.
+- Components receive props — no component fetches data or calls logic directly.
+
+---
+
+## Key decisions
+
+Architecture decisions are recorded in [`docs/adr/`](docs/adr/). Highlights:
+
+| ADR | Decision |
+|---|---|
+| 001 | `Exercise.requiredTerms` is the single chip-data source |
+| 002 | `lib/types.ts` owns all shared types and constants |
+| 003 | API routes are thin orchestrators — all logic in `lib/logic.ts` |
+| 004 | FSRS-5 default weights, Grade enum (Hard/Good/Easy) |
+| 006 | Build-time content validator runs in CI |
+| 007 | Claude Haiku with forced tool use for rubric grading |
+| 008 | `classroom_language` lesson genre with `instruct` step type |
+| 011 | Provider abstraction layer (`lib/providers/`) + deterministic CI mock |
+| 014 | `next-intl` UI i18n with AST lint enforcement |
+| 015 | Item-centric, varied deterministic review sessions |
+
+---
+
+## Local setup
+
+### Prerequisites
 
 - **Node.js 20+** — `node -v` should show `v20.x` or later
 - **Supabase CLI** — `npm install -g supabase` (or see [supabase.com/docs/guides/cli](https://supabase.com/docs/guides/cli))
 - **Docker** — required by the Supabase CLI for local Postgres
 
----
-
-## 30-minute setup (local dev)
+### Quick start
 
 ```bash
 # 1. Clone and install
@@ -35,72 +99,29 @@ supabase start
 npm run db:reset
 
 # 5. Start the dev server
-npm run dev          # https://localhost:3000 (HTTPS, for mobile testing)
+npm run dev          # http://localhost:3000
 # or
-npm run dev:local    # http://localhost:3001 (plain HTTP)
+npm run dev:https    # https://localhost:3000 (self-signed HTTPS for mobile mic testing)
 ```
 
-Studio (database UI) is at http://localhost:54323 once `supabase start` is running.
+Studio (database UI) is at `http://localhost:54323` once `supabase start` is running. All environment variables are documented in [`.env.example`](.env.example); staging and production values are covered in [`docs/INFRA.md`](docs/INFRA.md).
 
 ---
 
-## Environment variables
-
-Copy `.env.example` to `.env.local` and fill in values. All variables are documented in that file. For staging and production values, see [`docs/INFRA.md`](docs/INFRA.md).
-
----
-
-## Development
+## Development & checks
 
 ```bash
-npm run check        # typecheck + lint + content validator + arch checks + tests
-npm run validate     # lesson content validator only
-npm run test         # vitest unit tests
-npm run db:push      # push pending migrations to the linked Supabase project
-npm run db:reset     # reset local Supabase and replay all migrations from scratch
-npm run db:dump      # regenerate supabase/schema.sql from the live local schema
+npm run check          # typecheck + lint + content validator + arch checks + unit tests
+npm run validate       # lesson content validator only
+npm run test           # vitest unit tests
+npm run test:grader    # live Anthropic grader evals (requires ANTHROPIC_API_KEY)
+npm run audit-rls      # verify RLS coverage on all public tables
+npm run db:push        # push pending migrations to the linked Supabase project
+npm run db:reset       # reset local Supabase and replay all migrations from scratch
+npm run db:dump        # regenerate supabase/schema.sql from the live local schema
 ```
 
-**Before committing any change to `lib/data.ts`, `lib/logic.ts`, `lib/anthropic.ts`, or `app/api/`**, run `npm run check`.
-
-**Bug discipline**: if a bug surfaces through live testing, add a failing test or validator rule first, confirm it fails, then fix it and confirm it passes. See `CLAUDE.md`.
-
----
-
-## Architecture overview
-
-```
-lib/data.ts          — all lesson content (no logic)
-lib/types.ts         — all shared types and constants (single source of truth)
-lib/logic.ts         — domain logic: scoring, SRS, sequencing (pure, no I/O)
-lib/anthropic.ts     — Claude API integration for grading and feedback
-lib/azure/           — Azure pronunciation assessment + TTS
-lib/openai/          — OpenAI conversation simulation
-lib/store.ts         — Supabase read/write adapter (all DB access here)
-app/api/             — thin HTTP handlers (validate input → call logic → return)
-app/                 — Next.js pages and layouts (no business logic)
-components/          — UI components (receive data as props, no direct API calls)
-scripts/             — build-time validators and architecture checks
-docs/adr/            — Architecture Decision Records
-docs/INFRA.md        — Supabase projects, Vercel deployments, migration discipline
-```
-
-Full module map, canonical locations, boundary rules, and data-flow diagram: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-
-**Key invariants:**
-- `lib/logic.ts` is pure — no I/O, no `process.env`. Fully unit-testable.
-- API routes are thin — business logic lives in `lib/logic.ts`, not route handlers.
-- `lib/data.ts` is data only — no scoring or sequencing.
-- `lib/types.ts` is the single source of truth for all shared types and constants.
-- Components receive props — no component fetches data or calls logic directly.
-
----
-
-## Pedagogy
-
-Lessons follow a seven-stage loop: retrieval → comprehensible input → noticing → form focus → controlled practice → free production → transfer. Feedback uses a prompt-first repair sequence (hint → retry → model → explain). Spaced repetition uses **FSRS-5**.
-
-Full algorithm details: [`docs/PEDAGOGY.md`](docs/PEDAGOGY.md).
+**Bug discipline:** if a bug surfaces through live testing, add a failing test or validator rule first, confirm it fails, then fix it and confirm it passes. See [`CLAUDE.md`](CLAUDE.md).
 
 ---
 
@@ -110,22 +131,6 @@ Staging deploys automatically on every push to `main`. Production deploys on tag
 
 ---
 
-## Key decisions
+## License
 
-Architecture decisions are recorded in `docs/adr/`. Highlights:
-
-| ADR | Decision |
-|---|---|
-| 001 | `Exercise.requiredTerms` is the single chip-data source |
-| 002 | `lib/types.ts` owns all shared types and constants |
-| 003 | API routes are thin orchestrators — all logic in `lib/logic.ts` |
-| 004 | FSRS-5 default weights, Grade enum (Hard/Good/Easy) |
-| 006 | Build-time content validator runs in CI |
-| 007 | Claude Haiku for rubric grading |
-| 008 | `classroom_language` lesson genre with `instruct` step type |
-
----
-
-## Running on a local network (iPhone / tablet testing)
-
-The dev script (`npm run dev`) starts an HTTPS server on `192.168.0.106:3000` using a mkcert certificate. To trust it from another device, install the mkcert root CA (`C:\Users\David\AppData\Local\mkcert\rootCA.pem`) on that device.
+Copyright © 2026 David Monis-Weston. All rights reserved. See [`LICENSE`](LICENSE).

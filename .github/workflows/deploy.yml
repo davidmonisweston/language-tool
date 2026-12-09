@@ -1,17 +1,4 @@
-# Verification only. This workflow used to scp a build to the Oracle micro at
-# 141.147.118.120 and run it under pm2 — that path is dead:
-#
-#   * language.informededucation.com is a CNAME to Vercel, and the live site
-#     answers with `server: Vercel`.
-#   * On that box, /home/ubuntu/language-tool still exists but pm2 reports zero
-#     online processes, so the app was not running there either.
-#   * The web estate moved to 132.145.68.250 on 17 Aug 2026 and the old box is
-#     being retired, so the old address would soon point at nothing at all.
-#
-# The deploy job was therefore removed rather than repointed: sending a build to
-# a second server that also does not serve this site would only move the
-# problem. Deployment happens through Vercel. The git history holds the old job
-# if a self-hosted path is ever wanted again — it would need the new host.
+# Verification only. Deployment happens automatically through Vercel.
 name: Verify
 
 on:

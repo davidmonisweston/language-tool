@@ -4,7 +4,7 @@
  * Targets the first organisation of type 'internal' by default.
  *
  * Usage:
- *   tsx scripts/grant_admin.ts --email davidaweston@gmail.com [--role owner] [--org-slug <slug>] [--dry-run]
+ *   tsx scripts/grant_admin.ts --email admin@example.com [--role owner] [--org-slug <slug>] [--dry-run]
  */
 
 import { serviceClient } from "@/lib/supabase";

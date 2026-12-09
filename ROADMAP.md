@@ -2,7 +2,7 @@
 
 > Strategic direction only. Nothing here is committed; priorities shift as the product evolves.
 >
-> Current architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Learning model: [`docs/PEDAGOGY.md`](docs/PEDAGOGY.md) · Active work items: [GitHub Issues](https://github.com/davidmonisweston-pv/language-tool/issues)
+> Current architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Learning model: [`docs/PEDAGOGY.md`](docs/PEDAGOGY.md) · Active work items: [GitHub Issues](https://github.com/davidmonisweston/language-tool/issues)
 
 ---
 
@@ -18,20 +18,21 @@ Long-term, the codebase becomes a **curriculum engine**: lessons are structured 
 
 | Area | Status |
 |---|---|
-| Placement + diagnostic | Built |
-| A1/A2 lesson content (Intro + A1 + A2) | In progress — 41 lessons across 4 section bands |
+| Placement + diagnostic | Built (3-task placement across Intro / A1 / A2 / B1 Bridge) |
+| Intro + A1/A2 lesson content | 14 lessons across 4 section bands |
 | A2–B1 bridge | 3 lessons |
-| B1 chapter structure (chapters 1–14) | Defined — vocabulary, sections, prerequisites wired up |
-| B1 lesson content | Partial — chapters 1, 2, 4, 8 have lessons; 10 chapters empty |
+| B1 chapters (1–14) | All 14 chapters populated (24 lessons total; chapters 3, 5–7, and 9–14 currently have 1 lesson each) |
+| Practice Room scenarios | 3 interactive scenarios (`borrel`, `huisarts`, `familie_diner`) |
+| Totals | 19 course sections, 41 lessons, 417 exercises, 47 SRS items + 26 scenario chunks |
 
 ---
 
 ## Strategic priorities
 
-1. **Complete A1/A2 lesson coverage** — close gaps across all section bands; every unit should have at least one full lesson loop
-2. **Complete B1 lesson content** — author lessons for the 10 empty chapters; integrate with the A2–B1 bridge
-3. **Pronunciation assessment** — Azure Pronunciation Assessment (intelligibility-based, nl-NL; 3-milestone plan in GitHub Issues [#1](https://github.com/davidmonisweston-pv/language-tool/issues/1))
-4. **Classroom language genre** — Dutch instructional vocabulary + `classroom_language` lessons ([#2](https://github.com/davidmonisweston-pv/language-tool/issues/2), [#3](https://github.com/davidmonisweston-pv/language-tool/issues/3))
+1. **Deepen B1 & listening coverage** — expand the 1-lesson B1 chapters and add real-world listening scenarios (currently the lightest skill across the 417 exercises)
+2. **Triage AI sense-check backlog** — work through the Intro/A1/A2 findings in [`docs/reports/ai-sense-check-2026-06-14.md`](docs/reports/ai-sense-check-2026-06-14.md)
+3. **Pronunciation assessment** — Azure Pronunciation Assessment (intelligibility-based, nl-NL; 3-milestone plan in GitHub Issues [#1](https://github.com/davidmonisweston/language-tool/issues/1))
+4. **Classroom language genre** — Dutch instructional vocabulary + `classroom_language` lessons ([#2](https://github.com/davidmonisweston/language-tool/issues/2), [#3](https://github.com/davidmonisweston/language-tool/issues/3))
 5. **Curriculum engine** — CEFR can-do descriptors as objectives, LLM generation pipeline with QA gates, adversarial review, content versioning
 6. **Efficacy measurement** — pre/post calibrated instrument at intake and 3-month intervals; primary OKR is learning gain per active hour, not streaks
 

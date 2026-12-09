@@ -94,6 +94,7 @@ const CHECKS: Check[] = [
       "lib/auth/deletion.test.ts",
       "lib/auth/consent.test.ts",
       "lib/store-reconcile.test.ts",
+      "app/api/cron/purge-audio/route.test.ts",
     ],
   },
   {

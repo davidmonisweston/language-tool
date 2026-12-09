@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --experimental-https --experimental-https-cert ./192.168.0.106+2.pem --experimental-https-key ./192.168.0.106+2-key.pem",
+    "dev": "next dev",
+    "dev:https": "next dev --experimental-https",
     "dev:local": "next dev --port 3001",
     "build": "next build",
     "start": "next start",

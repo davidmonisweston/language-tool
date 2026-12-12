@@ -19,6 +19,15 @@ export const settings = {
   // SUPPORTED_LOCALES are offered; add a label here when a locale ships.
   localeEnGb: "English (UK)",
 
+  // Speech-processing consent (optional, revocable; gates every speaking exercise)
+  speechConsentHeading: "Speaking practice",
+  speechConsentHelp:
+    "Speaking exercises and conversations send your recorded audio to our speech providers for transcription and pronunciation scoring. Recordings are kept for up to 30 days, then deleted. You can change this at any time.",
+  speechConsentLabel: "I consent to my voice recordings being processed for speaking practice.",
+  speechConsentStatusOn: "Speaking practice is on.",
+  speechConsentStatusOff: "Speaking practice is off. Speaking exercises and conversations will be skipped.",
+  speechConsentSave: "Save choice",
+
   // Deletion section
   deletionSuccess: "Your deletion request has been received. We will process it within 30 days.",
   deletionWarning:

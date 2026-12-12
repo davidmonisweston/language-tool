@@ -5,7 +5,9 @@ import {
   updateProfileAction,
   requestDeletionAction,
   adminStartLessonAction,
+  updateSpeechConsentAction,
   type SettingsFormState,
+  type ConsentFormState,
   type DeletionFormState,
   type AdminNextLessonState,
 } from "./actions";
@@ -154,6 +156,32 @@ export function AdminNextLessonForm({ lessons }: { lessons: AdminLessonOption[] 
 
       <button className="auth-btn" type="submit" disabled={pending || !lessonId}>
         {pending ? t("adminStartPending") : t("adminStartButton")}
+      </button>
+    </form>
+  );
+}
+
+export function SpeechConsentForm({ granted }: { granted: boolean }) {
+  const t = useTranslations("settings");
+  const initialState: ConsentFormState = { granted };
+  const [state, formAction, pending] = useActionState(updateSpeechConsentAction, initialState);
+  const current = state.granted ?? granted;
+
+  return (
+    <form action={formAction} className="settings-form" id="speech-consent">
+      <h2>{t("speechConsentHeading")}</h2>
+      {state.error && <div className="auth-notice error">{state.error}</div>}
+      {state.success && <div className="auth-notice success">{state.success}</div>}
+      <p className="small">{t("speechConsentHelp")}</p>
+      <p className="small">
+        {current ? t("speechConsentStatusOn") : t("speechConsentStatusOff")}
+      </p>
+      <label style={{ display: "flex", gap: "0.75rem", marginBottom: "0.75rem", cursor: "pointer" }}>
+        <input type="checkbox" name="speech_processing" defaultChecked={current} key={String(current)} />
+        <span>{t("speechConsentLabel")}</span>
+      </label>
+      <button className="auth-btn" type="submit" disabled={pending}>
+        {pending ? t("savePending") : t("speechConsentSave")}
       </button>
     </form>
   );

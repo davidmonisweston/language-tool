@@ -10,6 +10,7 @@ import { sendDeletionAlert } from "@/lib/email/send";
 import { isSupportedLocale } from "@/lib/i18n/locales";
 import { checkIsAdmin } from "@/lib/admin/stats";
 import { adminStartLessonAtStep } from "@/lib/logic";
+import { setConsent } from "@/lib/auth/consent";
 
 export type SettingsFormState = { error?: string; success?: string };
 
@@ -96,4 +97,27 @@ export async function adminStartLessonAction(
 
   // Outside the try: redirect() throws a control-flow signal Next intercepts.
   redirect(`/lessons/${sessionId}`);
+}
+
+export type ConsentFormState = { error?: string; success?: string; granted?: boolean };
+
+/**
+ * Grant or withdraw speech-processing consent for the signed-in learner. The
+ * user id comes from the session, never the form, so a learner can only change
+ * their own consent. The speaking routes keep enforcing hasConsent() server-side.
+ */
+export async function updateSpeechConsentAction(
+  _: ConsentFormState,
+  formData: FormData
+): Promise<ConsentFormState> {
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Not authenticated." };
+
+  const granted = formData.get("speech_processing") === "on";
+  const ok = await setConsent(user.id, "speech_processing", granted);
+  if (!ok) return { error: "Could not save your choice. Please try again." };
+
+  revalidatePath("/settings");
+  return { granted, success: granted ? "Speech processing turned on." : "Speech processing turned off." };
 }

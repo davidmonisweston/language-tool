@@ -12,7 +12,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.describe("Sign-in page", () => {
   test("a failed callback explains how to request a fresh link", async ({ page }) => {
     await page.goto("/callback");
-    await expect(page.getByRole("alert")).toContainText("open it in this browser");
+    // Scoped to the card: Next.js also renders a (hidden) route-announcer alert.
+    await expect(page.locator(".auth-card").getByRole("alert")).toContainText("open it in this browser");
     await expect(page.getByLabel("Email address")).toBeEditable();
   });
 

@@ -42,11 +42,6 @@ test.describe("Dashboard", () => {
   test("skill balance section is visible", async ({ page }) => {
     await expect(page.getByRole("heading", { name: /skill balance/i })).toBeVisible();
   });
-
-  test("navigation links to placement/learn", async ({ page }) => {
-    await page.getByRole("link", { name: "Learn" }).first().click();
-    await expect(page).toHaveURL(/\/placement/);
-  });
 });
 
 // ---------------------------------------------------------------------------

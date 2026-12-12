@@ -30,7 +30,10 @@ vi.mock("@/lib/providers/adapters/mock", () => ({
 
 vi.mock("@/lib/providers/adapters/anthropic", () => ({
   evaluateRubricWithAnthropic: vi.fn().mockResolvedValue({ score: 1, hint: "", explanation: "" }),
-  answerFeedbackQuestionWithAnthropic: vi.fn().mockResolvedValue("explanation"),
+  respondToReflectionWithAnthropic: vi.fn().mockResolvedValue({ correctnessScore: 1, communicativeSuccess: true, targetError: "none", gradingSource: "anthropic", explanation: "Thanks." }),
+  REFLECTION_PROMPT_NAME: "reflection-response",
+  REFLECTION_PROMPT_VERSION: 1,
+  answerFeedbackQuestionWithAnthropic: vi.fn().mockResolvedValue({ answer: "explanation", usage: { input_tokens: 351, output_tokens: 72 } }),
   hasAnthropicRubricSupport: () => true,
   parseRubricToolResponse: vi.fn(),
   RUBRIC_PROMPT_NAME: "rubric-grade",
@@ -79,6 +82,17 @@ describe("provider entry points record billable usage", () => {
     expect(lastOperation()).toBe("rubric_grading");
   });
 
+  it("respondToReflection → rubric_grading", async () => {
+    const { respondToReflection } = await import("@/lib/providers/grading");
+    await respondToReflection(
+      { id: "e1", prompt: "p", expectedOutputs: [], languageId: DEFAULT_LANGUAGE_ID } as never,
+      "my reflection",
+      OPTS,
+    );
+    expect(writeBillableUsageMock).toHaveBeenCalledTimes(1);
+    expect(lastOperation()).toBe("rubric_grading");
+  });
+
   it("explainFeedback → feedback_explain", async () => {
     const { explainFeedback } = await import("@/lib/providers/grading");
     await explainFeedback(
@@ -92,6 +106,7 @@ describe("provider entry points record billable usage", () => {
     );
     expect(writeBillableUsageMock).toHaveBeenCalledTimes(1);
     expect(lastOperation()).toBe("feedback_explain");
+    expect(writeBillableUsageMock.mock.calls[0][0]).toMatchObject({ inputUnits: 351, outputUnits: 72 });
   });
 
   it("getConversationOpening → conversation_turn", async () => {

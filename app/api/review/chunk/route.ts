@@ -24,7 +24,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
     let grade: FSRSGrade;
     if (mode === "production") {
       if (!body.userResponse) return badRequest("not_found", "userResponse required for production mode");
-      grade = gradeChunkResponse(body.userResponse, chunk.text);
+      grade = gradeChunkResponse(body.userResponse, chunk.text, chunk.acceptedTranslations);
     } else {
       // Recognition: learner self-rates recall
       grade = body.selfRated ? 3 : 1;

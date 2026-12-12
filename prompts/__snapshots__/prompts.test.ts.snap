@@ -2,7 +2,11 @@
 
 exports[`prompt template stability > nl:conversation-grade:1 template hash is stable 1`] = `"bc9b23b417cb1b89f7fc02db949473244adb0b0c0f3b9e97a0c417a4d372dd15"`;
 
+exports[`prompt template stability > nl:conversation-grade:2 template hash is stable 1`] = `"3af36ff0c73892a1e02903562fffa0e55392c4c7011936cd45ed0e79cbc8aeda"`;
+
 exports[`prompt template stability > nl:conversation-realtime-instructions:1 template hash is stable 1`] = `"c280211d812813a2376e3136487f47c33469d5a76a85dc6a22f09f3178ac913b"`;
+
+exports[`prompt template stability > nl:conversation-realtime-instructions:2 template hash is stable 1`] = `"bae21a9abcceeaf09650b7c3facb7fa08123d53a40f08c16f3d8a8675540e7d2"`;
 
 exports[`prompt template stability > nl:conversation-tutor-system:1 template hash is stable 1`] = `"7a4f5e3185ee77c94117fc1ab3b459030be6890332ca1571aad3784a76627ef6"`;
 
@@ -10,8 +14,18 @@ exports[`prompt template stability > nl:diagnostic:1 template hash is stable 1`]
 
 exports[`prompt template stability > nl:feedback-explain:1 template hash is stable 1`] = `"ef7eb4476a4df1611aab177450c01a04692f8b1167ec855a829c5ca33a334116"`;
 
+exports[`prompt template stability > nl:feedback-explain:2 template hash is stable 1`] = `"ec39db8bd450c857a2468ef4ba798e8de44353ae93aaee9b813ae30c80a8de0d"`;
+
+exports[`prompt template stability > nl:reflection-response:1 template hash is stable 1`] = `"9d4147654d8e7fa38d180bf2527e8eefa34ff67dd3563fa2470f46c0052758df"`;
+
 exports[`prompt template stability > nl:rubric-grading:1 template hash is stable 1`] = `"644d669332747cfd4d8db73132a0af34348b29e2dc1134b92c6cbaf966b42d6e"`;
 
 exports[`prompt template stability > nl:rubric-grading:2 template hash is stable 1`] = `"e4f2debd934ed37ccb7dffb6c205024063129d6d939a56e57221e66fcc801ac4"`;
+
+exports[`prompt template stability > nl:rubric-grading:3 template hash is stable 1`] = `"05a50eabf16d0eb26c50bd8ce8691f20d044ab8d2a747485b677fd3909925b21"`;
+
+exports[`prompt template stability > nl:rubric-grading:4 template hash is stable 1`] = `"a3403488b028f0502b036c03f8e2e2ecef94b5e50e1d9d02e36962652814dfec"`;
+
+exports[`prompt template stability > nl:rubric-grading:5 template hash is stable 1`] = `"b808e210120407a62bcbf1a284b3a93aa9dc62c271bde74f8aeab2429fb3f8ec"`;
 
 exports[`prompt template stability > nl:transcription-steer:1 template hash is stable 1`] = `"3fec6f2fa77753d0043fb8f04b29e46f366f1d4d7f2c0beba126324d272fcb15"`;

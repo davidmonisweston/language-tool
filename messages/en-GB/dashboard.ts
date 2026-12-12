@@ -43,12 +43,12 @@ export const dashboard = {
     body: "You completed all lessons in your previous band. New content is now unlocked.",
   },
   practiceRoom: {
-    chunkHeading: "Practice Room",
-    body: "Scenario-based chunk practice and spaced review.",
-    chunkButton: "Chunk review →",
-    scenarioHeading: "Practice Room",
-    scenarioBody: "Scenario-based conversations — respond naturally, get targeted feedback.",
-    openButton: "Open →",
+    chunkHeading: "Phrase review",
+    body: "Recall individual Dutch phrases with flashcards.",
+    chunkButton: "Review phrases →",
+    scenarioHeading: "Practice Room · Scenarios",
+    scenarioBody: "Try a conversation at work, at the GP or over dinner.",
+    openButton: "Choose a scenario →",
   },
   recommended: {
     heading: "Recommended next",

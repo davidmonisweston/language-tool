@@ -2708,7 +2708,244 @@ describe("buildFeedback — answer passes but carries a correction", () => {
     expect(buildFeedback(exercise, result, learnerInput).annotatedAnswer).toBeDefined();
   });
 
+  it("retains structured corrections when the summary grade says no target error", () => {
+    const feedback = buildFeedback(exercise, { ...result, targetError: "none" }, learnerInput);
+    expect(feedback.annotatedAnswer?.spans).toContainEqual({
+      text: "bevalt me mee", status: "issue", suggestion: "bevalt me goed",
+    });
+  });
+
+  it("keeps the specific next step when part of a response is missing", () => {
+    const hint = "Say something about your own neighbourhood.";
+    const feedback = buildFeedback(exercise, {
+      ...result, targetError: "meaning", communicativeSuccess: false, hint,
+    }, learnerInput);
+    expect(feedback.retryRequested).toBe(true);
+    expect(feedback.hint).toBe(hint);
+  });
+
   it("does not label a corrected answer with a bare 'Correct.'", () => {
     expect(buildFeedback(exercise, result, learnerInput).hint).not.toBe("Correct.");
+  });
+});
+
+describe("borrel replies", () => {
+  it.each(["borrel-production", "borrel-speaking"])("keeps the example out of the grading targets for %s", id => {
+    const exercise = initialState.exercises.find(ex => ex.id === id)!;
+    expect(exercise.expectedOutputs).toEqual([]);
+    expect(exercise.allowedVariants).toEqual([]);
+    expect(exercise.tutorNote).toContain("Accept any start time or duration");
+    const feedback = buildFeedback(exercise, {
+      gradingSource: "anthropic",
+      communicativeSuccess: false,
+      correctnessScore: 0.6,
+      targetError: "meaning",
+      hint: "When did you start?",
+    }, "Het bevalt me goed.");
+    expect(feedback.modelAnswer).toBe("Ik ben hier twee maanden geleden begonnen. Het bevalt me goed.");
+    expect(feedback.hint).toBe("When did you start?");
+  });
+});
+
+describe("buildFeedback — reflection never asks for a retry (live test 2026-12-12)", () => {
+  // The reflection step says "any answer counts", but a low rubric score made
+  // the card show "Try again" as the main action with "Skip and continue".
+  const exercise = makeStubExercise("ex-reflect", "l1", {
+    stepType: "reflection",
+    interactionMode: "read_write",
+    scoringMode: "rubric",
+    expectedOutputs: [],
+  });
+  const learnerInput = "Ik wen aan is the most natural. Although I thought it was reflexive.";
+  const lowScore = {
+    correctnessScore: 0.6,
+    communicativeSuccess: true,
+    targetError: "verb_form" as const,
+    gradingSource: "anthropic" as const,
+    explanation: "wennen aan takes no reflexive.",
+  };
+
+  it("does not request a retry even with a low score", () => {
+    expect(buildFeedback(exercise, lowScore, learnerInput).retryRequested).toBe(false);
+  });
+
+  it("advances", () => {
+    expect(buildFeedback(exercise, lowScore, learnerInput).nextAction).toBe("advance");
+  });
+
+  it("thanks the learner instead of 'You can move on. Here's what to work on next.'", () => {
+    const fb = buildFeedback(exercise, { ...lowScore, correctionNote: "x → y" }, learnerInput);
+    expect(fb.hint).toBe("Thanks for reflecting.");
+  });
+
+  it("does not request a retry when the grader says meaning was unclear", () => {
+    expect(buildFeedback(exercise, { ...lowScore, targetError: "meaning" as const, communicativeSuccess: false }, learnerInput).retryRequested).toBe(false);
+  });
+});
+
+describe("answer matching is whole-word (sweep 2026-12-12, lesson-a2-perfect)", () => {
+  it("does not accept 'hebben' because it contains 'ben'", () => {
+    expect(scoreVariantAttempt("x", "hebben", ["ben", "zijn"], ["ben", "zijn"]).correct).toBe(false);
+  });
+  it("does not accept the misspelling 'gegaant' because it contains 'gegaan'", () => {
+    expect(scoreVariantAttempt("x", "gegaant", ["gegaan"], ["gegaan"]).correct).toBe(false);
+  });
+  it("dictation: 'gegaant' is not an exact match for 'gegaan'", () => {
+    expect(transcriptSimilarity("gegaant", ["gegaan"]).ratio).toBeGreaterThan(0);
+    expect(transcriptSimilarity("Ik ben gegaan.", ["ik ben gegaan"]).ratio).toBe(0);
+  });
+
+  it("still accepts an allowed variant inside a longer answer", () => {
+    expect(scoreVariantAttempt("x", "Ik ben gegaan.", ["ik ben gegaan"], ["ben"]).correct).toBe(true);
+    expect(scoreVariantAttempt("x", "ja, ik ben gisteren gegaan", [], ["ik ben"]).correct).toBe(true);
+  });
+  it("noticing step: 'hebben' is wrong in the real lesson", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-a2-perfect-noticing")!;
+    expect(evaluateExerciseDeterministically("hebben", e).communicativeSuccess).toBe(false);
+  });
+  it("retrieval step: 'gegaant' is not marked fully correct in the real lesson", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-a2-perfect-retrieval")!;
+    expect(evaluateExerciseDeterministically("gegaant", e).correctnessScore).toBeLessThan(1);
+  });
+  it("focus-on-form: 'heb' is a wrong auxiliary, not a misspelling of 'ben'", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-a2-perfect-focus_on_form")!;
+    const r = evaluateExerciseDeterministically("Ik heb naar de markt gegaan", e);
+    expect(r.targetError).not.toBe("spelling");
+    expect(r.correctnessScore).toBeLessThan(0.8); // asks for a retry
+  });
+});
+
+import { shouldAskAiToRecheck } from "@/lib/logic";
+
+describe("shouldAskAiToRecheck — AI re-checks rejected sentence answers (sweep 2026-12-12)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const fail = { correctnessScore: 0.35, communicativeSuccess: false, targetError: "vocabulary" as const, gradingSource: "deterministic" as const };
+  const pass = { correctnessScore: 1, communicativeSuccess: true, targetError: "none" as const, gradingSource: "deterministic" as const };
+
+  it("re-checks a rejected translation sentence (valid word order 'Gisteren is ze…' was rejected)", () => {
+    expect(shouldAskAiToRecheck(ex("lesson-a2-perfect-controlled_practice"), "Gisteren is ze naar school gegaan.", fail)).toBe(true);
+  });
+  it("does not spend an AI call on an answer that already passed", () => {
+    expect(shouldAskAiToRecheck(ex("lesson-a2-perfect-controlled_practice"), "Ze is gisteren naar school gegaan.", pass)).toBe(false);
+  });
+  it("does not re-check single-word answers", () => {
+    expect(shouldAskAiToRecheck(ex("lesson-a2-perfect-noticing"), "hebben", fail)).toBe(false);
+  });
+  it("does not re-check dictation (exact transcription is the point)", () => {
+    const dictation = initialState.exercises.find((x) => x.interactionMode === "listen_type" && x.expectedOutputs.some((o) => o.split(" ").length >= 3));
+    if (dictation) expect(shouldAskAiToRecheck(dictation, "iets heel anders hier", fail)).toBe(false);
+  });
+});
+
+import { matchesTerm } from "@/lib/types";
+
+describe("matchesTerm is whole-word (sweep 2026-12-12)", () => {
+  it("'is' is not found inside 'gisteren'", () => {
+    expect(matchesTerm("is", "Mijn vriend ben gisteren gegaan")).toBe(false);
+  });
+  it("finds a whole word, any case, next to punctuation", () => {
+    expect(matchesTerm("gegaan", "Ik ben naar huis gegaan.")).toBe(true);
+    expect(matchesTerm("Is", "mijn vriend is weg")).toBe(true);
+  });
+  it("keeps '...' gaps for split phrases", () => {
+    expect(matchesTerm("ben...gegaan", "ik ben gisteren naar huis gegaan")).toBe(true);
+  });
+  it("handles accented letters as part of a word", () => {
+    expect(matchesTerm("café", "We zijn naar het café gegaan")).toBe(true);
+    expect(matchesTerm("caf", "We zijn naar het café gegaan")).toBe(false);
+  });
+});
+
+import { enforceRequiredTerms } from "@/lib/logic";
+
+describe("enforceRequiredTerms — a missing required word is called out explicitly (sweep 2026-12-12)", () => {
+  const exercise = makeStubExercise("ex-req", "l1", { stepType: "transfer", scoringMode: "rubric", requiredTerms: ["is", "gegaan"], expectedOutputs: ["is", "gegaan"] });
+  const pass = { correctnessScore: 0.95, communicativeSuccess: true, targetError: "none" as const, gradingSource: "anthropic" as const, explanation: "Correct use of zijn with fietsen." };
+
+  it("asks for a retry and names the missing word when the Dutch is otherwise fine", () => {
+    const r = enforceRequiredTerms(pass, exercise, "Mijn vriend is gisteren naar Utrecht gefietst.");
+    expect(r.correctnessScore).toBeLessThan(0.8);
+    expect(r.hint).toContain("“gegaan”");
+    expect(r.hint).toMatch(/asks you to use/);
+  });
+  it("leaves a result alone when every required word is there", () => {
+    expect(enforceRequiredTerms(pass, exercise, "Mijn vriendin is gisteren naar het strand gegaan.")).toEqual(pass);
+  });
+  it("adds the missing-word note to an answer that already failed for another reason", () => {
+    const fail = { ...pass, correctnessScore: 0.4, targetError: "verb_form" as const, hint: "Use is, not ben." };
+    const r = enforceRequiredTerms(fail, exercise, "Mijn vriend ben gisteren naar Rotterdam gefietst.");
+    expect(r.hint).toContain("“is”");
+    expect(r.hint).toContain("Use is, not ben.");
+  });
+  it("does nothing without required terms", () => {
+    const plain = makeStubExercise("ex-plain", "l1", { stepType: "production", scoringMode: "rubric", expectedOutputs: [] });
+    expect(enforceRequiredTerms(pass, plain, "whatever")).toEqual(pass);
+  });
+});
+
+import { revisionExercise } from "@/lib/logic";
+
+describe("revision (feedback) step is graded against the task it revises (sweep 2026-12-12)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  it("uses the revised step's task and targets, keeping the revision's own id and step type", () => {
+    const r = revisionExercise(ex("lesson-a2-perfect-feedback"), ex("lesson-a2-perfect-production"));
+    expect(r.id).toBe("lesson-a2-perfect-feedback");
+    expect(r.stepType).toBe("feedback");
+    expect(r.expectedOutputs).toContain("gegaan");
+    expect(r.prompt).toContain("Describe one movement action");
+    expect(r.tutorNote).toMatch(/revision/i);
+  });
+  it("without AI, gibberish no longer passes the revision step", () => {
+    expect(evaluateExerciseDeterministically("asdfghjk", ex("lesson-a2-perfect-feedback")).communicativeSuccess).toBe(false);
+  });
+  it("without AI, a real sentence still passes", () => {
+    expect(evaluateExerciseDeterministically("Gisteren ben ik naar de markt gegaan.", ex("lesson-a2-perfect-feedback")).communicativeSuccess).toBe(true);
+  });
+  it("the revision step no longer shows the internal 'Revision is mandatory in this tutor' line", () => {
+    expect(ex("lesson-a2-perfect-feedback").explanation ?? "").not.toMatch(/mandatory in this tutor/);
+  });
+});
+
+import { readingPassageFor } from "@/lib/logic";
+
+describe("reading questions judge understanding, not grammar (sweep 2026-12-12)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const formSlip = { correctnessScore: 0.6, communicativeSuccess: true, targetError: "verb_form" as const, gradingSource: "anthropic" as const, explanation: "Use heeft gekeken." };
+
+  it("a grammar slip on a correct comprehension answer does not ask for a retry ('Hij keek een film')", () => {
+    expect(buildFeedback(ex("lesson-a2-perfect-comprehension_task"), formSlip, "Hij keek een film").retryRequested).toBe(false);
+  });
+  it("a wrong understanding still asks for a retry", () => {
+    const wrong = { ...formSlip, communicativeSuccess: false, targetError: "meaning" as const, correctnessScore: 0.2 };
+    expect(buildFeedback(ex("lesson-a2-perfect-input"), wrong, "met de fiets").retryRequested).toBe(true);
+  });
+  it("finds the passage for a question that has none of its own (from the lesson's input step)", () => {
+    const lesson = initialState.lessons.find((l) => l.id === "lesson-a2-perfect")!;
+    expect(readingPassageFor(ex("lesson-a2-perfect-comprehension_task"), lesson, initialState.exercises)).toContain("Joris");
+  });
+  it("returns nothing for non-reading steps", () => {
+    const lesson = initialState.lessons.find((l) => l.id === "lesson-a2-perfect")!;
+    expect(readingPassageFor(ex("lesson-a2-perfect-production"), lesson, initialState.exercises)).toBeUndefined();
+  });
+});
+
+describe("near-miss typos are diagnosed as spelling (sweep 2026-12-12)", () => {
+  it("'gegaant' for 'gegaan' is a spelling slip, not a vocabulary problem", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-a2-perfect-retrieval")!;
+    expect(evaluateExerciseDeterministically("gegaant", e).targetError).toBe("spelling");
+  });
+  it("a short wrong word is not called a typo ('heb' vs 'ben')", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-a2-perfect-noticing")!;
+    expect(evaluateExerciseDeterministically("is", e).targetError).not.toBe("spelling");
+  });
+});
+
+describe("content: exercises accept their own listed answers (sweep 2026-12-12)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  it("integration noticing: the text labels the first part 'Situatie'", () => {
+    expect(evaluateExerciseDeterministically("situatie, mening, actie", ex("lesson-b1-integration-noticing")).communicativeSuccess).toBe(true);
+  });
+  it("koffie sentence: 'een koffie alsjeblieft' without accents is accepted", () => {
+    expect(evaluateExerciseDeterministically("een koffie alsjeblieft", ex("cl-a1-rev-phrases-pron-sentence")).communicativeSuccess).toBe(true);
   });
 });

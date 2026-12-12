@@ -9,11 +9,18 @@
 
 import { prompt as nlRubricV1 } from "../content/nl/prompts/grading/rubric-v1";
 import { prompt as nlRubricV2 } from "../content/nl/prompts/grading/rubric-v2";
+import { prompt as nlRubricV3 } from "../content/nl/prompts/grading/rubric-v3";
+import { prompt as nlRubricV4 } from "../content/nl/prompts/grading/rubric-v4";
+import { prompt as nlRubricV5 } from "../content/nl/prompts/grading/rubric-v5";
 import { prompt as nlFeedbackExplainV1 } from "../content/nl/prompts/grading/feedback-explain-v1";
+import { prompt as nlFeedbackExplainV2 } from "../content/nl/prompts/grading/feedback-explain-v2";
 import { prompt as nlDiagnosticV1 } from "../content/nl/prompts/grading/diagnostic-v1";
+import { prompt as nlReflectionV1 } from "../content/nl/prompts/grading/reflection-v1";
 import { prompt as nlConversationGradeV1 } from "../content/nl/prompts/conversation/grade-v1";
+import { prompt as nlConversationGradeV2 } from "../content/nl/prompts/conversation/grade-v2";
 import { prompt as nlConversationTutorSystemV1 } from "../content/nl/prompts/conversation/tutor-system-v1";
 import { prompt as nlConversationRealtimeInstructionsV1 } from "../content/nl/prompts/conversation/realtime-instructions-v1";
+import { prompt as nlConversationRealtimeInstructionsV2 } from "../content/nl/prompts/conversation/realtime-instructions-v2";
 import { prompt as nlTranscriptionSteerV1 } from "../content/nl/prompts/transcription/steer-v1";
 
 export type PromptEntry = {
@@ -35,11 +42,18 @@ export const promptRegistry: Record<string, PromptEntry> = Object.fromEntries(
   [
     nlRubricV1,
     nlRubricV2,
+    nlRubricV3,
+    nlRubricV4,
+    nlRubricV5,
     nlFeedbackExplainV1,
+    nlFeedbackExplainV2,
     nlDiagnosticV1,
+    nlReflectionV1,
     nlConversationGradeV1,
+    nlConversationGradeV2,
     nlConversationTutorSystemV1,
     nlConversationRealtimeInstructionsV1,
+    nlConversationRealtimeInstructionsV2,
     nlTranscriptionSteerV1,
   ].map((entry) => [key(entry.name, entry.targetLanguage, entry.version), entry])
 );

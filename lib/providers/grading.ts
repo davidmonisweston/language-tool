@@ -4,6 +4,9 @@
 import type { Exercise, FeedbackEvent } from "@/lib/types";
 import {
   evaluateRubricWithAnthropic,
+  respondToReflectionWithAnthropic,
+  REFLECTION_PROMPT_NAME,
+  REFLECTION_PROMPT_VERSION,
   hasAnthropicRubricSupport,
   answerFeedbackQuestionWithAnthropic,
   parseRubricToolResponse,
@@ -71,6 +74,46 @@ export async function gradeWithRubric(
   return result;
 }
 
+/**
+ * Reply to an end-of-lesson reflection (acknowledged, never graded). Billed and
+ * capped as rubric grading: same model, similar size.
+ */
+export async function respondToReflection(
+  exercise: Exercise,
+  learnerInput: string,
+  opts?: GradingOpts
+): Promise<ReturnType<typeof respondToReflectionWithAnthropic>> {
+  if (isMockEnabled()) return mockRubricGrade(exercise, learnerInput);
+
+  if (opts?.userId) await enforceCaps(opts.userId, BILLABLE_OPERATIONS.RUBRIC_GRADING);
+
+  const t0 = Date.now();
+  const result = await respondToReflectionWithAnthropic(exercise, learnerInput);
+  const latencyMs = Date.now() - t0;
+
+  if (opts?.userId) {
+    const language = exercise.languageId ?? DEFAULT_LANGUAGE_ID;
+    const system = getPrompt(REFLECTION_PROMPT_NAME, language, REFLECTION_PROMPT_VERSION).template;
+    const inputTokens = estimateTokens(system + JSON.stringify({ prompt: exercise.prompt, learnerInput }));
+    const outputTokens = 600; // estimate incl. thinking; max_tokens is 1536
+    const model = MODELS.anthropicFeedback;
+    await writeBillableUsage({
+      userId: opts.userId,
+      organisationId: opts.organisationId,
+      cohortId: opts.cohortId,
+      service: "anthropic",
+      model,
+      operation: BILLABLE_OPERATIONS.RUBRIC_GRADING,
+      inputUnits: inputTokens,
+      outputUnits: outputTokens,
+      costEstimateGbp: computeAnthropicCost(model, inputTokens, outputTokens),
+      latencyMs,
+    });
+  }
+
+  return result;
+}
+
 export async function explainFeedback(
   payload: {
     exercise: Exercise;
@@ -91,9 +134,9 @@ export async function explainFeedback(
   if (opts?.userId) {
     const language = payload.exercise.languageId ?? DEFAULT_LANGUAGE_ID;
     const system = getPrompt(FEEDBACK_EXPLAIN_PROMPT_NAME, language, FEEDBACK_EXPLAIN_PROMPT_VERSION).template;
-    const inputTokens = estimateTokens(system + payload.question + payload.learnerInput);
-    const outputTokens = 150;
-    const model = MODELS.anthropicGrading;
+    const inputTokens = result.usage?.input_tokens ?? estimateTokens(system + JSON.stringify(payload));
+    const outputTokens = result.usage?.output_tokens ?? estimateTokens(result.answer);
+    const model = MODELS.anthropicFeedback;
     await writeBillableUsage({
       userId: opts.userId,
       organisationId: opts.organisationId,
@@ -108,7 +151,7 @@ export async function explainFeedback(
     });
   }
 
-  return result;
+  return result.answer;
 }
 
 export async function gradeConversation(

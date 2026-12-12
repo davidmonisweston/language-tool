@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { recallTarget } from "@/lib/display";
+import { addedLetters, recallTarget } from "@/lib/display";
 import type { LanguageItem } from "@/lib/types";
 
 function item(id: string, text: string): LanguageItem {
@@ -40,5 +40,18 @@ describe("recallTarget", () => {
 
   it("ignores ids not found in items list", () => {
     expect(recallTarget(["item-a", "item-z"], ITEMS)).toBe("appel");
+  });
+});
+
+describe("addedLetters", () => {
+  it("distinguishes a missing u from a missing u and final e", () => {
+    expect(addedLetters("niewe", "nieuwe")).toEqual([3]);
+    expect(addedLetters("niew", "nieuwe")).toEqual([3, 5]);
+    expect(addedLetters("nieuw", "nieuwe")).toEqual([5]);
+  });
+
+  it("leaves replacements and whole phrases intact", () => {
+    expect(addedLetters("went", "wend")).toEqual([]);
+    expect(addedLetters("ik vind", "ik vind het")).toEqual([]);
   });
 });

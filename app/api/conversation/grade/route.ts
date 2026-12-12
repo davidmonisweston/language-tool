@@ -115,6 +115,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
     modelAnswer: transcript.filter(m => m.role === "tutor").at(-1)?.text ?? "",
     explanation: grade.explanation,
     correctionNote: grade.correctionNote ?? undefined,
+    conversationFeedback: grade.detail,
     nextAction: grade.score >= 0.7 ? "advance" : "compare_model",
   };
 

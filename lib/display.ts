@@ -13,3 +13,17 @@ export function recallTarget(targetItemIds: string[], items: LanguageItem[]): st
   if (found.length === 3) return `${found[0].text}, ${found[1].text}, and ${found[2].text}`;
   return null; // "How well did you recall it?" — generic but not misleading
 }
+
+/** Mark only inserted letters when the original is otherwise intact.
+ * For replacements or reordered words, show the whole correction unchanged. */
+export function addedLetters(original: string, correction: string): number[] {
+  if (!/^\p{L}+$/u.test(original) || !/^\p{L}+$/u.test(correction)) return [];
+  const source = Array.from(original);
+  const added: number[] = [];
+  let next = 0;
+  Array.from(correction).forEach((letter, index) => {
+    if (letter === source[next]) next++;
+    else added.push(index);
+  });
+  return next === source.length ? added : [];
+}

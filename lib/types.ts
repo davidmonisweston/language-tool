@@ -80,6 +80,7 @@ export interface ScenarioChunk {
   type: ScenarioChunkType;
   text: string;
   englishGloss: string;
+  acceptedTranslations?: string[];
   vocabTier: 0 | 1 | 2 | 3; // 0=function words, 1=core, 2=scenario-functional, 3=specialised
   targetModes: { recognition: string; production: string };
   dependsOn: string[];      // skill IDs and other chunk IDs
@@ -281,6 +282,9 @@ export interface Exercise {
   }[];
   hint?: string;
   explanation?: string;
+  tutorNote?: string;
+  /** Illustrative answer for display only. Excluded from grading targets. */
+  exampleAnswer?: string;
   promptParts?: { label: string; placeholder?: string }[];
   passageType?: PassageType;
   passageText?: string;
@@ -337,9 +341,18 @@ export interface InstructCard {
 
 export const GRADE_COLORS: Record<FSRSGrade, string> = { 1: "#FC8181", 2: "#ED8936", 3: "#68D391", 4: "#48BB78" };
 
+// A lemma target accepts its inflections. Keep explicitly requested forms
+// (e.g. "bevalt") specific, and avoid substring hits like "verwennen".
+const lemmaPatterns = new Map([
+  ["wennen", /(?<![\p{L}\p{M}])(?:wen|went|wennen|wende|wenden|gewend)(?![\p{L}\p{M}])/iu],
+]);
+
 export function termToRegex(term: string): RegExp {
-  const parts = term.split("...").map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return new RegExp(parts.join(".+"), "i");
+  const lemma = lemmaPatterns.get(term.toLowerCase());
+  if (lemma) return lemma;
+  const parts = term.split("...").map((p) => p.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  // Whole words only: "is" must not match inside "gisteren".
+  return new RegExp(`(?<![\\p{L}\\p{N}])${parts.join(".+")}(?![\\p{L}\\p{N}])`, "iu");
 }
 
 export function matchesTerm(term: string, input: string): boolean {
@@ -486,6 +499,26 @@ export interface Attempt {
   createdAt: string;
 }
 
+export interface ConversationFix {
+  /** The learner's words, quoted from the transcript. */
+  said: string;
+  /** The corrected, natural version. */
+  better: string;
+  /** A few words naming the rule. */
+  rule: string;
+  /** The learner copied this from the tutor, whose phrasing was also wrong. */
+  fromTutor?: boolean;
+}
+
+export interface ConversationFeedbackDetail {
+  strength?: { quote: string; why: string };
+  fixes: ConversationFix[];
+  /** Optional nudge to say more (not an error). */
+  stretch?: string;
+  /** Required words the learner never used, called out explicitly. */
+  missingRequired?: string[];
+}
+
 export interface FeedbackEvent {
   id: string;
   attemptId: string;
@@ -506,6 +539,8 @@ export interface FeedbackEvent {
   };
   nextAction: NextAction;
   confirmedTerms?: string[];
+  /** Structured conversation feedback (conversation steps only). */
+  conversationFeedback?: ConversationFeedbackDetail;
 }
 
 export interface ReviewSchedule {

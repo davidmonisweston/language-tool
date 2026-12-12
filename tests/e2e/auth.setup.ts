@@ -20,6 +20,7 @@ import { test as setup, expect } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import fs from "fs";
 import path from "path";
+import { findUserIdByEmail } from "./find-user";
 
 const AUTH_FILE = ".playwright/auth.json";
 
@@ -53,10 +54,9 @@ setup("create authenticated session", async ({ page }) => {
 
   let userId: string;
   if (createError) {
-    const { data: { users } } = await admin.auth.admin.listUsers();
-    const existing = users.find((u) => u.email === testEmail);
-    if (!existing) throw new Error(`E2E user setup failed: ${createError.message}`);
-    userId = existing.id;
+    const existingId = await findUserIdByEmail(admin, testEmail);
+    if (!existingId) throw new Error(`E2E user setup failed: ${createError.message}`);
+    userId = existingId;
     // Ensure password is set (first run may have created without one)
     await admin.auth.admin.updateUserById(userId, { password: testPassword, email_confirm: true });
   } else {

@@ -1,72 +1,17 @@
 # Deployment
 
-Production deploys are currently paused. The app is intended to run locally during development, and the VM should not be treated as the active runtime target.
+[Vercel](https://vercel.com/) serves [Dutch Practice Lab](https://language.informededucation.com) from the `language-tool` project. Its production branch is `main`. Treat pushes to that branch as live releases. Check the Production Deployment card for the domain, status and source commit.
 
-The GitHub Actions deploy workflow is manual-only via `workflow_dispatch`; pushes to `main` do not deploy.
+The manual GitHub Actions workflow in `.github/workflows/deploy.yml` runs `npm run check`. The old Oracle VM and PM2 deployment have been retired. The workflow no longer needs `DEPLOY_SSH_KEY`.
 
-## Local Development
+## When sign-in fails
 
-Run the local app with:
+1. Open the [sign-in page](https://language.informededucation.com/sign-in). A working form only confirms that the web app loads.
+2. Check the Supabase project matching Vercel's production `NEXT_PUBLIC_SUPABASE_URL`. The linked project was named `dpl-staging` during the December 2026 recovery. Verify the project ref before making changes.
+3. If paused, select **Resume project** in Supabase and wait for restoration. DNS can recover before Auth is ready. Check that `/auth/v1/settings` responds with HTTP 200 using the project's public API key.
+4. Request one new link and open it in the same browser profile. Check for onboarding or the dashboard. If delivery fails, check Auth logs, email rate limits and SMTP settings. If the redirect fails, check the site URL and allowed callback URL against `https://language.informededucation.com/callback`.
+5. Verify a lesson opens. Check the cohort landing page separately before sharing an invitation.
 
-```powershell
-npm run dev:local
-```
+## Local development
 
-That starts Next on:
-
-- `http://localhost:3001`
-
-The existing helper script also starts the same local dev server:
-
-```powershell
-.\start-dev.ps1
-```
-
-## Remote Status
-
-The `language-tool` PM2 process on the VM has been deleted and the empty PM2 process list saved, so `language.informededucation.com` is no longer expected to serve this app.
-
-## Where this actually runs
-
-**Vercel.** `language.informededucation.com` is a CNAME to Vercel and the live
-site answers with `server: Vercel`.
-
-The old self-hosted path is gone. It deployed over SSH to an Oracle micro at
-`141.147.118.120` and ran under PM2 there. As of 18 Aug 2026 that was doubly
-dead: the site had already moved to Vercel, and on the box itself PM2 reported
-zero online processes, so the app was not running there either. The rest of the
-web estate moved to a new server on 17 Aug 2026 and the micro is being retired.
-
-The `deploy` job was therefore **removed** from the workflow rather than
-repointed at the new server — sending builds to a second machine that also does
-not serve this site would only have moved the problem. The workflow now only
-verifies (`npm run check`). Git history holds the old job if a self-hosted path
-is ever wanted again; it would need the new host, not the address above.
-
-No `DEPLOY_SSH_KEY` secret is needed any more, and it should be revoked from the
-repository settings if it is still present.
-
-## Preserved Server Files
-
-The deploy intentionally does not overwrite:
-
-- `.env.local`
-- `.env.*.local`
-- `data/app-state.json`
-- `ecosystem.config.js`
-
-Those are treated as server-local runtime/state files.
-
-## Flow
-
-On push to `main`, GitHub Actions:
-
-1. runs `npm ci`
-2. runs `npm run typecheck`
-3. runs `npm run build`
-4. uploads a tarball to the VM
-5. syncs files into `/home/ubuntu/language-tool`
-6. runs `npm ci --omit=dev`
-7. restarts `pm2` app `language-tool`
-
-Manual deploys can also be started from the workflow dispatch button in GitHub.
+Run `npm run dev:local` or `.\start-dev.ps1` and visit http://localhost:3001. Check which database the local environment points to before running tests that write data.

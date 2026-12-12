@@ -127,7 +127,7 @@ npm run db:dump        # regenerate supabase/schema.sql from the live local sche
 
 ## Deployment
 
-Staging deploys automatically on every push to `main`. Production deploys on tag `v*`. See [`docs/INFRA.md`](docs/INFRA.md).
+Vercel deploys `main` to production. See the [deployment and recovery guide](docs/DEPLOYMENT.md).
 
 ---
 

@@ -2,13 +2,7 @@
 
 ## Supabase projects
 
-Three projects are provisioned — one per environment. Fill in the project refs below once created in the Supabase dashboard.
-
-| Environment | Project name | Project ref | Region |
-|---|---|---|---|
-| Local | dpl-local | (Supabase CLI local — no ref) | — |
-| Staging | dpl-staging | _TBD_ | eu-west-2 |
-| Production | dpl-production | _TBD_ | eu-west-2 |
+The linked hosted project during the December 2026 recovery was `dpl-staging` in `eu-west-1`. Verify the project ref against the target environment before running migrations or seeds. Use the Supabase CLI for an isolated local database.
 
 ### Finding credentials
 
@@ -23,18 +17,11 @@ For local development, the Supabase CLI exposes these at http://localhost:54321 
 
 ## Vercel deployments
 
-Two Vercel projects, both pointing at this repository:
-
-| Project | Deploys from | Linked Supabase project |
-|---|---|---|
-| `dpl-staging` | `main` branch (every push) | dpl-staging |
-| `dpl-production` | Tag pattern `v*` | dpl-production |
-
-Preview deployments are enabled on every PR branch and use the staging Supabase project.
+The `language-tool` project deploys `main` to production. See the [deployment and recovery guide](DEPLOYMENT.md). Check the scope of each variable in Vercel under **Project Settings → Environment Variables** against `.env.example`. Verify preview database isolation before running integration tests.
 
 ### Setting up Vercel environment variables
 
-For each Vercel project, set the environment variables from `.env.example` under **Project Settings → Environment Variables**. Map staging vars to dpl-staging credentials and production vars to dpl-production credentials.
+Set the variables listed in `.env.example` under **Project Settings → Environment Variables**, scoped to Production and Preview as appropriate.
 
 ---
 

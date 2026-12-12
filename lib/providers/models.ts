@@ -8,17 +8,20 @@
 // dev, staging) can pin or roll forward independently of code.
 
 export const MODELS = {
-  /** Anthropic model used for rubric grading, conversation grading, and feedback explanations. */
-  anthropicGrading: process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001",
+  /** Anthropic model used for rubric and conversation grading. */
+  anthropicGrading: process.env.ANTHROPIC_MODEL ?? "claude-haiku-5-5",
+
+  anthropicFeedback: process.env.ANTHROPIC_FEEDBACK_MODEL ?? "claude-sonnet-5-5",
 
   /** OpenAI audio (Chat Completions) model used by getOpeningLine / submitLearnerTurn. */
-  openaiAudio: process.env.OPENAI_AUDIO_MODEL ?? "gpt-4o-audio-preview",
+  openaiAudio: process.env.OPENAI_AUDIO_MODEL ?? "gpt-audio-1.5",
 
   /** OpenAI Realtime API model used by the WebRTC live conversation. */
-  openaiRealtime: process.env.OPENAI_REALTIME_MODEL ?? "gpt-realtime-2",
+  openaiRealtime: process.env.OPENAI_REALTIME_MODEL ?? "gpt-realtime-2.1",
 
-  /** OpenAI transcription model used by /api/transcribe and the realtime input. */
-  openaiTranscription: process.env.OPENAI_TRANSCRIPTION_MODEL ?? "gpt-4o-transcribe",
+  /** OpenAI transcription model used by /api/transcribe. */
+  openaiTranscription: process.env.OPENAI_TRANSCRIPTION_MODEL ?? "gpt-transcribe",
+  openaiLiveTranscription: process.env.OPENAI_LIVE_TRANSCRIPTION_MODEL ?? "gpt-live-transcribe",
 
   /** OpenAI conversational voice for the audio tutor (chat-completions audio). */
   openaiTutorVoice: process.env.OPENAI_TUTOR_VOICE ?? "nova",

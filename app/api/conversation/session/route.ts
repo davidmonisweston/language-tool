@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { getAppStateForUser, writeBillableUsage } from "@/lib/store";
-import { getConversationTargetPhrases } from "@/lib/conversation-targets";
+import {
+  getConversationTargetPhrases,
+  buildRealtimeInstructions,
+  tutorLevelForBand,
+  REALTIME_INSTRUCTIONS_PROMPT_NAME,
+  REALTIME_INSTRUCTIONS_PROMPT_VERSION,
+} from "@/lib/conversation-targets";
 import { withApiAuth } from "@/app/_lib/withApiAuth";
 import { fetchWithTimeout } from "@/lib/providers/http";
 import { errorEnvelope } from "@/lib/errors";
@@ -15,8 +21,6 @@ import { getActiveCohortContext } from "@/lib/auth/context";
 import { enforceCaps } from "@/lib/caps";
 import { hasConsent } from "@/lib/auth/consent";
 
-const REALTIME_INSTRUCTIONS_PROMPT_NAME = "conversation-realtime-instructions";
-const REALTIME_INSTRUCTIONS_PROMPT_VERSION = 1;
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 
@@ -83,32 +87,15 @@ export const POST = withApiAuth(async (request, { userId }) => {
     REALTIME_INSTRUCTIONS_PROMPT_VERSION
   ).template;
 
-  const defaultOpening = "Begin with a warm greeting and ask one single question to start the conversation. Do not ask multiple questions at once.";
-  const instructions = template
-    .replace(/\{scenario\}/g, scenario)
-    .replace(/\{turns\}/g, String(turns))
-    .replace("{openingInstruction}", openingInstruction ?? defaultOpening)
-    .replace(
-      "{targetVocabularyLine}",
-      targetVocabulary.length ? `Target vocabulary to encourage: ${targetVocabulary.join(", ")}.` : ""
-    )
-    .replace(
-      "{targetVocabularyNudge}",
-      targetVocabulary.length ? "Try to nudge the learner to use one or two of those words naturally when relevant." : ""
-    )
-    .replace(
-      "{targetGrammarNote}",
-      targetGrammarNote ? `Grammar to listen for: ${targetGrammarNote}` : ""
-    )
-    .replace(
-      "{knownVocabularyConstraint}",
-      knownLemmas.length
-        ? `Vocabulary constraint: This learner knows the following words in the target language: ${knownLemmas.join(", ")}. Use these words whenever possible. You may use 1–2 unfamiliar content words per turn if they arise naturally, but aim for at least 95% of your content vocabulary to come from this list.`
-        : ""
-    )
-    .split("\n")
-    .filter((line) => line.trim().length > 0)
-    .join("\n");
+  const instructions = buildRealtimeInstructions(template, {
+    scenario,
+    turns,
+    level: tutorLevelForBand(lesson?.cefrBand),
+    openingInstruction,
+    targetVocabulary,
+    targetGrammarNote,
+    knownLemmas,
+  });
 
   const sessionConfig = {
     type: "realtime",
@@ -118,7 +105,7 @@ export const POST = withApiAuth(async (request, { userId }) => {
     audio: {
       input: {
         format: { type: "audio/pcm", rate: 24000 },
-        transcription: realtimeTranscriptionConfig(languageId, MODELS.openaiTranscription),
+        transcription: realtimeTranscriptionConfig(languageId, MODELS.openaiLiveTranscription),
         turn_detection: {
           type: "server_vad",
           threshold: 0.6,

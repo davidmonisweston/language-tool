@@ -6,9 +6,9 @@ import { MODELS } from "@/lib/providers/models";
 
 // Prompt names are language-neutral; the registry routes by (name, language, version).
 export const RUBRIC_PROMPT_NAME = "rubric-grading";
-export const RUBRIC_PROMPT_VERSION = 2;
+export const RUBRIC_PROMPT_VERSION = 5;
 export const FEEDBACK_EXPLAIN_PROMPT_NAME = "feedback-explain";
-export const FEEDBACK_EXPLAIN_PROMPT_VERSION = 1;
+export const FEEDBACK_EXPLAIN_PROMPT_VERSION = 2;
 
 
 type RubricEvaluation = {
@@ -24,6 +24,7 @@ type RubricEvaluation = {
 };
 
 type AnthropicResponse = {
+  usage?: { input_tokens: number; output_tokens: number };
   content?: Array<{
     type: string;
     text?: string;
@@ -45,7 +46,7 @@ const RUBRIC_TOOL = {
         enum: ["verb_form", "word_order", "article", "spelling", "register", "vocabulary", "meaning", "none"]
       },
       hint: { type: "string", maxLength: 200 },
-      explanation: { type: "string", maxLength: 600 },
+      explanation: { type: "string", maxLength: 160, description: "One short sentence addressed to you." },
       errors: {
         type: "array",
         description: "Specific errors in the learner's answer. Each entry must quote the exact wrong word or phrase as it appears in their answer — do not paraphrase or normalise.",
@@ -64,7 +65,7 @@ const RUBRIC_TOOL = {
         items: { type: "string" }
       }
     },
-    required: ["correctnessScore", "communicativeSuccess", "targetError", "hint", "explanation"]
+    required: ["correctnessScore", "communicativeSuccess", "targetError", "hint", "explanation", "errors"]
   }
 };
 
@@ -104,7 +105,11 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     expectedOutputs: exercise.expectedOutputs,
     allowedVariants: exercise.allowedVariants,
     hint: exercise.hint ?? null,
+    tutorNote: exercise.tutorNote,
     requiredTerms: exercise.requiredTerms?.length ? exercise.requiredTerms : undefined,
+    passage: (exercise.stepType === "input" || exercise.stepType === "comprehension_task") && exercise.passageText
+      ? exercise.passageText
+      : undefined,
     learnerInput
   });
 
@@ -118,7 +123,6 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     body: JSON.stringify({
       model: config.model,
       max_tokens: 400,
-      temperature: 0,
       system,
       tools: [RUBRIC_TOOL],
       tool_choice: { type: "tool", name: RUBRIC_TOOL.name },
@@ -147,6 +151,10 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
  * Parse the raw tool-use input block from the Anthropic API into a typed
  * RubricEvaluation. Exported for unit testing without needing to mock fetch.
  */
+function normaliseForCompare(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+}
+
 export function parseRubricToolResponse(input: Record<string, unknown>): RubricEvaluation {
   const parsedTargetError = typeof input.targetError === "string" ? input.targetError : "";
   const targetError: ErrorType = isErrorType(parsedTargetError) ? parsedTargetError : "meaning";
@@ -159,7 +167,11 @@ export function parseRubricToolResponse(input: Record<string, unknown>): RubricE
       typeof (e as Record<string, unknown>).correction === "string"
     )
     .map((e) => ({ error: e.error.trim(), correction: e.correction.trim() }))
-    .filter((e) => e.error.length > 0 && e.correction.length > 0 && e.error !== e.correction);
+    .filter((e) => e.error.length > 0 && e.correction.length > 0)
+    // Not a correction: identical apart from case or punctuation.
+    .filter((e) => normaliseForCompare(e.error) !== normaliseForCompare(e.correction))
+    // A correction must be plain Dutch, not commentary or a list of alternatives.
+    .filter((e) => !/[()]|\s\/\s|\bor:/i.test(e.correction));
 
   const confirmedTerms = Array.isArray(input.confirmedTerms)
     ? (input.confirmedTerms as unknown[]).filter((t): t is string => typeof t === "string")
@@ -180,7 +192,99 @@ export function parseRubricToolResponse(input: Record<string, unknown>): RubricE
     hint,
     explanation: typeof input.explanation === "string" ? input.explanation.trim().replace(/["'>]+$/, "").trimEnd() || undefined : undefined,
     errors: errors.length > 0 ? errors : undefined,
-    confirmedTerms: confirmedTerms?.length ? confirmedTerms : undefined,
+    confirmedTerms,
+  };
+}
+
+export const REFLECTION_PROMPT_NAME = "reflection-response";
+export const REFLECTION_PROMPT_VERSION = 1;
+
+const REFLECTION_TOOL = {
+  name: "submit_reflection_response",
+  description: "Acknowledge a learner's end-of-lesson reflection, with at most one correction of Dutch they wrote.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      acknowledgement: { type: "string", maxLength: 400 },
+      correction: {
+        type: "object",
+        properties: {
+          said: { type: "string", description: "Dutch words quoted exactly from the learner's reflection." },
+          better: { type: "string" },
+          rule: { type: "string", maxLength: 100 },
+        },
+        required: ["said", "better", "rule"],
+      },
+    },
+    required: ["acknowledgement"],
+  },
+};
+
+/** Reply to a reflection step: acknowledged, never graded. Null when no API key. */
+export async function respondToReflectionWithAnthropic(exercise: Exercise, learnerInput: string): Promise<RubricEvaluation | null> {
+  const config = getAnthropicConfig();
+  if (!config) return null;
+
+  const language = exercise.languageId ?? DEFAULT_LANGUAGE_ID;
+  const system = getPrompt(REFLECTION_PROMPT_NAME, language, REFLECTION_PROMPT_VERSION).template;
+  const user = JSON.stringify({ prompt: exercise.prompt, tutorNote: exercise.tutorNote, learnerInput });
+
+  const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": config.apiKey, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({
+      // One reflection per lesson: worth the stronger feedback model for accuracy.
+      model: MODELS.anthropicFeedback,
+      max_tokens: 1536, // room for the feedback model's thinking before the tool call
+      system,
+      tools: [REFLECTION_TOOL],
+      // The feedback model rejects a forced tool_choice; the prompt asks for the tool.
+      tool_choice: { type: "auto" },
+      messages: [{ role: "user", content: user }],
+    }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Anthropic reflection request failed with ${response.status}: ${detail.slice(0, 300)}`);
+  }
+  const payload = (await response.json()) as AnthropicResponse;
+  const toolUse = payload.content?.find((entry) => entry.type === "tool_use" && entry.name === REFLECTION_TOOL.name);
+  if (toolUse?.input) return parseReflectionToolResponse(toolUse.input, learnerInput);
+  // Plain-text answer instead of the tool: use it as the acknowledgement.
+  const text = payload.content?.filter((e) => e.type === "text").map((e) => e.text ?? "").join(" ").trim() ?? "";
+  return parseReflectionToolResponse({ acknowledgement: text }, learnerInput);
+}
+
+/**
+ * Turn the reflection tool reply into an evaluation that always passes. Keeps a
+ * correction only when it quotes the learner's own words, and drops any question
+ * back to the learner (there is nowhere to answer it).
+ */
+export function parseReflectionToolResponse(input: Record<string, unknown>, learnerInput: string): RubricEvaluation {
+  const raw = typeof input.acknowledgement === "string" ? input.acknowledgement.trim() : "";
+  const sentences = raw.match(/[^.!?]+[.!?]*/g) ?? [];
+  const acknowledgement = sentences.filter((s) => !s.trim().endsWith("?")).join("").trim();
+
+  let correction: { said: string; better: string; rule: string } | undefined;
+  if (input.correction && typeof input.correction === "object") {
+    const c = input.correction as Record<string, unknown>;
+    const said = typeof c.said === "string" ? c.said.trim() : "";
+    const better = typeof c.better === "string" ? c.better.trim() : "";
+    const rule = typeof c.rule === "string" ? c.rule.trim() : "";
+    const inText = said.length > 0 && learnerInput.toLowerCase().includes(said.toLowerCase());
+    if (inText && better && better.toLowerCase() !== said.toLowerCase()) correction = { said, better, rule };
+  }
+
+  return {
+    correctnessScore: 1,
+    communicativeSuccess: true,
+    targetError: "none",
+    gradingSource: "anthropic",
+    explanation: acknowledgement || "Thanks for reflecting on the lesson.",
+    errors: correction ? [{ error: correction.said, correction: correction.better }] : undefined,
+    correctionNote: correction
+      ? `“${correction.said}” → “${correction.better}”${correction.rule ? ` (${correction.rule})` : ""}`
+      : undefined,
   };
 }
 
@@ -198,7 +302,7 @@ export async function answerFeedbackQuestionWithAnthropic(payload: {
   ].filter(Boolean).join(" ");
 
   if (!config) {
-    return fallback;
+    return { answer: fallback, usage: undefined };
   }
 
   const language = payload.exercise.languageId ?? DEFAULT_LANGUAGE_ID;
@@ -212,9 +316,9 @@ export async function answerFeedbackQuestionWithAnthropic(payload: {
       "anthropic-version": "2023-06-01"
     },
     body: JSON.stringify({
-      model: config.model,
-      max_tokens: 300,
-      temperature: 0,
+      model: MODELS.anthropicFeedback,
+      max_tokens: 1536,
+      output_config: { effort: "medium" },
       system,
       messages: [
         {
@@ -227,9 +331,10 @@ export async function answerFeedbackQuestionWithAnthropic(payload: {
               hint: payload.feedback.hint,
               explanation: payload.feedback.explanation,
               correctionNote: payload.feedback.correctionNote,
-              modelAnswer: payload.feedback.modelAnswer,
+              modelAnswer: payload.exercise.exampleAnswer ? undefined : payload.feedback.modelAnswer,
               nextAction: payload.feedback.nextAction
             },
+            grammarNote: payload.exercise.tutorNote,
             learnerQuestion: payload.question
           })
         }
@@ -238,11 +343,14 @@ export async function answerFeedbackQuestionWithAnthropic(payload: {
   });
 
   if (!response.ok) {
-    return fallback;
+    return { answer: fallback, usage: undefined };
   }
 
   const result = (await response.json()) as AnthropicResponse;
-  return result.content?.find((entry) => entry.type === "text")?.text?.trim() || fallback;
+  return {
+    answer: result.content?.find((entry) => entry.type === "text")?.text?.trim() || fallback,
+    usage: result.usage,
+  };
 }
 
 export type { RubricEvaluation };

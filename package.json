@@ -33,7 +33,6 @@
     "test:grader": "vitest run tests/grader"
   },
   "dependencies": {
-    "@huggingface/transformers": "^3.8.1",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.49.8",
     "@swc/helpers": "^0.5.23",

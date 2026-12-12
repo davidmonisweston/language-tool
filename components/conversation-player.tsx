@@ -2,15 +2,19 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { learnerStatusKey, limitFixes } from "@/lib/conversation-ui";
+import { formatTermList } from "@/lib/conversation-feedback";
 import type { ConversationMessage } from "@/lib/providers/conversation";
-import { Exercise, FeedbackEvent, LessonSession, matchesTerm } from "@/lib/types";
+import { Exercise, FeedbackEvent, LessonSession, matchesTerm, type ConversationFeedbackDetail } from "@/lib/types";
 import { TermChips } from "@/components/term-chips";
 import { renderInline } from "@/components/rich-text";
 
 interface Props {
   exercise: Exercise;
   session: LessonSession;
-  onFeedback: (feedback: FeedbackEvent) => void;
+  /** Hand the grade to the lesson and advance; may return a promise that settles when done. */
+  onFeedback: (feedback: FeedbackEvent) => void | Promise<void>;
   /** Skip the conversation step entirely (e.g. when speech consent is withheld). */
   onSkip?: () => void;
 }
@@ -32,8 +36,9 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
   const [tutorSpeaking, setTutorSpeaking] = useState(false);
   const [learnerSpeaking, setLearnerSpeaking] = useState(false);
   const [feedbackReady, setFeedbackReady] = useState(false);
+  const [continuing, setContinuing] = useState(false);
   const [hintVisible, setHintVisible] = useState(false);
-  const [gradeResult, setGradeResult] = useState<{ score: number; communicativeSuccess: boolean; hint: string; explanation: string; correctionNote?: string } | null>(null);
+  const [gradeResult, setGradeResult] = useState<{ score: number; communicativeSuccess: boolean; hint: string; explanation: string; correctionNote?: string; detail?: ConversationFeedbackDetail } | null>(null);
   const pendingFeedbackRef = useRef<import("@/lib/types").FeedbackEvent | null>(null);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -58,6 +63,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
   const HINT_DELAY_MS = 5000;
 
   const isDone = status === "done";
+  const learnerStatus = learnerStatusKey({ tutorSpeaking, learnerSpeaking });
   const allTargets = exercise.requiredTerms ?? [];
   const [usedTargets, setUsedTargets] = useState<Set<string>>(new Set());
   const suggestion = config.suggestedResponses?.[learnerTurnsRef.current] ?? null;
@@ -381,6 +387,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
         hint: feedback.hint,
         explanation: feedback.explanation,
         correctionNote: feedback.correctionNote,
+        detail: feedback.conversationFeedback,
       });
       setFeedbackReady(true);
     } catch (e) {
@@ -409,9 +416,13 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
     resetConversationRuntime();
   }
 
-  function handleContinue() {
-    if (pendingFeedbackRef.current) {
-      onFeedback(pendingFeedbackRef.current);
+  async function handleContinue() {
+    if (!pendingFeedbackRef.current || continuing) return;
+    setContinuing(true);
+    try {
+      await onFeedback(pendingFeedbackRef.current);
+    } finally {
+      setContinuing(false);
     }
   }
 
@@ -511,9 +522,11 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
           <span className="small" style={{ color: tutorSpeaking ? "var(--success)" : "var(--ink-3)" }}>
             {tutorSpeaking ? t("tutor.speaking") : t("tutor.idle")}
           </span>
-          <span className="small" style={{ color: learnerSpeaking ? "var(--danger)" : "var(--ink-3)" }}>
-            {learnerSpeaking ? t("learner.listening") : t("learner.yourTurn")}
-          </span>
+          {learnerStatus ? (
+            <span className="small" style={{ color: learnerSpeaking ? "var(--danger)" : "var(--ink-3)" }}>
+              {learnerStatus === "listening" ? t("learner.listening") : t("learner.yourTurn")}
+            </span>
+          ) : null}
         </div>
       )}
 
@@ -546,19 +559,58 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
             <p className="small" style={{ margin: "0 0 6px" }}>
               {gradeResult.communicativeSuccess ? t("feedback.messageGotThrough") : t("feedback.messageUnclear")}
             </p>
-            {gradeResult.hint && (
-              <p className="small" style={{ margin: "6px 0 0", color: "var(--ink-2)" }}>
-                <strong>{t("feedback.toImprove")}</strong> {renderInline(gradeResult.hint)}
-              </p>
-            )}
-            {gradeResult.explanation && (
-              <p className="small" style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}>
-                {renderInline(gradeResult.explanation.replace(/\\n/g, "\n"))}
-              </p>
+            {gradeResult.detail ? (
+              <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+                {gradeResult.detail.strength && (
+                  <p className="small" style={{ margin: 0 }}>
+                    <strong>{t("feedback.didWell")}</strong>{" "}
+                    {t("feedback.strengthLine", { quote: gradeResult.detail.strength.quote, why: gradeResult.detail.strength.why })}
+                  </p>
+                )}
+                {gradeResult.detail.fixes.length > 0 ? (
+                  <div className="small">
+                    <strong>{t("feedback.fixes")}</strong>
+                    <ul style={{ margin: "4px 0 0", paddingLeft: 20 }}>
+                      {gradeResult.detail.fixes.map((fix) => (
+                        <li key={fix.said} style={{ marginBottom: 4 }}>
+                          {t("feedback.fixLine", { said: fix.said, better: fix.better })}
+                          {fix.rule ? <span className="muted"> {t("feedback.fixRule", { rule: fix.rule })}</span> : null}
+                          {fix.fromTutor ? <span className="muted"> {t("feedback.tutorToo")}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="small" style={{ margin: 0 }}>{t("feedback.noFixes")}</p>
+                )}
+                {gradeResult.detail.missingRequired?.length ? (
+                  <p className="small" style={{ margin: 0, color: "var(--danger)" }}>
+                    {t("feedback.missingRequired", { terms: formatTermList(gradeResult.detail.missingRequired) })}
+                  </p>
+                ) : null}
+                {gradeResult.detail.stretch && (
+                  <p className="small" style={{ margin: 0 }}>
+                    <strong>{t("feedback.sayMore")}</strong> {gradeResult.detail.stretch}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <>
+                {gradeResult.hint && !gradeResult.explanation && (
+                  <p className="small" style={{ margin: "6px 0 0", color: "var(--ink-2)" }}>
+                    <strong>{t("feedback.toImprove")}</strong> {renderInline(gradeResult.hint)}
+                  </p>
+                )}
+                {gradeResult.explanation && (
+                  <p className="small" style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}>
+                    {renderInline(limitFixes(gradeResult.explanation.replace(/\\n/g, "\n")))}
+                  </p>
+                )}
+              </>
             )}
             {gradeResult.correctionNote && (
-              <p className="small" style={{ margin: "8px 0 0", fontStyle: "italic" }}>
-                {renderInline(gradeResult.correctionNote)}
+              <p className="small" style={{ margin: "8px 0 0" }}>
+                <strong>{t("feedback.betterVersion")}</strong> <em>{renderInline(gradeResult.correctionNote)}</em>
               </p>
             )}
           </div>
@@ -566,7 +618,7 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
             <button className="button secondary" type="button" onClick={handleRetry}>
               {t("button.tryAgain")}
             </button>
-            <button className="button" type="button" onClick={handleContinue}>
+            <button className="button" type="button" onClick={handleContinue} disabled={continuing}>
               {t("button.continue")}
             </button>
           </div>
@@ -574,10 +626,17 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
       )}
 
       {error && <p className="small" style={{ color: "var(--danger)" }}>{error}</p>}
-      {consentBlocked && onSkip ? (
-        <button type="button" className="button secondary sm" onClick={onSkip} style={{ alignSelf: "flex-start" }}>
-          {t("button.skip")}
-        </button>
+      {consentBlocked ? (
+        <div className="row wrap">
+          <Link className="button sm" href="/settings#speech-consent">
+            {t("button.openSpeechSettings")}
+          </Link>
+          {onSkip ? (
+            <button type="button" className="button secondary sm" onClick={onSkip}>
+              {t("button.skip")}
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

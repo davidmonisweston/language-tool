@@ -167,6 +167,7 @@ export const scenarioChunks: ScenarioChunk[] = [
     languageId: DEFAULT_LANGUAGE_ID,
     type: "phrase_chunk",
     text: "Mijn voet doet pijn.",
+    acceptedTranslations: ["Mijn voet doet me pijn.", "Mijn voet doet mij pijn.", "Ik heb pijn aan mijn voet."],
     englishGloss: "My foot hurts.",
     vocabTier: 1,
     targetModes: { recognition: "A1", production: "A2" },

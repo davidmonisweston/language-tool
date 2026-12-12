@@ -10,6 +10,13 @@ import { test, expect } from "@playwright/test";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test.describe("Sign-in page", () => {
+  test("a failed callback explains how to request a fresh link", async ({ page }) => {
+    await page.goto("/callback");
+    // Scoped to the card: Next.js also renders a (hidden) route-announcer alert.
+    await expect(page.locator(".auth-card").getByRole("alert")).toContainText("open it in this browser");
+    await expect(page.getByLabel("Email address")).toBeEditable();
+  });
+
   test("renders email form with expected elements", async ({ page }) => {
     await page.goto("/sign-in");
 
@@ -42,7 +49,7 @@ test.describe("Sign-in page", () => {
 
     // Wait for either the success notice or an OTP error (Supabase rate limit / SMTP not configured)
     await page.waitForTimeout(3_000);
-    const hasOtpError = await page.getByText(/could not send/i).isVisible().catch(() => false);
+    const hasOtpError = await page.getByText(/could not send|too many link requests/i).isVisible().catch(() => false);
     if (hasOtpError) {
       test.skip(true, "Supabase OTP unavailable — rate limit or SMTP not configured");
       return;

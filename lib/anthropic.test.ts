@@ -251,3 +251,28 @@ describe("parseRubricToolResponse — errors field", () => {
     expect(result.explanation).toBe("Good attempt despite this minor spelling error.");
   });
 });
+
+it("distinguishes an explicit rejection of all terms from an unreported assessment", () => {
+  const grade = { correctnessScore: 0, communicativeSuccess: false, targetError: "meaning" };
+  expect(parseRubricToolResponse({ ...grade, confirmedTerms: [] }).confirmedTerms).toEqual([]);
+  expect(parseRubricToolResponse(grade).confirmedTerms).toBeUndefined();
+});
+
+describe("parseRubricToolResponse — drops non-corrections (sweep 2026-12-12)", () => {
+  const base = { correctnessScore: 0.9, communicativeSuccess: true, targetError: "none" };
+  it("drops a 'correction' that only adds punctuation", () => {
+    const r = parseRubricToolResponse({ ...base, errors: [{ error: "Hij heeft een film gekeken", correction: "Hij heeft een film gekeken." }] });
+    expect(r.errors).toBeUndefined();
+  });
+  it("drops a correction that carries commentary or alternatives instead of plain Dutch", () => {
+    const r = parseRubricToolResponse({ ...base, errors: [
+      { error: "Te voet.", correction: "Gelopen. / Hij is gelopen. (Te voet is correct but the passage uses 'gelopen'.)" },
+      { error: "He walked", correction: "Hij is gelopen. (Or: Hij liep / Hij is gelopen.)" },
+    ] });
+    expect(r.errors).toBeUndefined();
+  });
+  it("keeps a real correction", () => {
+    const r = parseRubricToolResponse({ ...base, errors: [{ error: "heb", correction: "ben" }] });
+    expect(r.errors).toEqual([{ error: "heb", correction: "ben" }]);
+  });
+});

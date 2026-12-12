@@ -12,16 +12,12 @@ Search git history for the previous values to backfill any gap in the `billable_
 
 | Model | Input (USD/M tokens) | Output (USD/M tokens) |
 |---|---|---|
-| claude-haiku-4-5-20251001 | $0.80 | $4.00 |
+| claude-haiku-5-5 (standard prompts) | $0.10 | $0.50 |
+| claude-sonnet-5-5 | $2.00 | $10.00 |
 | claude-sonnet-4-6 | $3.00 | $15.00 |
 | claude-opus-4-7 | $15.00 | $75.00 |
 
-Source: https://www.anthropic.com/pricing (API)
-
-**Token estimation:** token counts are estimated as `text.length / 4` characters per token,
-and output tokens are capped at the API `max_tokens` parameter value.
-Exact token counts are available from the `usage` field in the Anthropic API response
-and may be captured in a future improvement.
+[Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) checked 12 December 2026. Haiku handles structured grading. Sonnet answers learner questions. Follow-up answers use reported token counts where available. Grading uses estimates.
 
 ---
 
@@ -43,11 +39,12 @@ at ~3 words per second speaking rate. Actual audio duration may differ.
 
 | Model | Input (USD/M tokens) | Output (USD/M tokens) |
 |---|---|---|
-| gpt-4o-audio-preview | $2.50 | $10.00 |
+| gpt-audio-1.5 text | $2.50 | $10.00 |
+| gpt-audio-1.5 audio | $32.00 | $64.00 |
+| gpt-realtime-2.1 text | $4.00 | $24.00 |
+| gpt-realtime-2.1 audio | $32.00 | $64.00 |
 
-Source: https://openai.com/api/pricing/
-
-Used for: conversation grading (falls back to Anthropic if no OpenAI key configured).
+[Audio](https://developers.openai.com/api/docs/models/gpt-audio-1.5) and [Realtime](https://developers.openai.com/api/docs/models/gpt-realtime-2.1) rates checked 12 December 2026. [Completed recordings](https://developers.openai.com/api/docs/models/gpt-transcribe) cost $0.0045 per minute and [live transcription](https://developers.openai.com/api/docs/models/gpt-live-transcribe) costs $0.017 per minute. Live transcription duration is estimated from audio tokens and may include repeated context.
 
 ---
 

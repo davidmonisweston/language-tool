@@ -3,7 +3,11 @@
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { redirect } from "next/navigation";
 
-export type AuthFormState = { error?: string; sent?: boolean };
+export type AuthFormState = {
+  email?: string;
+  error?: "missingEmail" | "rateLimited" | "unavailable" | "sendFailed";
+  sent?: boolean;
+};
 
 function siteUrl() {
   // i18n: set NEXT_PUBLIC_SITE_URL in .env.local
@@ -15,7 +19,7 @@ export async function signInWithEmail(
   formData: FormData
 ): Promise<AuthFormState> {
   const email = (formData.get("email") as string | null)?.trim();
-  if (!email) return { error: "Please enter your email address." }; // i18n:
+  if (!email) return { error: "missingEmail" };
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signInWithOtp({
@@ -25,7 +29,11 @@ export async function signInWithEmail(
 
   if (error) {
     console.error("signInWithEmail OTP error:", error.message, error.status);
-    return { error: "Could not send the link. Please try again." }; // i18n:
+    if (error.status === 429) return { email, error: "rateLimited" };
+    if (error.status === 0 || (error.status ?? 0) >= 500) {
+      return { email, error: "unavailable" };
+    }
+    return { email, error: "sendFailed" };
   }
   return { sent: true };
 }

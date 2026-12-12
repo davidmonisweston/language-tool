@@ -2,9 +2,10 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { getProfile } from "@/lib/auth/profile";
 import { getActiveDeletionRequest } from "@/lib/auth/deletion";
 import { redirect } from "next/navigation";
-import { ProfileForm, DeletionForm, AdminNextLessonForm, type AdminLessonOption } from "./settings-form";
+import { ProfileForm, SpeechConsentForm, DeletionForm, AdminNextLessonForm, type AdminLessonOption } from "./settings-form";
 import { DEFAULT_BRAND } from "@/lib/config/brand";
 import { checkIsAdmin } from "@/lib/admin/stats";
+import { hasConsent } from "@/lib/auth/consent";
 import { readState } from "@/lib/store";
 import { getTranslations } from "next-intl/server";
 
@@ -42,10 +43,11 @@ export default async function SettingsPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/sign-in");
 
-  const [profile, activeDeletion, isAdmin] = await Promise.all([
+  const [profile, activeDeletion, isAdmin, speechConsent] = await Promise.all([
     getProfile(user.id),
     getActiveDeletionRequest(user.id),
     checkIsAdmin(user.id),
+    hasConsent(user.id, "speech_processing"),
   ]);
 
   if (!profile) redirect("/sign-in");
@@ -56,6 +58,8 @@ export default async function SettingsPage() {
     <div className="settings-page">
       <h1>{t("heading")}</h1>
       <ProfileForm profile={profile} />
+      <hr className="settings-divider" />
+      <SpeechConsentForm granted={speechConsent} />
       {isAdmin && (
         <>
           <hr className="settings-divider" />

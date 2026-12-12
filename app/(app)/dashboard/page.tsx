@@ -111,6 +111,22 @@ export default async function DashboardPage({
         </div>
       </div>
 
+      {DEFAULT_FEATURES.scenarioMode && (
+        <div className="card stack">
+          <div className="row between">
+            <div>
+              <h2>{t("practiceRoom.scenarioHeading")}</h2>
+              <p className="muted small" style={{ marginTop: 4 }}>
+                {t("practiceRoom.scenarioBody")}
+              </p>
+            </div>
+            <Link href="/practice-room" className="button sm" style={{ flexShrink: 0 }}>
+              {t("practiceRoom.openButton")}
+            </Link>
+          </div>
+        </div>
+      )}
+
       <div className="card stack">
         <div className="row between">
           <div>
@@ -178,22 +194,6 @@ export default async function DashboardPage({
           ))}
         </div>
       </div>
-
-      {DEFAULT_FEATURES.scenarioMode && (
-        <div className="card stack">
-          <div className="row between">
-            <div>
-              <h2>{t("practiceRoom.scenarioHeading")}</h2>
-              <p className="muted small" style={{ marginTop: 4 }}>
-                {t("practiceRoom.scenarioBody")}
-              </p>
-            </div>
-            <Link href="/practice-room" className="button sm" style={{ flexShrink: 0 }}>
-              {t("practiceRoom.openButton")}
-            </Link>
-          </div>
-        </div>
-      )}
 
       {dashboard.recentAttempts.length > 0 && (
         <div className="card stack">

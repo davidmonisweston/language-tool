@@ -25,11 +25,15 @@ export function ChunkReviewPlayer({ cards }: Props) {
   const [results, setResults] = useState<Array<{ chunkId: string; grade: FSRSGrade }>>([]);
   const [loading, setLoading] = useState(false);
 
-  const card = cards[index];
-  const done = index >= cards.length;
+  const [retries, setRetries] = useState<ReviewCard[]>([]);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const retrying = index >= cards.length;
+  const card = retrying ? retries[index - cards.length] : cards[index];
+  const done = !card;
 
   async function submitResponse(payload: { userResponse?: string; selfRated?: boolean }) {
     if (!card || loading) return;
+    setSaveFailed(false);
     setLoading(true);
     try {
       const res = await fetch("/api/review/chunk", {
@@ -38,12 +42,18 @@ export function ChunkReviewPlayer({ cards }: Props) {
         body: JSON.stringify({ chunkId: card.chunk.id, mode: card.mode, ...payload }),
       });
       const data = await res.json() as { ok: boolean; grade: FSRSGrade; chunkText: string };
-      if (data.ok) {
+      if (!res.ok || !data.ok) throw new Error();
+      if (card.mode === "recognition") {
+        if (!payload.selfRated) setRetries(prev => [...prev, card]);
+        next();
+      } else {
         setGrade(data.grade);
         setRevealedText(data.chunkText);
-        setResults((prev) => [...prev, { chunkId: card.chunk.id, grade: data.grade }]);
         setPhase("feedback");
       }
+      setResults(prev => [...prev, { chunkId: card.chunk.id, grade: data.grade }]);
+    } catch {
+      setSaveFailed(true);
     } finally {
       setLoading(false);
     }
@@ -88,7 +98,9 @@ export function ChunkReviewPlayer({ cards }: Props) {
     <div className="stack" style={{ gap: 16 }}>
       {/* Progress */}
       <div className="row between" style={{ alignItems: "center" }}>
-        <span className="muted small">{t("progress", { n: index + 1, m: cards.length })}</span>
+        <span className="muted small">{retrying
+          ? t("recognition.retry", { n: index - cards.length + 1, m: retries.length })
+          : t("progress", { n: index + 1, m: cards.length })}</span>
         <span className="pill muted" style={{ fontSize: "0.78rem", textTransform: "capitalize" }}>
           {card.mode}
         </span>
@@ -142,35 +154,31 @@ export function ChunkReviewPlayer({ cards }: Props) {
             </div>
 
             {phase === "prompt" ? (
-              <div className="row wrap" style={{ gap: 8 }}>
-                <button
-                  type="button"
-                  className="button success"
-                  onClick={() => submitResponse({ selfRated: true })}
-                  disabled={loading}
-                >
-                  {t("button.iKnewIt")}
-                </button>
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => submitResponse({ selfRated: false })}
-                  disabled={loading}
-                >
-                  {t("button.notSure")}
-                </button>
-              </div>
+              <button className="button" onClick={() => setPhase("feedback")}>
+                {t("recognition.reveal")}
+              </button>
             ) : (
               <>
-                <div style={{ background: "var(--panel-strong)", borderRadius: 6, padding: "10px 12px" }}>
-                  <p className="muted small" style={{ margin: "0 0 2px" }}>{t("recognition.english")}</p>
+                <div role="status" style={{ background: "var(--panel-strong)", borderRadius: 6, padding: "10px 12px" }}>
                   <p style={{ margin: 0, fontWeight: 600 }}>{card.chunk.englishGloss}</p>
                 </div>
-                <FeedbackPanel grade={grade!} revealedText={null} userInput={null} onNext={next} />
+                {retrying ? (
+                  <button className="button" onClick={next}>{t("button.next")}</button>
+                ) : (
+                  <div className="row wrap" style={{ gap: 8 }}>
+                    <button className="button success" onClick={() => submitResponse({ selfRated: true })} disabled={loading}>
+                      {t("button.iKnewIt")}
+                    </button>
+                    <button className="button secondary" onClick={() => submitResponse({ selfRated: false })} disabled={loading}>
+                      {t("button.notSure")}
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </>
         )}
+        {saveFailed && <p role="alert">{t("feedback.saveFailed")}</p>}
       </div>
     </div>
   );

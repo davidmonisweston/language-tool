@@ -12,10 +12,13 @@ test.describe("Navigation", () => {
   test("sidebar renders all primary nav links", async ({ page }) => {
     const sidebar = page.locator("aside.sidebar");
     await expect(sidebar.getByRole("link", { name: "Home" })).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "Learn" })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Review" })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Progress" })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Settings" })).toBeVisible();
+  });
+
+  test("placement is not in the sidebar (it can reset the learner's band)", async ({ page }) => {
+    await expect(page.locator('aside.sidebar a[href="/placement"]')).toHaveCount(0);
   });
 
   test("sign-out button is visible in sidebar", async ({ page }) => {
@@ -29,7 +32,6 @@ test.describe("Navigation", () => {
 
   test("sidebar nav links navigate to correct routes", async ({ page }) => {
     const routes: [string, RegExp][] = [
-      ["Learn", /\/placement/],
       ["Review", /\/reviews/],
       ["Progress", /\/progress/],
       ["Settings", /\/settings/],

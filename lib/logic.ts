@@ -1,8 +1,8 @@
-import { gradeWithRubric as evaluateRubricWithAnthropic, RubricEvaluation } from "@/lib/providers/grading";
+import { gradeWithRubric as evaluateRubricWithAnthropic, respondToReflection, RubricEvaluation } from "@/lib/providers/grading";
 import { getAppStateForUser, saveLessonSession, recordStepAttempt, upsertUserPreferences } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
-import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, MasteryStatus, NextAction, NextExercise, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
+import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, MasteryStatus, matchesTerm, NextAction, NextExercise, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
 
 export interface DashboardData {
   user: UserProfile;
@@ -70,7 +70,7 @@ export function transcriptSimilarity(input: string, targets: string[]) {
   const normalizedInput = normalize(input);
   const comparisons = targets.map((target) => {
     const normalizedTarget = normalize(target);
-    if (normalizedInput.includes(normalizedTarget)) {
+    if (containsPhrase(normalizedInput, normalizedTarget)) {
       return { target, normalizedTarget, distance: 0, ratio: 0 };
     }
     const distance = levenshtein(normalizedInput, normalizedTarget);
@@ -225,6 +225,13 @@ function errorTypeForAttempt(input: string, exercise: Exercise): ErrorType {
   if (value.includes("goedemorge")) return "spelling";
   if (value.includes("jij")) return "register";
   if (value.split(" ").length < 2 && exercise.scoringMode === "rubric") return "meaning";
+  // A near-miss of an accepted answer is a typo ("gegaant" for "gegaan"), using the
+  // same length-aware tolerance as required terms (none for short words).
+  const nearMiss = [...exercise.expectedOutputs, ...exercise.allowedVariants].some((answer) => {
+    const target = normalize(answer);
+    return target.length > 0 && target !== value && levenshtein(value, target) <= allowedTypos(target);
+  });
+  if (nearMiss) return "spelling";
   return "vocabulary";
 }
 
@@ -361,7 +368,7 @@ export const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives:
     { label: "opgericht", alternatives: ["opgericht"] }
   ],
   "lesson-b1-integration-noticing": [
-    { label: "probleem", alternatives: ["probleem"] },
+    { label: "situatie", alternatives: ["situatie"] },
     { label: "mening", alternatives: ["mening"] },
     { label: "actie", alternatives: ["actie"] }
   ],
@@ -421,6 +428,25 @@ export const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives:
   ]
 };
 
+/**
+ * True when `phrase` occurs in `value` as whole words (both already normalised).
+ * Plain substring matching accepted "hebben" for "ben" and "gegaant" for "gegaan".
+ */
+export function containsPhrase(value: string, phrase: string): boolean {
+  if (!phrase) return false;
+  return ` ${value} `.includes(` ${phrase} `);
+}
+
+/**
+ * Spelling tolerance for a near-miss word: none for short words (where one or two
+ * letters change the word, e.g. "heb" vs "ben"), one edit up to 6 letters, two beyond.
+ */
+function allowedTypos(word: string): number {
+  if (word.length <= 4) return 0;
+  if (word.length <= 6) return 1;
+  return 2;
+}
+
 function evaluateRequiredTerms(input: string, exercise: Exercise): ExerciseEvaluation | null {
   const groups = REQUIRED_TERM_GROUPS[exercise.id];
   if (!groups) return null;
@@ -429,7 +455,7 @@ function evaluateRequiredTerms(input: string, exercise: Exercise): ExerciseEvalu
   const inputWords = value.split(" ").filter(Boolean);
 
   const missing = groups.filter((group) =>
-    !group.alternatives.some((alternative) => value.includes(normalize(alternative)))
+    !group.alternatives.some((alternative) => containsPhrase(value, normalize(alternative)))
   );
 
   if (!missing.length) {
@@ -446,7 +472,7 @@ function evaluateRequiredTerms(input: string, exercise: Exercise): ExerciseEvalu
   function fuzzyMatchesAlternative(alternative: string): boolean {
     const altWords = normalize(alternative).split(" ").filter(Boolean);
     return altWords.every((altWord) =>
-      inputWords.some((inputWord) => levenshtein(inputWord, altWord) <= 2)
+      inputWords.some((inputWord) => levenshtein(inputWord, altWord) <= allowedTypos(altWord))
     );
   }
   const trulyMissing = missing.filter(
@@ -580,12 +606,12 @@ export function scoreVariantAttempt(
 ): { correct: boolean; reason?: string } {
   const value = normalize(input);
   const exact = expectedOutputs.some((output) => normalize(output) === value);
-  const variant = allowedVariants.some((output) => value.includes(normalize(output)));
+  const variant = allowedVariants.some((output) => containsPhrase(value, normalize(output)));
   // Check REQUIRED_TERM_GROUPS if entry exists for this exercise
   const groups = REQUIRED_TERM_GROUPS[exerciseId];
   if (groups) {
     const missing = groups.filter(
-      (group) => !group.alternatives.some((alt) => value.includes(normalize(alt)))
+      (group) => !group.alternatives.some((alt) => containsPhrase(value, normalize(alt)))
     );
     return {
       correct: missing.length === 0,
@@ -665,7 +691,7 @@ export function evaluateExerciseDeterministically(input: string, exercise: Exerc
   }
   const value = normalize(input);
   const exact = exercise.expectedOutputs.some((output) => normalize(output) === value);
-  const variant = exercise.allowedVariants.some((output) => value.includes(normalize(output)));
+  const variant = exercise.allowedVariants.some((output) => containsPhrase(value, normalize(output)));
 
   const requiredTermsResult = evaluateRequiredTerms(input, exercise);
   if (requiredTermsResult) {
@@ -699,10 +725,13 @@ export function evaluateExerciseDeterministically(input: string, exercise: Exerc
   }
 
   if (exercise.id.endsWith("-feedback")) {
+    // Fallback only (the AI grades revisions against the revised task): at least
+    // a couple of real words, so "asdfghjk" no longer passes.
+    const looksLikeARevision = value.length >= 8 && value.split(" ").filter((w) => w.length > 1).length >= 2;
     return {
-      correctnessScore: value.length >= 8 ? 1 : 0.4,
-      communicativeSuccess: value.length >= 8,
-      targetError: value.length >= 8 ? "none" : ("meaning" as ErrorType),
+      correctnessScore: looksLikeARevision ? 1 : 0.4,
+      communicativeSuccess: looksLikeARevision,
+      targetError: looksLikeARevision ? "none" : ("meaning" as ErrorType),
       gradingSource: "deterministic"
     };
   }
@@ -718,8 +747,126 @@ export function evaluateExerciseDeterministically(input: string, exercise: Exerc
   return evaluateRubricDeterministically(input, exercise);
 }
 
-async function evaluateExercise(input: string, exercise: Exercise, opts?: { userId?: string }): Promise<ExerciseEvaluation> {
+/**
+ * The quick checker only knows the listed answers, so it rejected valid word
+ * orders ("Gisteren is ze naar school gegaan.") and misdiagnosed errors. When it
+ * rejects a sentence-length answer on a sentence task, let the AI grader decide.
+ * Passing answers never cost an AI call; dictation stays exact.
+ */
+export function shouldAskAiToRecheck(exercise: Exercise, input: string, quick: ExerciseEvaluation): boolean {
+  if (quick.communicativeSuccess && quick.correctnessScore >= 0.8) return false;
+  if (exercise.scoringMode === "rubric") return false; // already AI-graded
+  if (exercise.stepType === "feedback" || exercise.stepType === "reflection") return false;
+  const mode = exercise.interactionMode;
+  if (mode === "listen_type" || mode === "matching" || mode === "tap_sound_match") return false;
+  const words = (text: string) => normalize(text).split(" ").filter(Boolean).length;
+  if (words(input) < 3) return false;
+  return [...exercise.expectedOutputs, ...exercise.allowedVariants].some((answer) => words(answer) >= 3);
+}
+
+function quoteList(terms: string[]): string {
+  const quoted = terms.map((t) => `“${t}”`);
+  return quoted.length <= 1 ? quoted.join("") : `${quoted.slice(0, -1).join(", ")} and ${quoted.at(-1)}`;
+}
+
+/**
+ * When an exercise explicitly requires words (Exercise.requiredTerms), a missing
+ * one fails the attempt, and the feedback must say so in plain words rather than
+ * leave the learner guessing (a correct "…gefietst" answer was just told to use
+ * "gegaan"). Leaves results without missing terms untouched.
+ */
+export function enforceRequiredTerms(result: ExerciseEvaluation, exercise: Exercise, input: string): ExerciseEvaluation {
+  const terms = exercise.requiredTerms ?? [];
+  const missing = terms.filter((term) => !matchesTerm(term, input));
+  if (!missing.length) return result;
+  const note = `This exercise asks you to use ${quoteList(missing)}, and your answer doesn't include ${missing.length === 1 ? "it" : "them"}.`;
+  const passed = result.communicativeSuccess && result.correctnessScore >= 0.8;
+  if (passed) {
+    return {
+      ...result,
+      correctnessScore: Math.min(result.correctnessScore, 0.6),
+      targetError: "vocabulary",
+      hint: `${note} Otherwise your Dutch works.`,
+    };
+  }
+  return { ...result, hint: result.hint ? `${note} ${result.hint}` : note };
+}
+
+/**
+ * A revision ("feedback") step asks the learner to improve their previous answer.
+ * Its own content only says "revise", so grade it as the task it revises.
+ */
+export function revisionExercise(revision: Exercise, revised: Exercise): Exercise {
+  return {
+    ...revised,
+    id: revision.id,
+    lessonId: revision.lessonId,
+    stepType: "feedback",
+    explanation: undefined,
+    tutorNote: `This is the learner's revision of their answer to this task, after feedback. Grade the revision against the task.${revised.tutorNote ? ` ${revised.tutorNote}` : ""}`,
+  };
+}
+
+const READING_STEPS: ReadonlySet<LessonStepType> = new Set(["input", "comprehension_task"]);
+
+/**
+ * The text a reading question is about: the step's own passage, else the
+ * lesson's first passage (comprehension tasks ask about the input step's text).
+ */
+export function readingPassageFor(exercise: Exercise, lesson: Lesson | undefined, exercises: Exercise[]): string | undefined {
+  if (!READING_STEPS.has(exercise.stepType)) return undefined;
+  if (exercise.passageText) return exercise.passageText;
+  for (const id of lesson?.exerciseIds ?? []) {
+    const text = exercises.find((e) => e.id === id)?.passageText;
+    if (text) return text;
+  }
+  return undefined;
+}
+
+type EvaluateOpts = { userId?: string; revisedExercise?: Exercise };
+
+async function evaluateExercise(input: string, exercise: Exercise, opts?: EvaluateOpts): Promise<ExerciseEvaluation> {
+  const result = await evaluateExerciseInner(input, exercise, opts);
+  if (exercise.stepType === "reflection" || exercise.stepType === "feedback") return result;
+  return enforceRequiredTerms(result, exercise, input);
+}
+
+async function evaluateExerciseInner(input: string, exercise: Exercise, opts?: EvaluateOpts): Promise<ExerciseEvaluation> {
   if (exercise.interactionMode === "tap_sound_match" || exercise.interactionMode === "matching") {
+    return evaluateExerciseDeterministically(input, exercise);
+  }
+  if (exercise.stepType === "feedback" && opts?.revisedExercise?.scoringMode === "rubric") {
+    try {
+      const graded = await evaluateRubricWithAnthropic(
+        revisionExercise(exercise, opts.revisedExercise),
+        input,
+        opts.userId ? { userId: opts.userId } : undefined
+      );
+      if (graded) return graded;
+    } catch (err) {
+      console.error("[grading] revision grading failed, falling back to deterministic:", err);
+    }
+    return evaluateExerciseDeterministically(input, exercise);
+  }
+  if (exercise.scoringMode !== "rubric" && exercise.stepType !== "reflection" && exercise.stepType !== "feedback") {
+    const quick = evaluateExerciseDeterministically(input, exercise);
+    if (!shouldAskAiToRecheck(exercise, input, quick)) return quick;
+    try {
+      const recheck = await evaluateRubricWithAnthropic(exercise, input, opts?.userId ? { userId: opts.userId } : undefined);
+      if (recheck) return recheck;
+    } catch (err) {
+      console.error("[grading] AI re-check failed, keeping the quick result:", err);
+    }
+    return quick;
+  }
+  if (exercise.stepType === "reflection") {
+    // A reflection is acknowledged, not graded ("any answer counts").
+    try {
+      const reply = await respondToReflection(exercise, input, opts?.userId ? { userId: opts.userId } : undefined);
+      if (reply) return reply;
+    } catch (err) {
+      console.error("[grading] reflection reply failed, falling back to deterministic:", err);
+    }
     return evaluateExerciseDeterministically(input, exercise);
   }
   if (exercise.scoringMode === "rubric" && exercise.stepType !== "feedback") {
@@ -777,12 +924,14 @@ export function buildAnnotatedSpans(
 
 function buildAnnotatedAnswer(_exercise: Exercise, result: ExerciseEvaluation, learnerInput: string, correctionNote?: string): FeedbackEvent["annotatedAnswer"] | undefined {
   const original = learnerInput.trim();
-  if (!original || result.targetError === "none") return undefined;
+  if (!original) return undefined;
 
   // Prefer structured errors from the grader — no regex fragility
   if (result.errors?.length) {
     return buildAnnotatedSpans(original, result.errors);
   }
+
+  if (result.targetError === "none") return undefined;
 
   // Fallback: extract from correctionNote text (listen_type spelling mismatches)
   if (!correctionNote) return undefined;
@@ -849,10 +998,22 @@ export function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluatio
   // 2. lesson-target form error â†’ metalinguistic prompt
   // 3. recurring profile error â†’ recast
   // 4. other â†’ brief explanation
-  const retryRequested = result.targetError === "meaning"
-    ? true
-    : !result.communicativeSuccess || result.correctnessScore < 0.8;
-  const nextAction: NextAction = result.targetError === "meaning"
+  // A reflection is the learner's own thoughts ("any answer counts"): it can
+  // carry tips, but it never blocks progress with a retry.
+  const isReflection = exercise.stepType === "reflection";
+  // Reading questions test understanding: only a wrong understanding asks for a
+  // retry; grammar slips in a right answer are tips.
+  const isReading = READING_STEPS.has(exercise.stepType);
+  const retryRequested = isReflection
+    ? false
+    : isReading
+      ? result.targetError === "meaning" || !result.communicativeSuccess
+    : result.targetError === "meaning"
+      ? true
+      : !result.communicativeSuccess || result.correctnessScore < 0.8;
+  const nextAction: NextAction = isReflection
+    ? "advance"
+    : result.targetError === "meaning"
     ? "mini_lesson"
     : retryRequested
       ? result.targetError === "vocabulary"
@@ -860,9 +1021,7 @@ export function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluatio
         : "retry"
       : "advance";
 
-  const fallbackHint = result.targetError === "meaning"
-    ? "Try again - aim to complete the full communicative task."
-    : result.hint ?? exercise.hint ?? "Try again and focus on the target form from the prompt.";
+  const fallbackHint = result.hint ?? exercise.hint ?? "Try again and focus on the target form from the prompt.";
   const explanationMap: Record<ErrorType, string> = {
     verb_form: "Check the verb form or auxiliary. This lesson is targeting accurate tense building.",
     word_order: "Move the verb earlier in the clause after the opening phrase.",
@@ -873,7 +1032,7 @@ export function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluatio
     register: "The message works, but the tone is less natural for the context.",
     vocabulary: "You need a more precise target word from the lesson.",
     meaning: "The message isn't clear enough to act on. Can you say the same thing in a different way, or add more detail?",
-    none: result.explanation ?? exercise.explanation ?? "You completed the task clearly. Carry the same pattern into the transfer step."
+    none: result.explanation ?? exercise.explanation ?? ""
   };
 
   const correctionNote =
@@ -907,11 +1066,13 @@ export function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluatio
       ? result.targetError === "spelling" && exercise.interactionMode === "listen_type"
         ? "Almost right. Listen again and correct the spelling."
         : fallbackHint
-      : passedWithCorrection
-        ? "Good enough to pass — you got the key points across. One thing to polish for next time:"
-        : "Correct.",
+      : isReflection
+        ? "Thanks for reflecting."
+        : passedWithCorrection
+          ? "You can move on. Here’s what to work on next."
+          : "Correct.",
     retryRequested,
-    modelAnswer: exercise.expectedOutputs[0] ?? "Model answer unavailable.",
+    modelAnswer: exercise.exampleAnswer ?? exercise.expectedOutputs[0] ?? "Model answer unavailable.",
     explanation,
     correctionNote,
     annotatedAnswer,
@@ -1104,7 +1265,7 @@ export async function submitPlacement(userId: string, payload: {
 
   const score = state.placementTasks.reduce((acc, task) => {
     const answer = normalize(payload.answers[task.id] ?? "");
-    const matched = task.expectedKeywords.every((keyword) => answer.includes(normalize(keyword)));
+    const matched = task.expectedKeywords.every((keyword) => containsPhrase(answer, normalize(keyword)));
     return acc + (matched ? 1 : 0);
   }, 0);
   user.currentBand = inferBandFromScore(score);
@@ -1323,8 +1484,13 @@ function outcomeToFsrsGrade(outcome: SkillUpdateOutcome): FSRSGrade {
   return 1;
 }
 
-export function gradeChunkResponse(userResponse: string, chunkText: string): FSRSGrade {
-  const best = transcriptSimilarity(userResponse, [chunkText]);
+export function gradeChunkResponse(userResponse: string, chunkText: string, alternatives: string[] = []): FSRSGrade {
+  const targets = [chunkText, ...alternatives];
+  // An added or missing negation can reverse the meaning even with a near-exact match.
+  const negated = (s: string) => /\b(geen|niet|nooit)\b/.test(normalize(s));
+  const candidates = targets.filter(target => negated(target) === negated(userResponse));
+  if (!candidates.length) return 1;
+  const best = transcriptSimilarity(userResponse, candidates);
   if (best.ratio <= 0.1) return 3;  // Good — essentially correct
   if (best.ratio <= 0.35) return 2; // Hard — partially right
   return 1;                         // Again
@@ -1940,6 +2106,29 @@ export async function getSessionView(sessionId: string, userId: string) {
   return { session: safeSession, lesson, exercises, currentExercise, requiredOrder: CANONICAL_LESSON_STEP_ORDER, languageItems };
 }
 
+/**
+ * Grade one lesson answer the way the attempt route does: finds the passage for
+ * reading questions and the revised step for revision steps, then evaluates.
+ * Exported so content sweeps exercise exactly the production path.
+ */
+export async function gradeLessonAnswer(
+  state: Pick<AppState, "lessons" | "exercises">,
+  exercise: Exercise,
+  input: string,
+  opts?: { userId?: string }
+): Promise<ExerciseEvaluation> {
+  const lesson = state.lessons.find((l) => l.id === exercise.lessonId);
+  // A revision step is graded against the step it revises (the one before it).
+  let revisedExercise: Exercise | undefined;
+  if (exercise.stepType === "feedback" && lesson) {
+    const index = lesson.exerciseIds.indexOf(exercise.id);
+    revisedExercise = index > 0 ? state.exercises.find((e) => e.id === lesson.exerciseIds[index - 1]) : undefined;
+  }
+  const passage = readingPassageFor(exercise, lesson, state.exercises);
+  const gradedExercise = passage && !exercise.passageText ? { ...exercise, passageText: passage } : exercise;
+  return evaluateExercise(input, gradedExercise, { ...opts, revisedExercise });
+}
+
 export async function submitLessonAttempt(
   sessionId: string,
   payload: { exerciseId: string; inputText: string; inputAudioUrl?: string | null; audioBase64?: string | null; latencyMs?: number },
@@ -1973,7 +2162,7 @@ export async function submitLessonAttempt(
     }
   }
 
-  const result = await evaluateExercise(inputTextForGrading, exercise, opts);
+  const result = await gradeLessonAnswer(state, exercise, inputTextForGrading, opts);
 
   if (pronunciationResult && exercise.pronunciationRef) {
     const { passes, weakWords } = scorePronunciationAttempt(pronunciationResult);
@@ -2198,7 +2387,7 @@ export async function submitReviewAttempt(itemId: string, inputText: string, use
   const state = await getAppStateForUser(userId);
   const item = state.languageItems.find((entry) => entry.id === itemId);
   if (!item) throw new Error("Item not found.");
-  const match = normalize(inputText).includes(normalize(item.text)) || normalize(inputText).includes(normalize(item.translation));
+  const match = containsPhrase(normalize(inputText), normalize(item.text)) || containsPhrase(normalize(inputText), normalize(item.translation));
   const effectiveGrade: FSRSGrade = grade ?? autoGrade(match, match ? 1.0 : 0.0);
   updateReviewForItem(state, itemId, effectiveGrade, userId);
   await upsertUserPreferences(userId, {

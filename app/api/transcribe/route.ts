@@ -76,13 +76,10 @@ export const POST = withApiAuth(async (request, { userId }) => {
     );
   }
 
-  const data = await res.json() as { text?: string };
+  const data = await res.json() as { text?: string; usage?: { seconds?: number } };
 
-  // Record usage so the monthly cap reflects transcription spend. Estimate the
-  // audio duration from the upload size; opus voice is ~1.5–3 KB/s, so divide by
-  // a deliberately low 2000 (≈2 KB/s) to bias duration — and thus cost — HIGH.
-  // A cost-ceiling estimate, not billing-accurate.
-  const estimatedSeconds = Math.max(1, Math.round(audio.size / 2000));
+  // Use the provider's duration, falling back to an estimate for legacy responses.
+  const estimatedSeconds = data.usage?.seconds ?? Math.max(1, Math.round(audio.size / 2000));
   const cohort = await getActiveCohortContext(userId).catch(() => ({ organisationId: null, cohortId: null }));
   await writeBillableUsage({
     userId,

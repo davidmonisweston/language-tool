@@ -1,10 +1,13 @@
 import { fetchWithTimeout } from "@/lib/providers/http";
+import { normaliseConversationFeedback, explanationFromDetail, cleanCorrectionNote } from "@/lib/conversation-feedback";
+import type { ConversationFeedbackDetail } from "@/lib/types";
 import { MODELS } from "@/lib/providers/models";
 import { getPrompt } from "@/prompts/index";
+import { matchesTerm } from "@/lib/types";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
 
 export const CONVERSATION_GRADE_PROMPT_NAME = "conversation-grade";
-export const CONVERSATION_GRADE_PROMPT_VERSION = 1;
+export const CONVERSATION_GRADE_PROMPT_VERSION = 2;
 export const CONVERSATION_TUTOR_SYSTEM_PROMPT_NAME = "conversation-tutor-system";
 export const CONVERSATION_TUTOR_SYSTEM_PROMPT_VERSION = 1;
 
@@ -94,7 +97,7 @@ export function hitRequiredWords(turnText: string, requiredWords: string[]): str
   const normalized = normalizeLooseText(turnText);
   return requiredWords.filter((word) => {
     const normalizedWord = normalizeLooseText(word);
-    return normalizedWord ? !normalized.includes(normalizedWord) : false;
+    return normalizedWord ? !matchesTerm(normalizedWord, normalized) : false;
   });
 }
 
@@ -107,10 +110,31 @@ const GRADE_TOOL = {
       score: { type: "number", minimum: 0, maximum: 1 },
       communicativeSuccess: { type: "boolean" },
       hint: { type: "string", maxLength: 200 },
-      explanation: { type: "string", maxLength: 600 },
-      correctionNote: { type: "string", maxLength: 300 }
+      strength: {
+        type: "object",
+        description: "The learner's strongest error-free sentence, quoted exactly, and why it works.",
+        properties: { quote: { type: "string" }, why: { type: "string", maxLength: 160 } },
+        required: ["quote", "why"]
+      },
+      fixes: {
+        type: "array",
+        maxItems: 2,
+        description: "Real errors only, most important first. Empty if there are none. Never include a correct sentence.",
+        items: {
+          type: "object",
+          properties: {
+            said: { type: "string", description: "The learner's words, quoted exactly from the transcript." },
+            better: { type: "string", description: "The corrected, natural Dutch." },
+            rule: { type: "string", maxLength: 100, description: "A few words naming the rule." },
+            fromTutor: { type: "boolean", description: "True only if the learner copied this from a tutor line that was itself wrong." }
+          },
+          required: ["said", "better", "rule"]
+        }
+      },
+      stretch: { type: "string", maxLength: 160, description: "Optional: one way to say more next time. Not an error." },
+      correctionNote: { type: "string", maxLength: 300, description: "Dutch only: one natural version of the learner's weakest turn. No English, no explanation." }
     },
-    required: ["score", "communicativeSuccess", "hint", "explanation"]
+    required: ["score", "communicativeSuccess", "hint", "fixes"]
   }
 };
 
@@ -205,7 +229,7 @@ export async function gradeConversation(
   targetGrammarNote?: string,
   requiredWords?: string[],
   languageId: string = DEFAULT_LANGUAGE_ID,
-): Promise<{ score: number; communicativeSuccess: boolean; hint: string; explanation: string; correctionNote?: string }> {
+): Promise<{ score: number; communicativeSuccess: boolean; hint: string; explanation: string; correctionNote?: string; detail?: ConversationFeedbackDetail }> {
   const learnerLines = transcript.filter(m => m.role === "learner").map(m => m.text).join(" ");
   const fullTranscript = transcript.map(m => `${m.role === "tutor" ? "Tutor" : "Learner"}: ${m.text}`).join("\n");
 
@@ -272,12 +296,21 @@ export async function gradeConversation(
     hint?: string;
     explanation?: string;
     correctionNote?: string;
+    strength?: unknown;
+    fixes?: unknown;
+    stretch?: unknown;
   };
+  const learnerLineList = transcript.filter(m => m.role === "learner").map(m => m.text);
+  const detail = parsed.fixes !== undefined || parsed.strength !== undefined
+    ? normaliseConversationFeedback(parsed, learnerLineList)
+    : undefined;
+  if (detail && missingWords.length) detail.missingRequired = missingWords;
   return {
     score: typeof parsed.score === "number" ? parsed.score : 0.5,
     communicativeSuccess: parsed.communicativeSuccess ?? true,
     hint: parsed.hint ?? "Keep practising the target sounds.",
-    explanation: parsed.explanation ?? "No explanation provided.",
-    correctionNote: parsed.correctionNote,
+    explanation: detail ? explanationFromDetail(detail) : parsed.explanation ?? "No explanation provided.",
+    correctionNote: detail ? cleanCorrectionNote(parsed.correctionNote, detail.fixes) : parsed.correctionNote,
+    detail,
   };
 }

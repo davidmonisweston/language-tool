@@ -1,7 +1,17 @@
 import { describe, it, expect } from "vitest";
 import { gradeChunkResponse } from "@/lib/logic";
 
+import { scenarioChunks } from "@/content/nl/scenarios";
+
 describe("gradeChunkResponse", () => {
+  it("accepts equivalent translations but flags the opposite meaning", () => {
+    const foot = scenarioChunks.find(c => c.englishGloss === "My foot hurts.")!;
+    const score = (answer: string) => gradeChunkResponse(answer, foot.text, foot.acceptedTranslations);
+    expect(score("Mijn voet doet me pijn")).toBe(3);
+    expect(score("Ik heb pijn aan mijn voet.")).toBe(3);
+    expect(score("Mijn voet doet geen pijn")).toBe(1);
+  });
+
   it("returns Good (3) for an exact match", () => {
     expect(gradeChunkResponse("Ik heb last van hoofdpijn.", "Ik heb last van hoofdpijn.")).toBe(3);
   });

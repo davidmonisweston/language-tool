@@ -2,13 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { convertToWav16kMono } from "@/lib/client/audio";
-import { recallTarget } from "@/lib/display";
+import { addedLetters, recallTarget } from "@/lib/display";
 import { ConversationPlayer } from "@/components/conversation-player";
 import { renderInline, renderMarkdown } from "@/components/rich-text";
 import { extractClozeTemplate } from "@/lib/markdown";
-import { DEFAULT_LANGUAGE_ID, Exercise, FeedbackEvent, FSRSGrade, getStepRatingConfig, GRADE_COLORS, InstructCard, LanguageItem, Lesson, LessonSession, matchesTerm, PronunciationResult } from "@/lib/types";
+import { DEFAULT_LANGUAGE_ID, SELF_RATING_STEP_TYPES, Exercise, FeedbackEvent, FSRSGrade, getStepRatingConfig, InstructCard, LanguageItem, Lesson, LessonSession, PronunciationResult } from "@/lib/types";
 import { VOICE_DEFAULTS } from "@/lib/voice-defaults";
 
 // Step-dot state modifier classes. Kept at module scope so these CSS class
@@ -24,11 +25,15 @@ import { TermChips } from "@/components/term-chips";
 import { RepairSequence } from "@/components/repair-sequence";
 import type { DetectedIssue } from "@/lib/diagnostics/types";
 
-function gradeButtonStyle(grade: FSRSGrade, active: boolean): React.CSSProperties {
-  const color = GRADE_COLORS[grade];
-  return active
-    ? { background: color, borderColor: color, color: "#fff" }
-    : { background: `${color}18`, borderColor: `${color}70` };
+function CorrectedWord({ original, suggestion }: { original: string; suggestion: string }) {
+  const added = new Set(addedLetters(original, suggestion));
+  return (
+    <ins lang="nl">
+      {added.size === 0 ? suggestion : Array.from(suggestion).map((letter, i) =>
+        added.has(i) ? <mark key={i}>{letter}</mark> : letter
+      )}
+    </ins>
+  );
 }
 
 type SpeakableLine = {
@@ -449,6 +454,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
   const [previousFeedback, setPreviousFeedback] = useState<FeedbackEvent | null>(null);
   const [previousInput, setPreviousInput] = useState<string>("");
   const feedbackRef = useRef<HTMLElement | null>(null);
+  const advancingRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [answerMode, setAnswerMode] = useState<"text" | "audio">("text");
   const [inputText, setInputText] = useState("");
@@ -523,6 +529,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
   const isClozeExercise = clozeTemplate.length > 1 && (currentExercise.interactionMode ?? "read_write") === "read_write";
   const isTapSoundMatch = currentExercise.interactionMode === "tap_sound_match" && !!currentExercise.displayTokens?.length;
   const isMatching = currentExercise.interactionMode === "matching" && !!currentExercise.matchingPairs?.length;
+  const showRating = !!feedback && !feedback.retryRequested && !isTapSoundMatch && !isMatching
+    && SELF_RATING_STEP_TYPES.has(currentExercise.stepType) && currentExercise.targetItemIds.length > 0;
   const shuffledRights = useMemo(() => {
     const rights = currentExercise.matchingPairs?.map((p) => p.rightText) ?? [];
     return seededShuffle(rights, currentExercise.id);
@@ -538,6 +546,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     setBusy(false);
     setInputText("");
     setAudioConsentBlocked(false);
+    setUserGrade(null);
     setPartValues([]);
     setClozeValues([]);
     setAnswerMode("text");
@@ -558,11 +567,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     setSoundCuePlaying(false);
     clearAudioState();
     setClientError("");
-    // Clear feedback at the step boundary too. Without this, feedback from the
-    // previous step survives in-app navigation, so TermChips receives
-    // inputText=undefined (via `feedback ? undefined : inputText`) and the
-    // required-word pills stop highlighting live until the next submit. A full
-    // page refresh masked the bug because feedback starts null on mount.
+    // Keep the previous exercise’s confirmed terms out of the new step.
     setFeedback(null);
     setFeedbackAnswer("");
     setFeedbackQuestion("");
@@ -881,7 +886,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       setFeedback(data.feedback);
       setFeedbackAnswer("");
       setFeedbackQuestion("");
-      setUserGrade(data.feedback?.retryRequested ? 1 : 3);
+      setUserGrade(null);
       setPronunciationResult(data.pronunciationResult ?? null);
       setPronunciationError(data.pronunciationError ?? null);
       setLastSubmittedInput(finalInputText);
@@ -898,14 +903,27 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     }
   }
 
-  async function handleAdvance() {
+  function handleAdvance() {
+    return advance(feedback);
+  }
+
+  // Conversation steps grade inside ConversationPlayer; its Continue hands the
+  // feedback over and advances in one click (it used to need a second Continue).
+  function handleConversationContinue(stepFeedback: FeedbackEvent) {
+    setFeedback(stepFeedback);
+    return advance(stepFeedback);
+  }
+
+  async function advance(stepFeedback: FeedbackEvent | null) {
+    if (advancingRef.current) return;
+    advancingRef.current = true;
     setBusy(true);
     setClientError("");
     try {
       const response = await fetch(`/api/lessons/${session.id}/advance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ grade: userGrade ?? 3 }),
+        body: JSON.stringify(showRating && userGrade !== null ? { grade: userGrade } : {}),
       });
       if (!response.ok) {
         throw new Error(t("error.advanceFailedGeneric"));
@@ -918,7 +936,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         router.push(dest);
         return;
       }
-      setPreviousFeedback(feedback);
+      setPreviousFeedback(stepFeedback);
       setPreviousInput(lastSubmittedInput || inputText);
       setFeedback(null);
       setFeedbackAnswer("");
@@ -928,15 +946,19 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     } catch (error) {
       setClientError(error instanceof Error ? error.message : t("error.advanceFailedGeneric"));
     } finally {
+      advancingRef.current = false;
       setBusy(false);
     }
   }
 
   function handleRetry() {
+    if (canEditAnswer) {
+      feedbackRef.current?.parentElement?.querySelector<HTMLTextAreaElement>('textarea[name="inputText"]')?.focus();
+    }
     setFeedback(null);
     setFeedbackAnswer("");
     setFeedbackQuestion("");
-    setInputText("");
+    if (!canEditAnswer) setInputText("");
     setPartValues([]);
     setClozeValues([]);
     setSelectedTokens([]);
@@ -1273,40 +1295,16 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     const hasIssues = ann.spans.some((s) => s.status === "issue");
     if (!hasIssues) return null;
 
-    const correctedSpans = ann.spans.map((s) =>
-      s.status === "issue" && s.suggestion ? { ...s, _corrected: true } : s
-    );
-
-    const originalAriaLabel = ann.spans
-      .map((s) => s.status === "issue" ? `${s.text} (error${s.suggestion ? `, correction: ${s.suggestion}` : ""})` : s.text)
-      .join("");
-    const correctedAriaLabel = correctedSpans
-      .map((s) => ("_corrected" in s && s._corrected) ? `${s.suggestion} (corrected)` : s.text)
-      .join("");
-
     return (
-      <div className="inline-feedback" role="region" aria-label={t("feedback.answerWithCorrections")}>
-        <p className="small muted" style={{ margin: "0 0 4px" }}>{t("feedback.yourAnswer")}</p>
-        <p className="annotated-line" aria-label={originalAriaLabel}>
-          {ann.spans.map((span, i) =>
-            span.status === "issue" ? (
-              <span key={i} className="annotated-issue" aria-hidden="true">{span.text}</span>
-            ) : (
-              <span key={i} aria-hidden="true">{span.text}</span>
-            )
-          )}
-        </p>
-        <p className="small muted" style={{ margin: "10px 0 4px" }}>{t("feedback.corrected")}</p>
-        <p className="annotated-line" aria-label={correctedAriaLabel}>
-          {correctedSpans.map((span, i) =>
-            ("_corrected" in span && span._corrected) ? (
-              <span key={i} className="annotated-correction" aria-hidden="true">{span.suggestion}</span>
-            ) : (
-              <span key={i} aria-hidden="true">{span.text}</span>
-            )
-          )}
-        </p>
-      </div>
+      <ul className="feedback-edits" aria-label={t("feedback.answerWithCorrections")}>
+        {ann.spans.map((span, i) => span.status === "issue" && span.suggestion ? (
+          <li key={i} aria-label={t("feedback.correction", { from: span.text, to: span.suggestion })}>
+            <del lang="nl">{span.text}</del>
+            <span aria-hidden="true"> → </span>
+            <CorrectedWord original={span.text} suggestion={span.suggestion} />
+          </li>
+        ) : null)}
+      </ul>
     );
   }
 
@@ -1425,6 +1423,13 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     );
   }
 
+  const freeResponse = currentExercise.stepType === "production" || currentExercise.stepType === "transfer";
+  const canEditAnswer = freeResponse && answerMode === "text" && !isClozeExercise
+    && !currentExercise.promptParts?.length && !isMatching && !isTapSoundMatch;
+  const explanation = feedback && isCleanSuccess(feedback) && currentExercise.scoringMode === "exact"
+    ? currentExercise.explanation ?? feedback.explanation
+    : feedback?.explanation;
+
   function isCleanSuccess(feedbackEvent: FeedbackEvent) {
     return !feedbackEvent.retryRequested
       && !feedbackEvent.correctionNote
@@ -1500,12 +1505,12 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           {currentExercise.interactionMode === "listen_type" ? <span className="pill">{t("interactionMode.listenAndType")}</span> : null}
           {currentExercise.interactionMode === "speak_response" ? <span className="pill">{t("interactionMode.speakOrWrite")}</span> : null}
         </div>
-        <p>{renderInline(currentExercise.prompt)}</p>
+        {renderMarkdown(currentExercise.prompt)}
         {currentExercise.stepType === "feedback" && previousProductionExercise ? (
           <div className="card" style={{ padding: 16, boxShadow: "none", background: "var(--panel-strong)" }}>
             <div className="stack">
               <strong>{t("previousStep.originalTask")}</strong>
-              <p className="muted small">{renderInline(previousProductionExercise.prompt)}</p>
+              <div className="muted small">{renderMarkdown(previousProductionExercise.prompt)}</div>
               {previousFeedback ? (
                 <>
                   <p className="small">{renderInline(previousFeedback.hint)}</p>
@@ -1515,7 +1520,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               ) : (
                 <>
                   {previousProductionExercise.hint ? <p className="small">{renderInline(previousProductionExercise.hint)}</p> : null}
-                  <p className="muted small">{t("feedback.model")}{previousProductionExercise.expectedOutputs[0]}</p>
+                  <p className="muted small">{t("feedback.model")}{previousProductionExercise.exampleAnswer ?? previousProductionExercise.expectedOutputs[0]}</p>
                 </>
               )}
             </div>
@@ -1581,7 +1586,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             </div>
           </div>
         ) : null}
-        {currentExercise.stepType === "focus_on_form" && !isMatching ? (
+        {currentExercise.stepType === "focus_on_form" && !isMatching && !isClozeExercise ? (
           <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--accent-soft)" }}>
             <p className="small"><strong>{t("stepNote.focusOnFormLabel")}:</strong> {t("stepNote.focusOnForm")}</p>
           </div>
@@ -1595,7 +1600,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             </div>
           </div>
         ) : null}
-        {currentExercise.stepType === "controlled_practice" && currentExercise.interactionMode !== "listen_type" ? (
+        {currentExercise.stepType === "controlled_practice" && !isClozeExercise && currentExercise.interactionMode !== "listen_type" ? (
           <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--panel-strong)" }}>
             <p className="small"><strong>{t("stepNote.controlledPracticeLabel")}:</strong> {t("stepNote.controlledPractice")}</p>
           </div>
@@ -1619,7 +1624,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           <ConversationPlayer
             exercise={currentExercise}
             session={session}
-            onFeedback={(f) => { setFeedback(f); }}
+            onFeedback={handleConversationContinue}
             onSkip={handleAdvance}
           />
         ) : null}
@@ -1649,8 +1654,8 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               <div style={{ marginBottom: "0.5rem" }}>
                 <TermChips
                   terms={currentExercise.requiredTerms}
-                  inputText={feedback ? undefined : inputText}
-                  confirmedTerms={feedback?.confirmedTerms}
+                  inputText={inputText}
+                  confirmedTerms={inputText.trim() === lastSubmittedInput ? feedback?.confirmedTerms : undefined}
                 />
               </div>
             ) : null}
@@ -1724,9 +1729,14 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
           )}
           {clientError ? <p className="small" style={{ color: "var(--danger)" }}>{clientError}</p> : null}
           {audioConsentBlocked ? (
-            <button type="button" className="button secondary sm" onClick={handleAdvance} disabled={busy} style={{ alignSelf: "flex-start" }}>
-              {t("answer.skipExercise")}
-            </button>
+            <div className="row wrap">
+              <Link className="button sm" href="/settings#speech-consent">
+                {t("answer.openSpeechSettings")}
+              </Link>
+              <button type="button" className="button secondary sm" onClick={handleAdvance} disabled={busy}>
+                {t("answer.skipExercise")}
+              </button>
+            </div>
           ) : null}
           <button className="button" type="submit" disabled={busy}>
             {busy ? (answerMode === "audio" ? (isPronunciationExercise ? t("answer.sendingToAzure") : t("answer.transcribing")) : t("answer.checking")) : t("answer.submit")}
@@ -1734,19 +1744,26 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
         </form>
       </section>
 
-      {feedback && currentExercise.stepType === "conversation" ? (
+      {currentExercise.stepType === "conversation" ? (
+        // The conversation card carries its own feedback and Continue. Only
+        // surface a retry here if advancing failed (the answer form, where
+        // clientError normally shows, is hidden on conversation steps).
+        feedback && clientError ? (
         <section ref={feedbackRef} className="card feedback">
+          <p className="small" style={{ color: "var(--danger)" }}>{clientError}</p>
           <div className="row wrap">
             <button className="button" onClick={handleAdvance} disabled={busy}>
               {t("navigation.continue")}
             </button>
           </div>
         </section>
+        ) : null
       ) : feedback ? (
         <section ref={feedbackRef} className={`card feedback${feedback.retryRequested ? " error" : ""}`}>
-          <h3>{isCleanSuccess(feedback) ? t("feedback.correctHeading") : t("feedback.heading")}</h3>
-          {feedback.gradingSource && currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">{t("feedback.gradedBy")}{feedback.gradingSource === "anthropic" ? t("feedback.gradingSourceAnthropic") : t("feedback.gradingSourceRuleBased")}</p> : null}
-          {!isCleanSuccess(feedback) ? <p style={{ whiteSpace: "pre-wrap" }}>{renderInline(feedback.hint)}</p> : null}
+          {!freeResponse && <h3 className={isCleanSuccess(feedback) && currentExercise.scoringMode !== "rubric" ? "feedback-correct" : undefined}>
+            {isCleanSuccess(feedback) && currentExercise.scoringMode !== "rubric" ? t("feedback.correctHeading") : t("feedback.heading")}
+          </h3>}
+          {feedback.retryRequested && <p className="feedback-next">{renderInline(feedback.hint)}</p>}
           {audioTranscript ? (
             <div className="card" style={{ padding: "10px 14px", boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)", marginBottom: 4 }}>
               <p className="small muted" style={{ marginBottom: 4 }}>{t("feedback.transcription")}</p>
@@ -1764,9 +1781,13 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               <p className="small" style={{ color: "var(--danger)", margin: "8px 0 0" }}>{t("feedback.scorePronunciationUnavailable", { error: pronunciationError })}</p>
             </div>
           ) : null}
-          {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) ? <p className="small muted">{t("feedback.model")}{feedback.modelAnswer}</p> : null}
           {feedback.correctionNote && !feedback.annotatedAnswer ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{renderInline(feedback.correctionNote)}</p> : null}
-          {feedback.explanation ? <p className="small" style={{ whiteSpace: "pre-wrap" }}>{renderInline(feedback.explanation.replace(/\\n/g, "\n"))}</p> : null}
+          {explanation && (freeResponse && (feedback.retryRequested || explanation.length > 180) ? (
+            <details className="feedback-detail">
+              <summary>{t("feedback.showDetails")}</summary>
+              {renderMarkdown(explanation)}
+            </details>
+          ) : <p>{renderInline(explanation.replace(/\\n/g, "\n"))}</p>)}
           {diagnosticFocus.length > 0 && (currentExercise.stepType === "production" || currentExercise.stepType === "transfer") ? (
             <div style={{ marginTop: 8 }}>
               <RepairSequence
@@ -1778,83 +1799,111 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               />
             </div>
           ) : null}
-          <div className="feedback-help stack">
-            {feedback.retryRequested ? (
-              <div className="row wrap">
-                <button type="button" className="button secondary" onClick={() => handleExplainFeedback(t("feedback.explainWhy"))} disabled={feedbackHelpBusy}>
-                  {feedbackHelpBusy ? t("feedback.explaining") : t("feedback.explainThis")}
-                </button>
-              </div>
-            ) : null}
-            <form
-              className="row wrap"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void handleExplainFeedback();
-              }}
-            >
-              <input
-                value={feedbackQuestion}
-                onChange={(event) => setFeedbackQuestion(event.target.value)}
-                placeholder={t("feedback.followUpPlaceholder")}
-                style={{ flex: 1, minWidth: 220, padding: "12px 14px", borderRadius: 14, border: "1px solid var(--border)" }}
-              />
-              <button type="submit" className="button secondary" disabled={feedbackHelpBusy || !feedbackQuestion.trim()}>
-                {t("feedback.ask")}
-              </button>
-            </form>
-            {feedbackAnswer ? <div className="small feedback-answer">{renderMarkdown(feedbackAnswer)}</div> : null}
-          </div>
-          {!feedback.retryRequested && !isTapSoundMatch && !isMatching && currentExercise.stepType !== "feedback" && currentExercise.stepType !== "reflection" ? (
-            <div className="rating-row">
+          {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) && (currentExercise.exampleAnswer || currentExercise.expectedOutputs[0]) && (
+            <details className="feedback-model">
+              <summary>{t("feedback.showModel")}</summary>
+              <p lang="nl">{currentExercise.exampleAnswer ?? feedback.modelAnswer}</p>
+            </details>
+          )}
+          {showRating && !freeResponse ? (
+            <div className="feedback-rating">
               {(() => {
                 const ratingConfig = getStepRatingConfig(currentExercise.stepType);
                 let questionNode: React.ReactNode;
                 if (ratingConfig.mode === "recall") {
-                  const target = recallTarget(currentExercise.targetItemIds, languageItems);
+                  const target = !isClozeExercise && recallTarget(currentExercise.targetItemIds, languageItems)?.replace(/[.!?]+$/, "");
                   questionNode = target
                     ? t.rich("recall.howWellRecalledKnown", { target, strong: (chunks) => <strong>{chunks}</strong> })
                     : t("recall.howWellRecalledUnknown");
                 } else {
                   questionNode = ratingConfig.questionTemplate;
                 }
-                return <span className="muted small">{questionNode}</span>;
+                return <span className="feedback-question">{questionNode}</span>;
               })()}
-              <div className="row wrap" style={{ gap: "0.5rem", marginTop: "0.25rem" }}>
+              <div className="feedback-options">
                 {getStepRatingConfig(currentExercise.stepType).buttons.map(({ grade, label, tip }) => (
                   <button
                     key={grade}
-                    className={`button small${userGrade === grade ? " active" : " secondary"}`}
-                    style={gradeButtonStyle(grade, userGrade === grade)}
-                    onClick={() => setUserGrade(grade as FSRSGrade)}
+                    type="button"
+                    aria-pressed={userGrade === grade}
+                    onClick={() => setUserGrade(userGrade === grade ? null : grade as FSRSGrade)}
                     title={tip}
                     disabled={busy}
                   >
-                    {label}{userGrade === grade ? " ✓" : ""}
+                    {label}
                   </button>
                 ))}
               </div>
             </div>
           ) : null}
-          <div className="row wrap">
-            {feedback.retryRequested ? (
-              <>
-                <button className="button" onClick={handleRetry} disabled={busy}>
-                  {t("navigation.tryAgain")}
+          <div className="feedback-footer">
+            <details className="feedback-help" key={currentExercise.id}
+              onToggle={event => {
+                const panel = event.currentTarget;
+                if (panel.open) panel.querySelector("input")?.focus();
+              }}
+            >
+              <summary>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                  <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z" />
+                </svg>
+                {t("feedback.askQuestion")}
+              </summary>
+              <form className="feedback-composer" onSubmit={event => {
+                event.preventDefault();
+                if (!feedbackHelpBusy && feedbackQuestion.trim()) void handleExplainFeedback();
+              }}>
+                <input
+                  aria-label={t("feedback.askQuestion")}
+                  value={feedbackQuestion}
+                  onChange={event => setFeedbackQuestion(event.target.value)}
+                  placeholder={t("feedback.followUpPlaceholder")}
+                  maxLength={500}
+                />
+                <button type="submit" disabled={feedbackHelpBusy || !feedbackQuestion.trim()}>
+                  {t("feedback.ask")}
                 </button>
-                <button className="button secondary" onClick={handleAdvance} disabled={busy}>
-                  {t("navigation.skipAndContinue")}
+              </form>
+              {feedback.retryRequested && (
+                <button type="button" className="feedback-link" onClick={() => handleExplainFeedback(t("feedback.explainWhy"))} disabled={feedbackHelpBusy}>
+                  {t("feedback.explainThis")}
                 </button>
-              </>
-            ) : (
-              <button
-                className={`button ${currentExercise.stepType === "reflection" ? "success" : currentExercise.stepType === "transfer" ? "" : "secondary"}`}
-                onClick={handleAdvance}
+              )}
+              <div role="status">
+                {feedbackHelpBusy ? t("feedback.explaining") : feedbackAnswer && (
+                  <div className="feedback-answer">{renderMarkdown(feedbackAnswer)}</div>
+                )}
+              </div>
+            </details>
+            {showRating && freeResponse && (
+              <select className="feedback-fluency"
+                aria-label={t("feedback.rateFluency")}
+                value={userGrade ?? ""}
                 disabled={busy}
+                onChange={event => setUserGrade(event.target.value ? Number(event.target.value) as FSRSGrade : null)}
               >
-                {currentExercise.stepType === "reflection" ? t("navigation.completeLesson") : t("navigation.continue")}
-              </button>
+                <option value="">{t("feedback.rateFluency")}</option>
+                {getStepRatingConfig(currentExercise.stepType).buttons.map(({ grade, label }) => (
+                  <option key={grade} value={grade}>{label}</option>
+                ))}
+              </select>
             )}
+            <div className="feedback-actions">
+              {feedback.retryRequested ? (
+                <>
+                  <button className="feedback-link" onClick={handleAdvance} disabled={busy}>
+                    {t("navigation.skipAndContinue")}
+                  </button>
+                  <button className="button" onClick={handleRetry} disabled={busy}>
+                    {canEditAnswer ? t("feedback.editAnswer") : t("navigation.tryAgain")}
+                  </button>
+                </>
+              ) : (
+                <button className="button" onClick={handleAdvance} disabled={busy}>
+                  {currentExercise.stepType === "reflection" ? t("navigation.completeLesson") : showRating && userGrade === null ? t("navigation.continueUnrated") : t("navigation.continue")}
+                </button>
+              )}
+            </div>
           </div>
         </section>
       ) : null}

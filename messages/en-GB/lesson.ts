@@ -87,6 +87,7 @@ export const lesson = {
     answerModeAriaLabel: "Answer mode",
     spokenTermsLabel: "Include these words in your spoken answer:",
     skipExercise: "Skip this exercise →",
+    openSpeechSettings: "Turn on speaking practice in Settings",
     audioFallback: "Your browser does not support audio playback.",
   },
   matching: {
@@ -145,7 +146,13 @@ export const lesson = {
     explainThis: "Explain this",
     explaining: "Explaining...",
     explainWhy: "Explain why this was marked wrong.",
-    followUpPlaceholder: "Ask a follow-up question",
+    askQuestion: "Ask a question",
+    showDetails: "Show explanation",
+    rateFluency: "Rate fluency",
+    editAnswer: "Edit answer",
+    correction: "Change {from} to {to}",
+    showModel: "See an example answer",
+    followUpPlaceholder: "Your question…",
     ask: "Ask",
   },
   navigation: {
@@ -161,6 +168,7 @@ export const lesson = {
     tryAgain: "Try again",
     skipAndContinue: "Skip and continue",
     continue: "Continue",
+    continueUnrated: "Continue without rating",
     completeLesson: "Complete lesson",
   },
   noticing: {
@@ -173,6 +181,6 @@ export const lesson = {
   },
   recall: {
     howWellRecalledKnown: "How well did you recall <strong>{target}</strong>?",
-    howWellRecalledUnknown: "How well did you recall it?",
+    howWellRecalledUnknown: "How easily did that come to mind?",
   },
 } as const;

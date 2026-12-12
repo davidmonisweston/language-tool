@@ -126,7 +126,7 @@ const _languageItemsRaw: Omit<LanguageItem, 'contentVersion' | 'languageId'>[] =
   { id: "item-hopen", text: "hopen", translation: "to hope", lemma: "hopen", pos: "verb", cefr: "B1", source: "contact_b1", tags: ["future-plans", "emotion"], introducedAt: "b1-ch-1", notes: "Ik hoop dat... or ik hoop te... Regular verb." },
   { id: "item-afstuderen", text: "afstuderen", translation: "to graduate", lemma: "afstuderen", pos: "verb", cefr: "B1", source: "contact_b1", tags: ["work", "education", "past-events"], introducedAt: "b1-ch-1", notes: "Separable verb: af + studeren. Ik ben afgestudeerd (perfectum with zijn). Common in CVs and professional introductions." },
   // B1 scenario chunks — borrel (work drinks)
-  { id: "item-wen-er-aan", text: "Ik wen er langzaam aan.", translation: "I'm slowly getting used to it.", lemma: "wennen", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["work", "integration"], introducedAt: "nl-b1-borrel-scenario-001", notes: "Reflex separable verb: er + aan wennen. Common spoken phrase for adjusting to new environment." },
+  { id: "item-wen-er-aan", text: "Ik wen er langzaam aan.", translation: "I'm slowly getting used to it.", lemma: "wennen", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["work", "integration"], introducedAt: "nl-b1-borrel-scenario-001", notes: "Wennen aan means to get used to something. Write eraan as one word unless another word comes between er and aan." },
   { id: "item-twee-maanden-geleden", text: "Ik ben hier twee maanden geleden begonnen.", translation: "I started here two months ago.", lemma: "beginnen", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["work", "past-events"], introducedAt: "nl-b1-borrel-scenario-001", notes: "Perfectum + geleden construction. geleden follows time expression." },
   { id: "item-went-snel", text: "Het went snel.", translation: "You get used to it quickly.", lemma: "wennen", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["work", "integration"], introducedAt: "nl-b1-borrel-scenario-001", notes: "Impersonal subject het + wennen. Reassuring social phrase at borrel." },
   { id: "item-bevalt-goed", text: "Het bevalt me goed.", translation: "I like it / I'm enjoying it.", lemma: "bevallen", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["work", "opinion"], introducedAt: "nl-b1-borrel-scenario-001", notes: "bevallen + indirect object. Literal: 'it pleases me'. Positive register." },
@@ -183,7 +183,7 @@ const chapterSeed: LessonSeed[] = [
       },
       comprehension_task: { prompt: "Op welk moment van de dag vindt dit gesprek plaats?", outputs: ["morning", "ochtend"], hint: "Think about what 'Goedemorgen' means." },
       noticing: { prompt: "Observeer het gesprek: welke vaste groet gebruiken beide sprekers? Dit is een standaardformule — noteer hem.", outputs: ["Goedemorgen"], hint: "It is the first word of the chat." },
-      focus_on_form: { prompt: "Begroetingsformule: vul de vervolgvraag in na de groet. 'Goedemorgen, _____ _____?'", outputs: ["hoe gaat het"], hint: "Thomas added a follow-up question to the greeting." },
+      focus_on_form: { prompt: "Complete Fatima’s greeting with the three Dutch words for ‘how are you?’ Write only the missing words. ‘Goedemorgen, ___ ___ ___?’", outputs: ["hoe gaat het"], hint: "Fatima’s question starts with hoe." },
       controlled_practice: { prompt: "Fill in: '_____, hoe gaat het met jou?' (use the morning greeting)", outputs: ["Goedemorgen"], hint: "Start the conversation the way Thomas did." },
       production: { prompt: "Write a two-line greeting exchange with a neighbor. Include a question and a reply.", outputs: ["Goedemorgen", "hoe gaat het", "goed"], hint: "Use a greeting plus one question." },
       transfer: { prompt: "Write a 3-line exchange for a video call with a Dutch colleague you've never met: greet them, ask how they are, and give a brief reply when they ask you.", outputs: ["Goedemorgen", "hoe gaat het", "goed"], hint: "Include a greeting, a question, and a reply — three turns, not one.", requiredTerms: ["goedemorgen", "hoe gaat het"] },
@@ -270,8 +270,8 @@ const chapterSeed: LessonSeed[] = [
       noticing: { prompt: "Which auxiliary verb is used with the movement verb gaan in the chat?", outputs: ["ben", "zijn"], hint: "It is not hebben." },
       focus_on_form: { prompt: "Welk hulpwerkwoord gebruik je bij gaan in de perfectum? Schrijf de hele zin: 'Ik ___ naar de markt ___.'", outputs: ["ben", "gegaan", "ik ben naar de markt gegaan"], hint: "Bewegingswerkwoorden gebruiken zijn, niet hebben." },
       controlled_practice: { prompt: "Vertaal naar het Nederlands: 'She went to school yesterday.'", outputs: ["Zij is gisteren naar school gegaan", "Ze is gisteren naar school gegaan"], hint: "Gebruik zijn + gegaan + tijdsadverbium." },
-      production: { prompt: "Describe one movement action you did yesterday in Dutch.", outputs: ["gisteren", "ben", "gegaan"], hint: "Time phrase + ben + past participle." },
-      transfer: { prompt: "Now write about a friend who went somewhere yesterday. Switch to third person.", outputs: ["is", "gegaan"], hint: "Use is instead of ben for third person singular.", requiredTerms: ["is", "gegaan"] },
+      production: { prompt: "Describe one movement action you did yesterday in Dutch.", outputs: ["gisteren", "ben", "gegaan", "gelopen", "gefietst", "gereden"], hint: "Time phrase + ben + a movement participle (gegaan, gelopen, gefietst, gereden)." },
+      transfer: { prompt: "Now write about a friend who went somewhere yesterday. Switch to third person and use 'is … gegaan'.", outputs: ["is", "gegaan"], hint: "Use is instead of ben for third person singular.", requiredTerms: ["is", "gegaan"] },
       reflection: { prompt: "Ben je gisteren ergens naartoe gegaan? Schrijf één zin.", outputs: [""] }
     }
   },
@@ -1814,7 +1814,7 @@ const _exercisesRaw = lessonSeed.flatMap((lesson) => [
     allowedVariants: ["revised"],
     scoringMode: "rubric",
     targetItemIds: [...lesson.itemIds],
-    explanation: "Revision is mandatory in this tutor before transfer."
+    explanation: "Thanks for revising your answer."
   },
   {
     id: `${lesson.id}-transfer`,
@@ -2688,7 +2688,7 @@ const a1RevisionExercises: Exercise[] = [
     pronunciationRef: "Één koffie, alsjeblieft.",
     expectedOutputs: ["Één koffie, alsjeblieft."],
     allowedVariants: ["één koffie alsjeblieft", "een koffie alsjeblieft"],
-    scoringMode: "exact",
+    scoringMode: "variant",
     targetItemIds: [],
   },
 ];
@@ -2703,7 +2703,7 @@ const a1RevisionExercises: Exercise[] = [
 const borrelLesson: Lesson = {
   id: "nl-b1-borrel-scenario-001",
   sectionId: "b1-ch-2",
-  title: "At the borrel: your first week at work",
+  title: "At the borrel: settling into a new job",
   cefrBand: "B1 Bridge",
   lessonGenre: "scenario_attempt",
   scenarioId: "nl.scenario.borrel",
@@ -2822,6 +2822,24 @@ const scenarioLessons: Lesson[] = [borrelLesson, huisartsVariant1Lesson, huisart
 
 // ── Borrel scenario exercises ─────────────────────────────────────────────────
 
+const borrelReplyGoals = "1. Say **when you started or how long you’ve worked here**. Choose any timeframe.\n2. Say **how you’re finding the job**.";
+
+const borrelReply = {
+  expectedOutputs: [],
+  allowedVariants: [],
+  exampleAnswer: "Ik ben hier twee maanden geleden begonnen. Het bevalt me goed.",
+  scoringMode: "rubric",
+  targetItemIds: ["item-twee-maanden-geleden", "item-bevalt-goed"],
+  hint: "Give a start time or a length of time, then say how the job feels so far.",
+  tutorNote: [
+    "Accept any start time or duration, including an approximate or implied one, in any sentence order. Any opinion is valid.",
+    "Preserve the learner’s timeline and opinion in every correction. Never invent a date or replace a duration with another one.",
+    "A time period linked to starting with sinds communicates duration. Accept the meaning even if the wording could be smoother. Give optional phrasing advice without requiring a retry.",
+    "In a sinds clause, both ben begonnen and begonnen ben are correct. Keep the auxiliary. Example: Sinds ik hier vorige maand ben begonnen, bevalt het me goed.",
+    "A period describing only how the job has felt (de laatste maand alone) leaves the start unclear. Ask when they started or how long they have worked there. Do not mark the time phrase as a language error.",
+  ].join(" "),
+} satisfies Partial<Exercise>;
+
 const borrelExercises: Exercise[] = [
   {
     id: "borrel-instruct",
@@ -2835,13 +2853,13 @@ const borrelExercises: Exercise[] = [
     instructCards: [
       {
         title: "De situatie",
-        body: "It's your second week at a new company. A colleague approaches you at the after-work drinks (borrel) and asks how you're settling in.",
+        body: "You’re new at work. You decide how long you’ve been there. A colleague approaches you at the after-work drinks (borrel) and asks how you're settling in.",
         exampleText: "Collega: 'Hoe bevalt het werk je tot nu toe?'",
       },
       {
         title: "Nuttige zinnen",
-        body: "You might want to mention: when you started, how you're finding it, and whether you're getting used to things.",
-        exampleText: "Ik ben hier twee maanden geleden begonnen. Het bevalt me goed.",
+        body: "Here’s one way to answer. Choose your own timeframe and say how it’s going.",
+        exampleText: borrelReply.exampleAnswer,
       },
     ],
   },
@@ -2849,12 +2867,8 @@ const borrelExercises: Exercise[] = [
     id: "borrel-production",
     lessonId: "nl-b1-borrel-scenario-001",
     stepType: "production",
-    prompt: "Your colleague asks: **'Hoe bevalt het werk je tot nu toe?'** — respond naturally in Dutch. Tell them when you started and how you're finding it.",
-    expectedOutputs: ["Ik ben hier twee maanden geleden begonnen. Het bevalt me goed."],
-    allowedVariants: ["twee maanden geleden begonnen", "bevalt me goed", "wen er langzaam aan"],
-    scoringMode: "rubric",
-    targetItemIds: ["item-twee-maanden-geleden", "item-bevalt-goed"],
-    hint: "Try to mention when you started and give a positive reaction.",
+    prompt: `Your colleague asks **“Hoe bevalt het werk je tot nu toe?”**\n\nWrite a reply in Dutch mentioning **both** points.\n${borrelReplyGoals}`,
+    ...borrelReply,
     skillId: "nl.function.small_talk",
     secondarySkillIds: ["nl.lexis.chunks.bevallen", "nl.lexis.chunks.al_duration"],
   },
@@ -2872,12 +2886,14 @@ const borrelExercises: Exercise[] = [
     id: "borrel-focus-on-form",
     lessonId: "nl-b1-borrel-scenario-001",
     stepType: "focus_on_form",
-    prompt: "Practise the **wennen aan** construction. Rewrite using 'er ... aan wennen': *Ik word gewend aan mijn nieuwe werk.* → **Ik wen ___**",
-    expectedOutputs: ["Ik wen eraan.", "Ik wen er aan."],
-    allowedVariants: ["ik wen eraan", "ik wen er aan"],
-    scoringMode: "variant",
+    prompt: "Ik wen **aan mijn nieuwe werk**.\n\nReplace the words in bold with **one word** to say “I’m getting used to it.”\n\n*Ik wen ___.*",
+    expectedOutputs: ["Ik wen eraan."],
+    allowedVariants: [],
+    scoringMode: "exact",
     targetItemIds: ["item-wen-er-aan"],
-    hint: "The pronoun 'er' replaces 'aan mijn nieuwe werk': Ik word gewend aan … → Ik wen eraan. (Both 'eraan' and 'er aan' are fine.)",
+    hint: "Keep the preposition from wennen aan. What goes in front of it to refer back to the job?",
+    tutorNote: "Wennen (to get used to): present ik wen, simple past ik wende, plural wij wenden. Ik wende eraan means I got used to it. Distinguish wenden (to turn), past ik wendde. Only discuss the other verb if asked.",
+    explanation: "Er refers back to your job. Write er and aan together in ‘Ik wen eraan.’ With another word in between, they split up: ‘Ik wen er langzaam aan.’",
     skillId: "nl.lexis.chunks.wennen_aan",
     secondarySkillIds: ["nl.grammar.er_construction"],
   },
@@ -2890,7 +2906,8 @@ const borrelExercises: Exercise[] = [
     allowedVariants: ["het bevalt me heel goed hier"],
     scoringMode: "exact",
     targetItemIds: ["item-bevalt-goed"],
-    hint: "Third-person singular present tense of bevallen.",
+    hint: "Use the present tense of bevallen with het.",
+    explanation: "*Het* is singular, so add **-t** to *beval*. *Het bevalt me heel goed hier* means “I really like it here.”",
     skillId: "nl.lexis.chunks.bevallen",
     secondarySkillIds: ["nl.grammar.present_tense.regular"],
   },
@@ -2898,13 +2915,14 @@ const borrelExercises: Exercise[] = [
     id: "borrel-transfer",
     lessonId: "nl-b1-borrel-scenario-001",
     stepType: "transfer",
-    prompt: "You're talking to a new neighbour who just moved in. Write 2–3 sentences in Dutch asking how they're settling in and sharing something about your own experience of the neighbourhood.",
+    prompt: "Write 2–3 sentences in Dutch to your new neighbour.\n\n1. Ask **how they’re settling in**.\n2. Share **one thing about living here yourself**.",
     expectedOutputs: [],
     allowedVariants: [],
     scoringMode: "rubric",
     targetItemIds: ["item-wen-er-aan", "item-bevalt-goed"],
     requiredTerms: ["bevalt", "wennen"],
-    hint: "Transfer the wennen/bevallen vocabulary to a new social context.",
+    hint: "Ask about the neighbourhood and say what you think of it.",
+    tutorNote: "In Hoe bevalt je je nieuwe buurt?, the first je means to you and the second means your. Keep both pronouns even if a nearby adjective is misspelled. Never list this repeated je as an error. Hoe bevalt je nieuwe buurt? also works. Use ik vind without an extra t. Jij vindt and hij vindt are both correct. Wen je eraan? uses wennen correctly. Questions alone do not share a personal experience.",
     skillId: "nl.function.small_talk",
     secondarySkillIds: ["nl.lexis.chunks.wennen_aan", "nl.lexis.chunks.bevallen"],
   },
@@ -2913,11 +2931,8 @@ const borrelExercises: Exercise[] = [
     lessonId: "nl-b1-borrel-scenario-001",
     stepType: "production",
     interactionMode: "speak_response",
-    prompt: "Your colleague asks: **'Hoe bevalt het werk je tot nu toe?'** — now answer aloud naturally.",
-    expectedOutputs: ["Ik ben hier twee maanden geleden begonnen. Het bevalt me goed."],
-    allowedVariants: ["twee maanden geleden", "bevalt me", "wen er aan"],
-    scoringMode: "rubric",
-    targetItemIds: ["item-twee-maanden-geleden", "item-bevalt-goed"],
+    prompt: `Your colleague asks **“Hoe bevalt het werk je tot nu toe?”**\n\nReply in Dutch mentioning **both** points.\n${borrelReplyGoals}`,
+    ...borrelReply,
   },
   {
     id: "borrel-conversation",
@@ -2931,7 +2946,7 @@ const borrelExercises: Exercise[] = [
     conversationConfig: {
       turns: 4,
       openingInstruction: "Open casually with a borrel greeting and ask how the learner is settling in, e.g. 'Hé! Hoe bevalt het je tot nu toe?' or 'Hoi! Wen je al een beetje aan alles?'",
-      scenario: "You are a Dutch colleague at the office borrel, chatting with someone who has just finished their second week. Ask about their first impressions of the job and team. Use 'wennen aan' and 'bevallen' naturally in your questions and reactions.",
+      scenario: "You are a Dutch colleague at the office borrel, chatting with a new colleague. Follow their lead on how long they have worked here. Ask about their first impressions of the job and team. Use 'wennen aan' and 'bevallen' naturally in your questions and reactions.",
       suggestedResponses: [
         "Ja, ik wen er langzaam aan. Iedereen is erg aardig.",
         "Het bevalt me goed. Ik ben blij dat ik hier begonnen ben.",

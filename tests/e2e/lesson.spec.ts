@@ -116,6 +116,7 @@ test.describe("Lesson player", () => {
     if (!hasFeedback) { test.skip(); return; }
 
     // If grader flagged a retry, the "Explain this" button appears — click it
+    await page.locator(".feedback-help summary").click();
     const explainBtn = page.getByRole("button", { name: "Explain this" });
     const hasExplain = await explainBtn.isVisible({ timeout: 2_000 }).catch(() => false);
 

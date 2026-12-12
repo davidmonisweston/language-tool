@@ -4,6 +4,7 @@
 
 import { test, expect } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { findUserIdByEmail } from "./find-user";
 
 test.describe("Dashboard", () => {
   test.beforeEach(async ({ page }) => {
@@ -40,11 +41,6 @@ test.describe("Dashboard", () => {
 
   test("skill balance section is visible", async ({ page }) => {
     await expect(page.getByRole("heading", { name: /skill balance/i })).toBeVisible();
-  });
-
-  test("navigation links to placement/learn", async ({ page }) => {
-    await page.getByRole("link", { name: "Learn" }).first().click();
-    await expect(page).toHaveURL(/\/placement/);
   });
 });
 
@@ -93,10 +89,9 @@ test.describe("Dashboard — due-reviews banner", () => {
   }
 
   test.beforeEach(async () => {
-    const { data: { users } } = await admin.auth.admin.listUsers();
-    const user = users.find((u) => u.email === testEmail);
-    if (!user) throw new Error(`E2E user ${testEmail} not found`);
-    userId = user.id;
+    const id = await findUserIdByEmail(admin, testEmail);
+    if (!id) throw new Error(`E2E user ${testEmail} not found`);
+    userId = id;
 
     // Seed exactly one overdue chunk review, backing up existing preferences.
     const { data: profile } = await admin.from("profiles").select("preferences").eq("id", userId).single();

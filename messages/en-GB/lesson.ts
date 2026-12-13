@@ -153,7 +153,7 @@ export const lesson = {
     correction: "Change {from} to {to}",
     optionalFixes: "To sound more natural (optional)",
     seenBefore: "{count, plural, one{Also in an earlier answer} other{In # earlier answers}}",
-    moreFixes: "{count, plural, one{One smaller point is in the explanation.} other{# smaller points are in the explanation.}}",
+    moreFixes: "{count, plural, one{There's one more thing to fix, after these.} other{There are # more things to fix, after these.}}",
     showModel: "See an example answer",
     followUpPlaceholder: "Your question…",
     ask: "Ask",

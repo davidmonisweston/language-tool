@@ -639,6 +639,8 @@ export interface Misconception {
   targetSkillId: string;    // must reference a real skill ID
   likelyCause: string;      // e.g. "English transfer: 'have gone'"
   repairPrompt: string;     // learner-facing one-liner shown as feedback
+  /** Learner-facing name of the rule, shown on the feedback card. */
+  rule?: string;
   examples: string[];       // ["ik heb gegaan", "hij heeft gefietst naar school"]
   severity: MisconceptionSeverity;
   cefrBand: CEFRBand | "Intro";

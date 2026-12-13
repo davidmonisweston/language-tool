@@ -61,6 +61,19 @@ describe("buildFeedbackCard: one card from the AI's corrections and the mistake 
     expect(card.fixes).toEqual([{ said: "omdat ik heb", rule: "Verb last after omdat", tip: "Put the verb at the end.", required: true }]);
   });
 
+  it("adds mistakes the library caught and the AI missed, after the AI's own (walk 2026-12-13)", () => {
+    const card = buildFeedbackCard({
+      retryRequested: true,
+      edits: [{ said: "Gisteren ik ben", better: "Gisteren ben ik" }],
+      focus: [
+        issue({ matchedText: "Gisteren ik ben", label: "Verb second after a time word" }),
+        issue({ matchedText: "woon hier voor vijf jaar", label: "al … jaar for how long", suggestedCorrection: "Use al + duration." }),
+      ],
+    });
+    expect(card.fixes.map((f) => f.said)).toEqual(["Gisteren ik ben", "woon hier voor vijf jaar"]);
+    expect(card.fixes[1]).toMatchObject({ rule: "al … jaar for how long", tip: "Use al + duration." });
+  });
+
   it("ignores edits that change nothing", () => {
     const card = buildFeedbackCard({ retryRequested: false, edits: [{ said: "Ik woon", better: "ik woon" }], focus: [] });
     expect(card.fixes).toEqual([]);

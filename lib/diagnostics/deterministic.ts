@@ -36,6 +36,7 @@ export function runDeterministicChecks(
           misconceptionId: m.id,
           cefrBand: m.cefrBand,
           suggestedCorrection: m.repairPrompt,
+          ...(m.rule ? { label: m.rule } : {}),
           matchedText: match[0].replace(/^[.!?\s]+/, ""),
         });
       }

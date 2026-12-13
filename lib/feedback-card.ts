@@ -1,6 +1,6 @@
 // One feedback card from several sources: the AI grader's corrections give the
 // concrete rewrite; the mistake library adds the rule's name and how often this
-// learner has made the mistake. At most two fixes are shown, repeated mistakes
+// learner has made the mistake, and catches mistakes the AI missed. At most two fixes are shown, repeated mistakes
 // first, so a learner is never handed a list to work through.
 
 import type { DetectedIssue } from "@/lib/diagnostics/types";
@@ -55,9 +55,10 @@ export function buildFeedbackCard(input: {
       return { fix, order };
     });
 
-  // The library speaks on its own only when the AI named nothing (e.g. the AI
-  // was unavailable), so the learner never sees the same mistake twice.
-  const fromLibrary = fromEdits.length > 0 ? [] : input.focus.filter((i) => i.matchedText).map((i, order) => {
+  // Mistakes the library caught that the AI didn't name come after the AI's
+  // own; one the AI already corrected is never shown twice.
+  const fromLibrary = input.focus.filter((i) => i.matchedText && !used.has(i)).map((i, n) => {
+    const order = fromEdits.length + n;
     const fix: CardFix = { said: i.matchedText!, required };
     if (i.label) fix.rule = i.label;
     if (i.suggestedCorrection) fix.tip = i.suggestedCorrection;

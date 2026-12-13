@@ -70,7 +70,8 @@ export function diagnoseAttempt(input: {
   const withHistory = issues.map((i) => ({
     ...i,
     timesSeenBefore: seen.get(i.misconceptionId ?? "") ?? 0,
-    ...(input.skillLabels?.[i.skillId] ? { label: input.skillLabels[i.skillId] } : {}),
+    // The entry's own rule name is written for learners; the skill name is the fallback.
+    ...(!i.label && input.skillLabels?.[i.skillId] ? { label: input.skillLabels[i.skillId] } : {}),
   }));
   const focus = prioritiseIssues(withHistory, {
     scenarioRequiredSkills: input.scenarioRequiredSkills,

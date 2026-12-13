@@ -22,7 +22,7 @@ export const settings = {
   // Speech-processing consent (optional, revocable; gates every speaking exercise)
   speechConsentHeading: "Speaking practice",
   speechConsentHelp:
-    "Speaking exercises and conversations send your recorded audio to our speech providers for transcription and pronunciation scoring. Recordings are kept for up to 30 days, then deleted. You can change this at any time.",
+    "Speaking exercises and conversations send your recorded audio to OpenAI (transcription and conversation practice) and Microsoft Azure (pronunciation scoring). Recordings are kept for up to 30 days, then deleted. You can change this at any time.",
   speechConsentLabel: "I consent to my voice recordings being processed for speaking practice.",
   speechConsentStatusOn: "Speaking practice is on.",
   speechConsentStatusOff: "Speaking practice is off. Speaking exercises and conversations will be skipped.",

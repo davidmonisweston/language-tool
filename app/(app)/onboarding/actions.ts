@@ -1,6 +1,7 @@
 "use server";
 
 import { writeUserConsents, type ConsentRow } from "@/lib/store";
+import { CONSENT_VERSIONS } from "@/lib/auth/consent";
 import { getCurrentUserId } from "@/lib/auth/session";
 import { emit } from "@/lib/analytics/events";
 import { redirect } from "next/navigation";
@@ -9,14 +10,6 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { sendWelcomeEmail } from "@/lib/email/send";
 import { resolveReferralCode, writeAttribution } from "@/lib/partners";
 
-const CONSENT_VERSIONS: Record<ConsentRow["type"], number> = {
-  terms: 1,
-  privacy: 1,
-  ai_processing: 1,
-  speech_processing: 1,
-  marketing: 1,
-  research: 1,
-};
 
 export async function recordConsents(
   _: { error?: string } | undefined,
@@ -42,7 +35,10 @@ export async function recordConsents(
     { type: "research", version: CONSENT_VERSIONS.research, granted: formData.get("research") === "on" },
   ];
 
-  await writeUserConsents(userId, consents);
+  const saved = await writeUserConsents(userId, consents);
+  if (!saved) {
+    return { error: "We couldn't save your choices. Please try again." };
+  }
   await emit("onboarding_complete", { userId }, {
     consented: consents.filter(c => c.granted).map(c => c.type),
   });

@@ -1,0 +1,1183 @@
+[
+ {
+  "id": "c001",
+  "pass": true,
+  "score": 1,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c002",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c003",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "wonen",
+    "correction": "woon"
+   },
+   {
+    "error": "woon",
+    "correction": "woont"
+   }
+  ]
+ },
+ {
+  "id": "c004",
+  "pass": true,
+  "score": 0.85,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "woont in Amsterdam ook",
+    "correction": "woont ook in Amsterdam"
+   }
+  ]
+ },
+ {
+  "id": "c005",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c006",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "vocabulary",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Haar vrouw",
+    "correction": "Zijn vrouw"
+   },
+   {
+    "error": "zijn man",
+    "correction": "haar man"
+   }
+  ]
+ },
+ {
+  "id": "c007",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "twee broer",
+    "correction": "twee broers"
+   },
+   {
+    "error": "werk",
+    "correction": "werkt"
+   }
+  ]
+ },
+ {
+  "id": "c008",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c009",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c010",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "vocabulary",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Het zijn twee ramen",
+    "correction": "Er zijn twee ramen"
+   },
+   {
+    "error": "Er is niet een kast",
+    "correction": "Er is geen kast"
+   }
+  ]
+ },
+ {
+  "id": "c011",
+  "pass": false,
+  "score": 0.7,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c012",
+  "pass": false,
+  "score": 0.7,
+  "targetError": "spelling",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "drie stoel",
+    "correction": "drie stoelen"
+   }
+  ]
+ },
+ {
+  "id": "c013",
+  "pass": true,
+  "score": 0.97,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c014",
+  "pass": false,
+  "score": 0.45,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Deze week ik moet werken veel",
+    "correction": "Deze week moet ik veel werken"
+   },
+   {
+    "error": "Ik wil gaan naar de bioscoop",
+    "correction": "Ik wil naar de bioscoop gaan"
+   }
+  ]
+ },
+ {
+  "id": "c015",
+  "pass": false,
+  "score": 0.7,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c016",
+  "pass": false,
+  "score": 0.65,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "slapen veel",
+    "correction": "veel slapen"
+   }
+  ]
+ },
+ {
+  "id": "c017",
+  "pass": true,
+  "score": 0.96,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c018",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Om zeven uur ik sta op",
+    "correction": "Om zeven uur sta ik op"
+   },
+   {
+    "error": "Daarna ik drink koffie",
+    "correction": "Daarna drink ik koffie"
+   },
+   {
+    "error": "'s Avonds ik kijk tv",
+    "correction": "'s Avonds kijk ik tv"
+   }
+  ]
+ },
+ {
+  "id": "c019",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Daarna ik ga",
+    "correction": "Daarna ga ik"
+   }
+  ]
+ },
+ {
+  "id": "c020",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c021",
+  "pass": true,
+  "score": 1,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c022",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "heb",
+    "correction": "ben"
+   }
+  ]
+ },
+ {
+  "id": "c023",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Gisteren ik ben",
+    "correction": "Gisteren ben ik"
+   }
+  ]
+ },
+ {
+  "id": "c024",
+  "pass": true,
+  "score": 1,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c025",
+  "pass": true,
+  "score": 0.88,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c026",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "ben ik veel gewerkt",
+    "correction": "heb ik veel gewerkt"
+   },
+   {
+    "error": "gekijkt",
+    "correction": "gekeken"
+   }
+  ]
+ },
+ {
+  "id": "c027",
+  "pass": true,
+  "score": 0.92,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c028",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "heb naar huis gefietst",
+    "correction": "ben naar huis gefietst"
+   }
+  ]
+ },
+ {
+  "id": "c029",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c030",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Met een vrije week ik zou gaan naar Italië",
+    "correction": "Met een vrije week zou ik naar Italië gaan"
+   },
+   {
+    "error": "zou graag eten veel pasta",
+    "correction": "zou graag veel pasta eten"
+   }
+  ]
+ },
+ {
+  "id": "c031",
+  "pass": true,
+  "score": 0.9,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c032",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "zal",
+    "correction": "zou"
+   }
+  ]
+ },
+ {
+  "id": "c033",
+  "pass": true,
+  "score": 0.96,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c034",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "omdat je beweegt veel",
+    "correction": "omdat je veel beweegt"
+   },
+   {
+    "error": "als het regent het is niet leuk",
+    "correction": "als het regent, is het niet leuk"
+   },
+   {
+    "error": "Daarom ik neem de bus",
+    "correction": "Daarom neem ik de bus"
+   }
+  ]
+ },
+ {
+  "id": "c035",
+  "pass": false,
+  "score": 0.75,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c036",
+  "pass": false,
+  "score": 0.55,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c037",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c038",
+  "pass": false,
+  "score": 0.3,
+  "targetError": "register",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Hoi",
+    "correction": "Geachte heer/mevrouw"
+   },
+   {
+    "error": "Kun je mij",
+    "correction": "Kunt u mij"
+   },
+   {
+    "error": "Groetjes",
+    "correction": "Vriendelijke groet"
+   }
+  ]
+ },
+ {
+  "id": "c039",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "register",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Kan jij mij helpen",
+    "correction": "Kunt u mij helpen"
+   }
+  ]
+ },
+ {
+  "id": "c040",
+  "pass": true,
+  "score": 0.93,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c041",
+  "pass": true,
+  "score": 0.92,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c042",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "de stad moet meer fietspaden aanleggen",
+    "correction": "de stad meer fietspaden moet aanleggen"
+   },
+   {
+    "error": "Volgens mij het verkeer wordt veiliger",
+    "correction": "Volgens mij wordt het verkeer veiliger"
+   }
+  ]
+ },
+ {
+  "id": "c043",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c044",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "volgens mij het is soms eenzaam",
+    "correction": "volgens mij is het soms eenzaam"
+   }
+  ]
+ },
+ {
+  "id": "c045",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c046",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "jaren",
+    "correction": "jaar"
+   },
+   {
+    "error": "woonde ik naar Utrecht",
+    "correction": "verhuisde ik naar Utrecht"
+   },
+   {
+    "error": "omdat mijn vriendin is Nederlands",
+    "correction": "omdat mijn vriendin Nederlandse is"
+   },
+   {
+    "error": "heb naar Nederland gegaan",
+    "correction": "ben naar Nederland gegaan"
+   }
+  ]
+ },
+ {
+  "id": "c047",
+  "pass": true,
+  "score": 0.93,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c048",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Nu ik woon in Utrecht",
+    "correction": "Nu woon ik in Utrecht"
+   }
+  ]
+ },
+ {
+  "id": "c049",
+  "pass": true,
+  "score": 0.97,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c050",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Gisteren ik ben",
+    "correction": "Gisteren ben ik"
+   },
+   {
+    "error": "voor vijf jaar",
+    "correction": "al vijf jaar"
+   },
+   {
+    "error": "Ik opbel mijn moeder",
+    "correction": "Ik bel mijn moeder op"
+   }
+  ]
+ },
+ {
+  "id": "c051",
+  "pass": false,
+  "score": 0.7,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c052",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Eerst ik woonde",
+    "correction": "Eerst woonde ik"
+   }
+  ]
+ },
+ {
+  "id": "c053",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c054",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "heb ik afgestudeerd",
+    "correction": "ben ik afgestudeerd"
+   },
+   {
+    "error": "Daarna ik heb gewerkt",
+    "correction": "Daarna heb ik gewerkt"
+   }
+  ]
+ },
+ {
+  "id": "c055",
+  "pass": false,
+  "score": 0.55,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "werkte ik in een restaurant",
+    "correction": "heb ik in een restaurant gewerkt"
+   }
+  ]
+ },
+ {
+  "id": "c056",
+  "pass": false,
+  "score": 0.55,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Daarna ik ben gaan werken",
+    "correction": "Daarna ben ik gaan werken"
+   }
+  ]
+ },
+ {
+  "id": "c057",
+  "pass": true,
+  "score": 0.92,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c058",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "verb_form",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "heb",
+    "correction": "ben"
+   },
+   {
+    "error": "voel thuis",
+    "correction": "voel me thuis"
+   }
+  ]
+ },
+ {
+  "id": "c059",
+  "pass": true,
+  "score": 0.92,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c060",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "omdat ik heb hier veel vrienden",
+    "correction": "omdat ik hier veel vrienden heb"
+   }
+  ]
+ },
+ {
+  "id": "c061",
+  "pass": false,
+  "score": 0.7,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c062",
+  "pass": false,
+  "score": 0.55,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Volgend jaar ik wil verhuizen",
+    "correction": "Volgend jaar wil ik verhuizen"
+   },
+   {
+    "error": "omdat wij hebben een baby",
+    "correction": "omdat wij een baby hebben"
+   },
+   {
+    "error": "Ik hoop om mijn examen te halen",
+    "correction": "Ik hoop mijn examen te halen"
+   },
+   {
+    "error": "twee jaren",
+    "correction": "twee jaar"
+   }
+  ]
+ },
+ {
+  "id": "c063",
+  "pass": true,
+  "score": 0.93,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c064",
+  "pass": true,
+  "score": 0.8,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c065",
+  "pass": true,
+  "score": 0.93,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c066",
+  "pass": false,
+  "score": 0.4,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "volgende week ik werk",
+    "correction": "volgende week werk ik"
+   },
+   {
+    "error": "Woensdag ik werk thuis",
+    "correction": "Woensdag werk ik thuis"
+   }
+  ]
+ },
+ {
+  "id": "c067",
+  "pass": true,
+  "score": 0.88,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c068",
+  "pass": false,
+  "score": 0.55,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "dinsdag ik werk thuis",
+    "correction": "dinsdag werk ik thuis"
+   }
+  ]
+ },
+ {
+  "id": "c069",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c070",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Ik moet werken donderdag",
+    "correction": "Ik moet donderdag werken"
+   },
+   {
+    "error": "kan jij",
+    "correction": "kunt u"
+   },
+   {
+    "error": "Hoi",
+    "correction": "Goedemiddag"
+   },
+   {
+    "error": "Doei",
+    "correction": "Met vriendelijke groet"
+   }
+  ]
+ },
+ {
+  "id": "c071",
+  "pass": true,
+  "score": 0.9,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c072",
+  "pass": false,
+  "score": 0.55,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Ik ben ziek donderdag",
+    "correction": "Ik ben donderdag ziek"
+   }
+  ]
+ },
+ {
+  "id": "c073",
+  "pass": true,
+  "score": 0.85,
+  "targetError": "article",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "naar het Zuid",
+    "correction": "naar Zuid"
+   }
+  ]
+ },
+ {
+  "id": "c074",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Eerst ik neem",
+    "correction": "Eerst neem ik"
+   },
+   {
+    "error": "Daar ik stap over",
+    "correction": "Daar stap ik over"
+   }
+  ]
+ },
+ {
+  "id": "c075",
+  "pass": true,
+  "score": 0.92,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c076",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "daar ik stap over",
+    "correction": "daar stap ik over"
+   }
+  ]
+ },
+ {
+  "id": "c077",
+  "pass": true,
+  "score": 0.96,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c078",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "omdat ik wil beginnen mijn eigen bedrijf",
+    "correction": "omdat ik mijn eigen bedrijf wil beginnen"
+   },
+   {
+    "error": "mij toekomst",
+    "correction": "mijn toekomst"
+   }
+  ]
+ },
+ {
+  "id": "c079",
+  "pass": true,
+  "score": 0.88,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c080",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "omdat ik wil werken in een ziekenhuis",
+    "correction": "omdat ik in een ziekenhuis wil werken"
+   }
+  ]
+ },
+ {
+  "id": "c081",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c082",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "omdat de journalist noemt zijn bronnen",
+    "correction": "omdat de journalist zijn bronnen noemt"
+   }
+  ]
+ },
+ {
+  "id": "c083",
+  "pass": true,
+  "score": 0.9,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c084",
+  "pass": true,
+  "score": 0.88,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c085",
+  "pass": true,
+  "score": 0.92,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c086",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "register",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "waren niet eens",
+    "correction": "waren het niet eens"
+   },
+   {
+    "error": "Jij moet beter luisteren. Wij doen het op mijn manier.",
+    "correction": "Ik stel voor dat we samen de planning bespreken en een compromis afspreken."
+   }
+  ]
+ },
+ {
+  "id": "c087",
+  "pass": true,
+  "score": 0.9,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c088",
+  "pass": false,
+  "score": 0.72,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Misschien wij kunnen",
+    "correction": "Misschien kunnen wij"
+   }
+  ]
+ },
+ {
+  "id": "c089",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c090",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "er moet meer groen komen in de stad",
+    "correction": "er meer groen in de stad moet komen"
+   },
+   {
+    "error": "Bovendien bomen zijn goed voor de lucht",
+    "correction": "Bovendien zijn bomen goed voor de lucht"
+   }
+  ]
+ },
+ {
+  "id": "c091",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "meaning",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c092",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "de supermarkt moet langer open zijn",
+    "correction": "de supermarkt langer open moet zijn"
+   }
+  ]
+ },
+ {
+  "id": "c093",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c094",
+  "pass": false,
+  "score": 0.5,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Ik meeneem mijn paspoort en een pasfoto",
+    "correction": "Ik neem mijn paspoort en een pasfoto mee"
+   },
+   {
+    "error": "Groeten",
+    "correction": "Met vriendelijke groet"
+   }
+  ]
+ },
+ {
+  "id": "c095",
+  "pass": true,
+  "score": 0.85,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c096",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "Ik neem mee mijn paspoort",
+    "correction": "Ik neem mijn paspoort mee"
+   }
+  ]
+ },
+ {
+  "id": "c097",
+  "pass": true,
+  "score": 0.95,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c098",
+  "pass": false,
+  "score": 0.7,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "hoeveel dagen ik heb nog",
+    "correction": "hoeveel dagen heb ik nog"
+   },
+   {
+    "error": "Groetjes",
+    "correction": "Met vriendelijke groet"
+   }
+  ]
+ },
+ {
+  "id": "c099",
+  "pass": true,
+  "score": 0.92,
+  "targetError": "none",
+  "unnamedErrorPassed": false,
+  "errors": []
+ },
+ {
+  "id": "c100",
+  "pass": false,
+  "score": 0.6,
+  "targetError": "word_order",
+  "unnamedErrorPassed": false,
+  "errors": [
+   {
+    "error": "of ik heb recht op extra vakantiedagen",
+    "correction": "of ik recht heb op extra vakantiedagen"
+   }
+  ]
+ }
+]

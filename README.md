@@ -29,7 +29,7 @@ This is an independent, pre-beta project exploring what it takes to build an ada
 ```
 content/nl/          — Dutch curriculum data, scenarios, skills, misconceptions, versioned prompts
 lib/types.ts         — shared types and constants (single source of truth)
-lib/logic.ts         — domain logic: scoring, FSRS-5 SRS, sequencing (pure, no I/O)
+lib/logic.ts         — domain logic: scoring, FSRS-5 SRS, sequencing, attempt handling
 lib/providers/       — provider capability layer + adapters (Anthropic, Azure Speech, OpenAI, Mock)
 lib/store.ts         — Supabase read/write adapter (all DB access here)
 app/api/             — thin HTTP handlers (validate input → call logic → return)
@@ -43,7 +43,7 @@ docs/INFRA.md        — Supabase projects, Vercel deployments, migration discip
 Full module map, canonical locations, boundary rules, and data-flow diagram: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 **Key invariants (enforced in CI):**
-- `lib/logic.ts` is pure — no I/O, no `process.env`. Fully unit-testable.
+- `lib/logic.ts` never calls Supabase directly: it reaches storage and AI services only through `lib/store` and `lib/providers`. Scoring, scheduling and sequencing are pure functions with unit tests.
 - API routes are thin — business logic lives in `lib/logic.ts`, not route handlers.
 - `content/nl/data.ts` is data only — no scoring or sequencing.
 - `lib/types.ts` is the single source of truth for all shared types and constants.

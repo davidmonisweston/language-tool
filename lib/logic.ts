@@ -2423,7 +2423,9 @@ export async function submitLessonAttempt(
     recordStepAttempt(attempt, { lessonAttemptId: sessionId, stepType: exercise.stepType }),
     saveLessonSession(session, { organisationId: null, cohortId: null }),
   ]);
-  return { attempt, feedback, pronunciationResult, pronunciationError, diagnosticFocus };
+  // The model that graded, for the feedback record (reading questions and
+  // reflections use the feedback model, not the grading model).
+  return { attempt, feedback, pronunciationResult, pronunciationError, diagnosticFocus, gradingModel: result.model };
 }
 
 export function computeAdvance(

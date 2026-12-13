@@ -63,8 +63,8 @@ These are the invariants the architecture depends on. Violations create untestab
 **1. API routes are thin.**
 Routes handle HTTP: parse the request, call a `lib/logic.ts` function, return the result. Business logic does not live in route handlers.
 
-**2. `lib/logic.ts` is pure domain logic.**
-No direct Supabase calls, no HTTP, no `process.env` reads. State comes in as parameters; new state is returned. This makes it fully unit-testable.
+**2. `lib/logic.ts` holds the domain logic, behind adapters.**
+No direct Supabase calls (enforced by dependency-cruiser). Storage and AI services are reached only through `lib/store` and `lib/providers`, so the attempt handlers can be tested with those mocked. Scoring, scheduling and sequencing are pure functions: state comes in as parameters and new state is returned.
 
 **3. `lib/data.ts` is data, not logic.**
 Lesson content definitions only. No scoring, sequencing, or grading logic. The `LessonSeed → Lesson` expansion at the bottom of the file is the only permitted transformation.
@@ -86,7 +86,7 @@ Components do not fetch data or call `lib/logic.ts` directly. Data flows down fr
 User action
   → Next.js page / component
   → POST to app/api/...
-  → lib/logic.ts (domain logic, pure)
+  → lib/logic.ts (domain logic)
     → lib/anthropic.ts  (if rubric grading needed)
     → lib/store.ts      (read/write Supabase)
   → JSON response

@@ -102,6 +102,14 @@ describe("provider entry points record billable usage", () => {
     expect(lastOperation()).toBe("rubric_grading");
   });
 
+  it("respondToReflection bills the reported token counts (review 2026-12-13)", async () => {
+    const adapter = await import("@/lib/providers/adapters/anthropic");
+    vi.mocked(adapter.respondToReflectionWithAnthropic).mockResolvedValueOnce({ correctnessScore: 1, communicativeSuccess: true, targetError: "none", gradingSource: "anthropic", model: MODELS.anthropicFeedback, usage: { inputTokens: 812, outputTokens: 1204 } } as never);
+    const { respondToReflection } = await import("@/lib/providers/grading");
+    await respondToReflection({ id: "e1", prompt: "p", expectedOutputs: [], languageId: DEFAULT_LANGUAGE_ID } as never, "my reflection", OPTS);
+    expect(writeBillableUsageMock.mock.calls.at(-1)![0]).toMatchObject({ model: MODELS.anthropicFeedback, inputUnits: 812, outputUnits: 1204 });
+  });
+
   it("explainFeedback → feedback_explain", async () => {
     const { explainFeedback } = await import("@/lib/providers/grading");
     await explainFeedback(

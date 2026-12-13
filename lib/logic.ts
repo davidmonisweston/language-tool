@@ -1,4 +1,8 @@
 import { gradeWithRubric as evaluateRubricWithAnthropic, respondToReflection, RubricEvaluation } from "@/lib/providers/grading";
+import { initialState } from "@/lib/data";
+import { DEFAULT_FEATURES } from "@/lib/config/features";
+import { diagnoseAttempt } from "@/lib/diagnostics/attempt-diagnosis";
+import type { DetectedIssue } from "@/lib/diagnostics/types";
 import { getAppStateForUser, saveLessonSession, recordStepAttempt, upsertUserPreferences } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
@@ -2367,6 +2371,24 @@ export async function submitLessonAttempt(
     createdAt: new Date().toISOString()
   };
 
+  let diagnosticFocus: DetectedIssue[] = [];
+  if (DEFAULT_FEATURES.misconceptionEngine) {
+    const lesson = state.lessons.find((l) => l.id === exercise.lessonId);
+    const diagnosis = diagnoseAttempt({
+      text: payload.inputText,
+      stepType: exercise.stepType,
+      userId,
+      cefrBand: lesson?.cefrBand ?? "A2 Consolidation",
+      misconceptions: initialState.misconceptions,
+      priorAttempts: state.attempts,
+      scenarioRequiredSkills: lesson?.targetSkills ?? [],
+      formal: lesson?.grammarPatternIds.includes("gp-u-register") ?? false,
+      skillLabels: Object.fromEntries(initialState.skills.map((sk) => [sk.id, sk.label])),
+    });
+    if (diagnosis.errorTags.length) attempt.errorTags = diagnosis.errorTags;
+    diagnosticFocus = diagnosis.focus;
+  }
+
   const feedbackPayload = buildFeedback(exercise, result, payload.inputText);
   const feedback: FeedbackEvent = {
     id: `feedback-${Date.now()}`,
@@ -2389,7 +2411,7 @@ export async function submitLessonAttempt(
     recordStepAttempt(attempt, { lessonAttemptId: sessionId, stepType: exercise.stepType }),
     saveLessonSession(session, { organisationId: null, cohortId: null }),
   ]);
-  return { attempt, feedback, pronunciationResult, pronunciationError };
+  return { attempt, feedback, pronunciationResult, pronunciationError, diagnosticFocus };
 }
 
 export function computeAdvance(

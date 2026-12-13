@@ -16,6 +16,12 @@ export interface DetectedIssue {
   source: IssueSource;
   /** ID of the matched Misconception (deterministic only). */
   misconceptionId?: string;
+  /** CEFR band at which the misconception is taught (deterministic only). */
+  cefrBand?: string;
+  /** Learner-facing name of the skill the mistake belongs to. */
+  label?: string;
+  /** How many earlier attempts by this learner showed the same mistake. */
+  timesSeenBefore?: number;
 }
 
 export interface LLMDiagnosticOutput {

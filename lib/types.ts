@@ -538,6 +538,8 @@ export interface Attempt {
   retryCount: number;
   latencyMs: number;
   createdAt: string;
+  /** Mistake-library ids detected in this answer (misconception engine). */
+  errorTags?: string[];
 }
 
 export interface ConversationFix {
@@ -637,6 +639,8 @@ export interface Misconception {
   severity: MisconceptionSeverity;
   cefrBand: CEFRBand | "Intro";
   version: number;
+  /** Only a mistake in this setting: "formal" entries apply where the lesson asks for u. */
+  context?: "formal";
 }
 
 // ---------------------------------------------------------------------------

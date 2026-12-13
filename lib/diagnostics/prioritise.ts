@@ -25,10 +25,10 @@ function recurrenceWeight(issue: DetectedIssue, ctx: PrioritisationContext): num
 }
 
 function teachabilityWeight(issue: DetectedIssue, ctx: PrioritisationContext): number {
-  // If the skill's error is above the learner's current band by more than one step, deprioritise
-  // (We don't have per-skill cefrBand in DetectedIssue, so use confidence as a proxy)
-  void cefrIndex(ctx.learnerCefrBand); // suppress unused warning
-  return issue.confidence;
+  // A mistake from more than one band above the learner is not yet teachable.
+  if (!issue.cefrBand) return issue.confidence;
+  const gap = cefrIndex(issue.cefrBand) - cefrIndex(ctx.learnerCefrBand);
+  return gap > 1 ? 0.1 : issue.confidence;
 }
 
 function priorityScore(issue: DetectedIssue, ctx: PrioritisationContext): number {

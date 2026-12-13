@@ -185,3 +185,37 @@ describe.skipIf(!hasApiKey)("grader — omdat word order (V-final)", () => {
     expect(result?.communicativeSuccess).toBe(false);
   }, 30_000);
 });
+
+// ─── Reading questions (B1 walk 2026-12-13) ─────────────────────────────────
+// Real lesson questions and texts. Reading answers are judged on understanding:
+// a right fragment or paraphrase passes, a wrong or half answer does not, and the
+// feedback never talks about the grading rules ("short answers are fine here").
+
+import { initialState } from "@/lib/data";
+
+function readingQuestion(id: string): Exercise {
+  const ex = initialState.exercises.find((e) => e.id === id)!;
+  const passage = initialState.exercises.find((e) => e.lessonId === ex.lessonId && e.stepType === "input")!.passageText;
+  return { ...ex, passageText: ex.passageText ?? passage };
+}
+
+const META = /short answers?|the (passage|text)'s (own )?words|instructions|quote the/i;
+
+describe.skipIf(!hasApiKey)("grader — reading questions judge understanding", () => {
+  const cases: [string, string, boolean, string][] = [
+    ["lesson-a2-perfect-input", "Te voet.", true, "a right fragment is a complete answer"],
+    ["lesson-a2-perfect-input", "Met de fiets.", false, "contradicts the text ('Nee, ik ben gelopen')"],
+    ["lesson-b1-work-input", "Hij moet naar de tandarts.", true, "an inference from 'een afspraak bij de tandarts'"],
+    ["lesson-b1-future-input", "Eerst wil ze ervaring opdoen.", false, "half of a two-part question"],
+    ["lesson-b1-future-input", "Eerst ervaring opdoen en daarna een winkel openen.", true, "both parts"],
+    ["lesson-b1-origins-comprehension_task", "Ze vindt dat je op meer dan één plek thuis kunt zijn.", true, "a paraphrase in the learner's own words"],
+    ["lesson-b1-learning-comprehension_task", "Ze moest ook werken.", true, "a paraphrase of 'naast mijn werk'"],
+    ["lesson-b1-health-comprehension_task", "Donderdag.", false, "the day being cancelled, not the preferred days"],
+  ];
+
+  it.each(cases)("%s: '%s' → %s (%s)", async (id, answer, expected) => {
+    const result = await evaluateRubricWithAnthropic(readingQuestion(id), answer);
+    expect(result?.communicativeSuccess).toBe(expected);
+    expect(`${result?.hint ?? ""} ${result?.explanation ?? ""}`).not.toMatch(META);
+  }, 60_000);
+});

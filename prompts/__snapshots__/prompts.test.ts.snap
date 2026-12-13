@@ -28,4 +28,6 @@ exports[`prompt template stability > nl:rubric-grading:4 template hash is stable
 
 exports[`prompt template stability > nl:rubric-grading:5 template hash is stable 1`] = `"b808e210120407a62bcbf1a284b3a93aa9dc62c271bde74f8aeab2429fb3f8ec"`;
 
+exports[`prompt template stability > nl:rubric-grading:6 template hash is stable 1`] = `"3591feb7a5b2ab8e0681ec7655cd1eced01ae47a07da7affc8d4982dfb40c613"`;
+
 exports[`prompt template stability > nl:transcription-steer:1 template hash is stable 1`] = `"3fec6f2fa77753d0043fb8f04b29e46f366f1d4d7f2c0beba126324d272fcb15"`;

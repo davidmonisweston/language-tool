@@ -1,7 +1,7 @@
 // Structured conversation feedback: validate what the grader returns before the
 // learner sees it. The grader is an LLM and was seen to pad the fix list with
 // non-fixes, "correct" tutor lines, and praise a sentence it then corrected.
-
+import { displayTerm } from "@/lib/display";
 import type { ConversationFeedbackDetail, ConversationFix } from "@/lib/types";
 
 export const MAX_CONVERSATION_FIXES = 2;
@@ -54,7 +54,7 @@ export function normaliseConversationFeedback(raw: RawDetail, learnerLines: stri
 
 /** “a”, “b” and “c” */
 export function formatTermList(terms: string[]): string {
-  const quoted = terms.map((t) => `“${t}”`);
+  const quoted = terms.map((t) => `“${displayTerm(t)}”`);
   return quoted.length <= 1 ? quoted.join("") : `${quoted.slice(0, -1).join(", ")} and ${quoted.at(-1)}`;
 }
 

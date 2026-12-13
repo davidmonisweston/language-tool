@@ -99,7 +99,7 @@ export const lesson = {
   },
   tapSound: {
     instruction: "Tap every word that contains the sound. Tap again to deselect.",
-    instructionCustom: "Tap every {label}. Tap again to deselect.",
+    instructionCustom: "Tap every {label} in the text. Tap again to deselect.",
     playSound: "Play sound",
     playing: "Playing…",
   },
@@ -178,6 +178,7 @@ export const lesson = {
   },
   previousStep: {
     originalTask: "Original task",
+    correction: "“{said}” → “{better}”",
   },
   recall: {
     howWellRecalledKnown: "How well did you recall <strong>{target}</strong>?",

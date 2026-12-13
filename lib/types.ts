@@ -347,16 +347,57 @@ const lemmaPatterns = new Map([
   ["wennen", /(?<![\p{L}\p{M}])(?:wen|went|wennen|wende|wenden|gewend)(?![\p{L}\p{M}])/iu],
 ]);
 
+const SUBJECT_PRONOUNS = new Set(["ik", "je", "jij", "hij", "zij", "ze", "we", "wij", "u", "jullie", "het"]);
+
 export function termToRegex(term: string): RegExp {
   const lemma = lemmaPatterns.get(term.toLowerCase());
   if (lemma) return lemma;
-  const parts = term.split("...").map((p) => p.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = term.split("...").map((p) => escape(p.trim()));
+  let body = parts.join(".+");
+  if (parts.length === 1) {
+    const words = term.trim().split(/\s+/).map(escape);
+    if (words.length >= 2) {
+      const [first, second, ...rest] = words;
+      const tail = rest.length ? ` ${rest.join(" ")}` : "";
+      body = SUBJECT_PRONOUNS.has(first.toLowerCase())
+        // Inversion: "ik woon" also as "woon ik" (In Utrecht woon ik).
+        ? `(?:${first} ${second}|${second} ${first})${tail}`
+        // The subject can sit between a verb-first pair: "voelt ze zich".
+        : `${first}(?: (?:${[...SUBJECT_PRONOUNS].join("|")}))? ${[second, ...rest].join(" ")}`;
+    }
+  }
   // Whole words only: "is" must not match inside "gisteren".
-  return new RegExp(`(?<![\\p{L}\\p{N}])${parts.join(".+")}(?![\\p{L}\\p{N}])`, "iu");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, "iu");
 }
 
 export function matchesTerm(term: string, input: string): boolean {
-  return termToRegex(term).test(input);
+  return termToRegex(term).test(input) || separableVerbForms(term).some((re) => re.test(input));
+}
+
+const SEPARABLE_PARTICLES = ["terug", "samen", "door", "mee", "uit", "aan", "op", "af", "in", "na", "om", "toe", "weg", "bij", "over"];
+// A particle followed by one of these is a preposition ("in de trein"), not the verb's particle.
+const NOT_A_PARTICLE_AFTER = "de|het|een|mijn|je|jouw|zijn|haar|ons|onze|jullie|hun|uw|dit|dat|deze|die";
+
+/**
+ * A separable verb ("inchecken") also counts in its split forms: "in te
+ * checken", "ingecheckt", "ik check … in". Empty for any other term.
+ */
+function separableVerbForms(term: string): RegExp[] {
+  const word = term.trim().toLowerCase();
+  if (/\s/.test(word) || !word.endsWith("en")) return [];
+  const particle = SEPARABLE_PARTICLES.find((p) => word.startsWith(p) && word.length >= p.length + 5);
+  if (!particle) return [];
+  const infinitive = word.slice(particle.length);
+  let stem = infinitive.slice(0, -2);
+  if (/([bcdfgklmnprst])\1$/.test(stem)) stem = stem.slice(0, -1); // stappen → stap
+  const forms = `${stem}(?:t|en|te|ten|de|den)?`;
+  const b = "(?<![\\p{L}])", e = "(?![\\p{L}])";
+  return [
+    new RegExp(`${b}${particle} te ${infinitive}${e}`, "iu"),
+    new RegExp(`${b}${particle}ge${stem}[td]?${e}`, "iu"),
+    new RegExp(`${b}${forms}(?: [\\p{L}'-]+){0,5}? ${particle}${e}(?! (?:${NOT_A_PARTICLE_AFTER})${e})`, "iu"),
+  ];
 }
 
 /**

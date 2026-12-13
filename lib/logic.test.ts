@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant, buildFeedback, composeReviewExercises, formatBand, selectSessionExercises, REVIEW_SESSION_MAX } from "@/lib/logic";
+import { normalize, transcriptSimilarity, firstMismatchSegment, scoreVariantAttempt, reviewBand, nextInterval, BAND_INTERVALS, updateReviewForItem, pickNextLesson, computeDashboard, computeAdvance, exerciseStrands, PRONUNCIATION_PASS_THRESHOLD, scorePronunciationAttempt, evaluateExerciseDeterministically, autoGrade, initialStability, initialDifficulty, retrievability, stabilityAfterRecall, stabilityAfterLapse, updateDifficulty, nextFSRSInterval, updateSkillMastery, updateChunkProgress, chooseNextExercise, getUnlockedVocabTier, scheduleChunkReview, pickScenarioVariant, buildFeedback, composeReviewExercises, formatBand, selectSessionExercises, REVIEW_SESSION_MAX, REQUIRED_TERM_GROUPS } from "@/lib/logic";
 import { getStepRatingConfig, SELF_RATING_STEP_TYPES, STEP_RATING_CONFIGS, DEFAULT_LANGUAGE_ID } from "@/lib/types";
 import type { AppState, Attempt, CanDoStatement, CEFRBand, CourseSection, Exercise, FSRSGrade, Lesson, LanguageItem, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, NextExercise, PronunciationResult, ReviewSchedule, ScenarioChunk, UserProfile } from "@/lib/types";
 import { DEMO_USER_ID, initialState } from "@/lib/data";
@@ -1881,7 +1881,7 @@ describe("evaluateExerciseDeterministically — tap_sound_match explanation", ()
   it("semantic noticing: perfect answer → Dutch category explanation using soundCueLabel", () => {
     const ex = makeTapExercise({});
     const result = evaluateExerciseDeterministically("Ik vind dat,Naar mijn mening", ex);
-    expect(result.explanation).toBe("Goed — alle opiniefrase herkend.");
+    expect(result.explanation).toBe("Goed — je hebt ze allemaal gevonden.");
     expect(result.communicativeSuccess).toBe(true);
   });
 
@@ -1922,7 +1922,7 @@ describe("evaluateExerciseDeterministically — tap_sound_match explanation", ()
   it("semantic noticing: falls back gracefully when soundCueLabel is absent", () => {
     const ex = makeTapExercise({ soundCueLabel: undefined });
     const result = evaluateExerciseDeterministically("Ik vind dat,Naar mijn mening", ex);
-    expect(result.explanation).toBe("Goed — alle doeluitdrukkingen herkend.");
+    expect(result.explanation).toBe("Goed — je hebt ze allemaal gevonden.");
   });
 });
 
@@ -2825,7 +2825,7 @@ describe("shouldAskAiToRecheck — AI re-checks rejected sentence answers (sweep
   it("re-checks a rejected translation sentence (valid word order 'Gisteren is ze…' was rejected)", () => {
     expect(shouldAskAiToRecheck(ex("lesson-a2-perfect-controlled_practice"), "Gisteren is ze naar school gegaan.", fail)).toBe(true);
   });
-  it("does not spend an AI call on an answer that already passed", () => {
+  it("does not spend an AI call on an answer that matches an accepted answer", () => {
     expect(shouldAskAiToRecheck(ex("lesson-a2-perfect-controlled_practice"), "Ze is gisteren naar school gegaan.", pass)).toBe(false);
   });
   it("does not re-check single-word answers", () => {
@@ -2892,7 +2892,7 @@ describe("revision (feedback) step is graded against the task it revises (sweep 
     expect(r.id).toBe("lesson-a2-perfect-feedback");
     expect(r.stepType).toBe("feedback");
     expect(r.expectedOutputs).toContain("gegaan");
-    expect(r.prompt).toContain("Describe one movement action");
+    expect(r.prompt).toContain("waar je gisteren naartoe bent gegaan");
     expect(r.tutorNote).toMatch(/revision/i);
   });
   it("without AI, gibberish no longer passes the revision step", () => {
@@ -2947,5 +2947,436 @@ describe("content: exercises accept their own listed answers (sweep 2026-12-12)"
   });
   it("koffie sentence: 'een koffie alsjeblieft' without accents is accepted", () => {
     expect(evaluateExerciseDeterministically("een koffie alsjeblieft", ex("cl-a1-rev-phrases-pron-sentence")).communicativeSuccess).toBe(true);
+  });
+});
+
+describe("sentences that pass only on key words get an AI check (B1 walk 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const pass = { correctnessScore: 1, communicativeSuccess: true, targetError: "none" as const, gradingSource: "deterministic" as const };
+  it("'…maar nu ik woon…' contains the key words but breaks the target word order: ask the AI", () => {
+    const e = ex("lesson-b1-identity-controlled_practice");
+    expect(evaluateExerciseDeterministically("Eerst ik woonde in Londen, maar nu ik woon in Utrecht.", e).communicativeSuccess).toBe(true);
+    expect(shouldAskAiToRecheck(e, "Eerst ik woonde in Londen, maar nu ik woon in Utrecht.", pass)).toBe(true);
+  });
+  it("a short list answer that passed is not re-checked ('maar, nu, eerst')", () => {
+    expect(shouldAskAiToRecheck(ex("lesson-b1-identity-noticing"), "maar, nu, eerst", pass)).toBe(false);
+  });
+  it("tap and dictation steps are never re-checked", () => {
+    const tap = initialState.exercises.find((x) => x.interactionMode === "tap_sound_match")!;
+    expect(shouldAskAiToRecheck(tap, "in 2019 daarvoor op dit moment", pass)).toBe(false);
+  });
+});
+
+describe("content: B1 identity lesson (B1 walk 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const lesson = () => initialState.lessons.find((l) => l.id === "lesson-b1-identity")!;
+  it("the reading text models the 'eerst … maar nu' structure the lesson teaches", () => {
+    expect(ex("lesson-b1-identity-input").passageText).toMatch(/Eerst .+, maar nu /);
+  });
+  it("the fill-in needs 'maar nu', not just 'maar'", () => {
+    const e = ex("lesson-b1-identity-focus_on_form");
+    expect(buildFeedback(e, evaluateExerciseDeterministically("Eerst maar", e), "Eerst maar").retryRequested).toBe(true);
+    expect(buildFeedback(e, evaluateExerciseDeterministically("Eerst maar nu", e), "Eerst maar nu").retryRequested).toBe(false);
+  });
+  it("recall ratings ask about this lesson's language, not A1/A2 placeholders", () => {
+    expect(lesson().itemIds).not.toContain("item-gegaan");
+    expect(lesson().itemIds).not.toContain("item-ik-woon");
+  });
+  it("is tagged with its real grammar (inversion), not 'softening opinions'", () => {
+    expect(lesson().grammarPatternIds).toContain("gp-inversion");
+    expect(lesson().grammarPatternIds).not.toContain("gp-register-opinion");
+  });
+});
+
+import { withTargetGrammar } from "@/lib/logic";
+
+describe("the grader is told the lesson's target grammar (B1 walk 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const lesson = initialState.lessons.find((l) => l.id === "lesson-b1-identity")!;
+  it("production steps carry the lesson's grammar points to the grader", () => {
+    const note = withTargetGrammar(ex("lesson-b1-identity-production"), lesson, initialState.grammarPatterns).tutorNote ?? "";
+    expect(note).toMatch(/Inversion after time phrase/);
+  });
+  it("keeps an existing tutor note", () => {
+    const e = { ...ex("lesson-b1-identity-production"), tutorNote: "Accept any city." };
+    expect(withTargetGrammar(e, lesson, initialState.grammarPatterns).tutorNote).toMatch(/^Accept any city\./);
+  });
+  it("reading questions are not graded on grammar, so they get no target-grammar note", () => {
+    const e = ex("lesson-b1-identity-input");
+    expect(withTargetGrammar(e, lesson, initialState.grammarPatterns)).toBe(e);
+  });
+});
+
+describe("content: Dutch accuracy in B1 chapter 1 (B1 walk 2026-12-13)", () => {
+  const allContentText = () => JSON.stringify([initialState.exercises, initialState.lessons]);
+  it("afstuderen takes zijn everywhere ('ik ben afgestudeerd', never 'ik heb … afgestudeerd')", () => {
+    const wrongAux = /\b(heb|hebt|heeft|hebben)\b(?:\s+(?!en\b|is\b|ben\b|zijn\b)[\p{L}\d-]+){0,5}\s+afgestudeerd\b/iu;
+    expect("Ik heb in 2019 afgestudeerd aan de TU Delft").toMatch(wrongAux);
+    expect("Waar heeft Mehmet gestudeerd en wanneer is hij afgestudeerd?").not.toMatch(wrongAux);
+    expect(allContentText()).not.toMatch(wrongAux);
+  });
+  it("uses 'het perfectum', not 'de perfectum'", () => {
+    expect(allContentText()).not.toMatch(/\bde perfectum\b/i);
+  });
+  it("the zijn-perfect pattern covers change-of-state verbs like afstuderen and opgroeien", () => {
+    const zijn = initialState.grammarPatterns.find((g) => g.id === "gp-perfect-zijn")!;
+    expect(zijn.explanation).toMatch(/afstuderen/);
+    expect(zijn.explanation).toMatch(/opgroeien/);
+  });
+  it("recall steps are graded against the lesson's target grammar too", () => {
+    const lesson = initialState.lessons.find((l) => l.id === "lesson-b1-professional")!;
+    const e = initialState.exercises.find((x) => x.id === "lesson-b1-professional-retrieval")!;
+    expect(withTargetGrammar(e, lesson, initialState.grammarPatterns).tutorNote ?? "").toMatch(/zijn/);
+  });
+});
+
+describe("a typo inside a completed sentence is diagnosed as spelling (B1 walk 2026-12-13)", () => {
+  const e = () => initialState.exercises.find((x) => x.id === "lesson-b1-origins-controlled_practice")!;
+  it("fill-in 'Haar kinderen zijn opgegroeit in België.' is a d/t spelling slip", () => {
+    expect(evaluateExerciseDeterministically("Haar kinderen zijn opgegroeit in België.", e()).targetError).toBe("spelling");
+  });
+  it("a different word is still not called a typo", () => {
+    expect(evaluateExerciseDeterministically("Haar kinderen zijn geboren in België.", e()).targetError).not.toBe("spelling");
+  });
+});
+
+describe("content: B1 lessons rate and review B1 language (B1 walk 2026-12-13)", () => {
+  // Every item a lesson rates must occur in that lesson: the recall question
+  // once asked about "Ik woon in Utrecht" in a lesson about a work email.
+  it("every item a generated B1 chapter rates appears in that chapter's text", () => {
+    const offenders = initialState.lessons
+      .filter((l) => l.id.startsWith("lesson-b1-") && l.sectionId?.startsWith("b1-ch-") && l.sectionId !== "b1-ch-1")
+      .flatMap((l) => {
+        const text = initialState.exercises.filter((e) => e.lessonId === l.id)
+          .map((e) => [e.passageText, e.prompt, ...e.expectedOutputs].join(" ")).join(" ");
+        return l.itemIds
+          .map((id) => initialState.languageItems.find((i) => i.id === id))
+          .filter((item) => !item || !matchesTerm(item.text.replace(/[.?!]$/, ""), text))
+          .map((item) => `${l.id}: ${item?.text}`);
+      });
+    expect(offenders).toEqual([]);
+  });
+  it("each generated B1 chapter rates at least one B1 item", () => {
+    const without = initialState.lessons
+      .filter((l) => l.id.startsWith("lesson-b1-") && l.sectionId?.startsWith("b1-ch-") && l.sectionId !== "b1-ch-1")
+      .filter((l) => !l.itemIds.some((id) => initialState.languageItems.find((i) => i.id === id)?.cefr === "B1"))
+      .map((l) => l.id);
+    expect(without).toEqual([]);
+  });
+  it("possessive apostrophes follow Dutch spelling (Nilufars, Yaws; only Nina's/Marta's after a long vowel)", () => {
+    const text = JSON.stringify([initialState.exercises, initialState.lessons]);
+    expect(text).not.toMatch(/\b(Nilufar|Yaw|Jeroen|Mehmet|Thomas)'s\b/);
+  });
+  it("the plural of 'thuis' is 'thuizen'", () => {
+    expect(JSON.stringify(initialState.exercises)).not.toMatch(/Meerdere thuis\b/);
+  });
+});
+
+describe("required terms: split verb forms and AI-confirmed use (B1 walk 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const cv = "De heer De Graaf is werkzaam als docent Nederlands bij een taleninstituut in Leiden. Hij heeft Neerlandistiek gestudeerd aan de Universiteit van Amsterdam.";
+  it("'heeft Neerlandistiek gestudeerd' uses the required 'heeft … gestudeerd'", () => {
+    const e = ex("lesson-b1-mediation-transfer");
+    expect((e.requiredTerms ?? []).filter((t) => !matchesTerm(t, cv))).toEqual([]);
+  });
+  it("a term the AI grader confirmed is not reported missing", () => {
+    const e = { ...ex("lesson-b1-mediation-transfer"), requiredTerms: ["woont nu"] };
+    const passed = { correctnessScore: 0.95, communicativeSuccess: true, targetError: "none" as const, gradingSource: "anthropic" as const, confirmedTerms: ["woont nu"] };
+    expect(enforceRequiredTerms(passed, e, "Nu woont ze in Gent.")).toBe(passed);
+  });
+});
+
+describe("content: B1 mediation lesson (B1 walk 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  it("the recall fill-in has no unfillable '[Naam]' placeholder", () => {
+    expect(ex("lesson-b1-mediation-retrieval").prompt).not.toMatch(/\[Naam\]/);
+  });
+  it("only the two real transitions count as chronological expressions", () => {
+    expect([...(ex("lesson-b1-mediation-noticing").correctTokens ?? [])].sort()).toEqual(["na zijn studie", "terug in Nederland"]);
+  });
+});
+
+import { enforceTargetForm } from "@/lib/logic";
+
+describe("a correction that restores the practised chunk fails the step (B1 walk 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const passedWithFix = {
+    correctnessScore: 0.85, communicativeSuccess: true, targetError: "none" as const, gradingSource: "anthropic" as const,
+    errors: [{ error: "van Polen", correction: "uit Polen" }],
+  };
+  it("'komt oorspronkelijk van Polen' → 'uit Polen' is the target chunk: retry", () => {
+    const e = ex("lesson-b1-ipa-controlled_practice");
+    const r = enforceTargetForm(passedWithFix, e, "Nina komt oorspronkelijk van Polen.");
+    expect(buildFeedback(e, r, "Nina komt oorspronkelijk van Polen.").retryRequested).toBe(true);
+  });
+  it("a correction unrelated to the practised chunk leaves the verdict alone", () => {
+    const e = ex("lesson-b1-ipa-controlled_practice");
+    const other = { ...passedWithFix, errors: [{ error: "Polan", correction: "Polen" }] };
+    expect(enforceTargetForm(other, e, "Nina komt oorspronkelijk uit Polan.")).toBe(other);
+  });
+});
+
+describe("content: B1 chapter-1 assessment lesson (B1 walk 2026-12-13)", () => {
+  const lesson = () => initialState.lessons.find((l) => l.id === "lesson-b1-ipa")!;
+  const text = () => JSON.stringify([lesson(), initialState.exercises.filter((e) => e.lessonId === "lesson-b1-ipa")]);
+  it("is presented as the chapter's end task, not as phonetics", () => {
+    expect(lesson().title).not.toMatch(/^IPA\b/);
+    expect(lesson().unitIntro?.overview ?? "").not.toMatch(/pronunciation/i);
+  });
+  it("prompts carry no teacher jargon or non-Dutch grammar terms", () => {
+    expect(text()).not.toMatch(/Interpersoonlijk:|Presentationeel|gerundium/);
+  });
+});
+
+describe("content: grader notes for chunks the model gets wrong (B1 walk 2026-12-13)", () => {
+  it("the 'oorspronkelijk uit' practice tells the grader that origin takes 'uit', not 'van'", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-b1-ipa-controlled_practice")!;
+    expect(e.tutorNote ?? "").toMatch(/\buit\b.*\bvan\b/);
+  });
+});
+
+describe("content: generated B1 chapters (B1 walk 2026-12-13)", () => {
+  const b1 = () => initialState.lessons.filter((l) => l.cefrBand === "B1 Bridge" && l.id.startsWith("lesson-b1-"));
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  it("'Softening opinions' is only attached to lessons about opinions or register", () => {
+    const wrong = initialState.lessons
+      .filter((l) => l.grammarPatternIds.includes("gp-register-opinion"))
+      .filter((l) => !/opinion|mening|register|conflict/i.test(l.title))
+      .map((l) => l.id);
+    expect(wrong).toEqual([]);
+  });
+  it("recall hints never send the learner to a text they haven't read yet", () => {
+    const bad = b1().map((l) => ex(`${l.id}-retrieval`)).filter((e) => /tekst/i.test(e.hint ?? "")).map((e) => e.id);
+    expect(bad).toEqual([]);
+  });
+  it("instructions address the learner as je, not u/uw (quoted Dutch aside)", () => {
+    const bare = (v: string) => v.replace(/'[^']*'|“[^”]*”|"[^"]*"|\([^)]*\)/g, "");
+    const bad = initialState.exercises
+      .filter((e) => e.lessonId.startsWith("lesson-"))
+      .flatMap((e) => [e.prompt, e.hint ?? ""].filter((v) => /\b(u|uw)\b/.test(bare(v))).map(() => e.id));
+    expect(bad).toEqual([]);
+  });
+  it("chapter 2 practises its B1 point: vanwege + noun versus omdat + clause", () => {
+    expect(ex("lesson-b1-work-controlled_practice").prompt).toMatch(/vanwege/);
+    expect(ex("lesson-b1-work-controlled_practice").prompt).toMatch(/omdat/);
+    expect(initialState.lessons.find((l) => l.id === "lesson-b1-work")!.grammarPatternIds).toContain("gp-connectors");
+  });
+});
+
+describe("content: global checks from the B1 walk (2026-12-13)", () => {
+  const EN = /\b(the|write|your|recall|use|sentence|describe|which|now|keep|look)\b/i;
+  const NL = /\b(de|het|een|je|schrijf|vul|welke|wat|hoe|zin|gebruik|lees)\b/i;
+  const isEnglish = (v: string) => EN.test(v) && !NL.test(v.replace(/'[^']*'/g, ""));
+  it("A2/B1 lessons (not scenarios) give their instructions in Dutch throughout", () => {
+    const bad = initialState.exercises
+      .filter((e) => e.lessonId.startsWith("lesson-") && /A2|B1/.test(initialState.lessons.find((l) => l.id === e.lessonId)?.cefrBand ?? ""))
+      .flatMap((e) => [e.prompt, e.hint ?? ""].filter(isEnglish).map((v) => `${e.id}: ${v.slice(0, 60)}`));
+    expect(bad).toEqual([]);
+  });
+  it("no fill-in can be answered by copying a sentence from the passage", () => {
+    const bad = initialState.exercises.filter((e) => e.stepType === "controlled_practice").flatMap((e) => {
+      const passage = (initialState.exercises.find((x) => x.id === `${e.lessonId}-input`)?.passageText ?? "").toLowerCase();
+      const m = e.prompt.match(/'([^']*___[^']*)'/);
+      if (!m || !passage) return [];
+      return e.expectedOutputs.filter((o) => passage.includes(m[1].replace("___", o).replace(/[.!?]$/, "").toLowerCase())).map((o) => `${e.id}: ${o}`);
+    });
+    expect(bad).toEqual([]);
+  });
+  it("no blank can be filled by copying its words from the passage, even with one word changed elsewhere (B1 walk chapters 10–13)", () => {
+    const words = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}€ ]+/gu, " ").split(/\s+/).filter(Boolean);
+    const bad = initialState.exercises
+      // Focus steps may point back at the text on purpose ("vul in uit de tekst"); practice must transfer.
+      .filter((e) => e.stepType === "controlled_practice" && e.lessonId.startsWith("lesson-b1-"))
+      .flatMap((e) => {
+        const passage = ` ${words(initialState.exercises.find((x) => x.id === `${e.lessonId}-input`)?.passageText ?? "").join(" ")} `;
+        const m = e.prompt.match(/'([^']*___[^']*)'/);
+        if (!m || passage.trim() === "") return [];
+        const parts = m[1].split("___").map(words);
+        return parts.slice(0, -1).flatMap((left, i) => {
+          const right = parts[i + 1];
+          return e.expectedOutputs.flatMap((o) => {
+            // Two words either side: enough to catch a copied clause, short enough to survive one changed word.
+            const ctx = [...left.slice(-2), ...words(o), ...right.slice(0, 2)].join(" ");
+            return passage.includes(` ${ctx} `) ? [`${e.id}: "${ctx}"`] : [];
+          });
+        });
+      });
+    expect(bad).toEqual([]);
+  });
+  it("no anglicisms: 'ik plan om' (say 'ik ben van plan om') or 'hopen om' (hopen takes te directly)", () => {
+    const text = JSON.stringify([initialState.exercises, initialState.lessons]);
+    expect(text).not.toMatch(/\bik plan om\b/i);
+    expect(text).not.toMatch(/\bhoop(t)? (ooit )?om\b/i);
+  });
+});
+
+describe("feedback: a wrong word in a short fill-in is named, not described generically (B1 walk 2026-12-13)", () => {
+  it("quotes the learner's word instead of 'a more precise target word'", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-b1-work-controlled_practice")!;
+    const f = buildFeedback(e, evaluateExerciseDeterministically("vanwege", e), "vanwege");
+    expect(f.explanation).not.toMatch(/more precise target word/);
+    expect(f.explanation).toMatch(/vanwege/);
+  });
+  it("names the word typed in the gap when the blank arrives as the whole sentence (chapter 7 walk)", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-b1-media-controlled_practice")!;
+    const sentence = "Goede journalisten noemt hun bronnen bij naam.";
+    const f = buildFeedback(e, evaluateExerciseDeterministically(sentence, e), sentence);
+    expect(f.explanation).toMatch(/“noemt”/);
+    expect(f.explanation).not.toMatch(/Use the word or phrase the task asks for/);
+  });
+});
+
+describe("content: practice hints never point back to the text's form (chapter 7 walk 2026-12-13)", () => {
+  it("no generated chapter's practice hint tells the learner to copy the text, since every practice changes the text's form", () => {
+    const bad = initialState.exercises.filter((e) => e.stepType === "controlled_practice" && /vorm uit de tekst/i.test(e.hint ?? ""));
+    expect(bad.map((e) => e.id)).toEqual([]);
+  });
+  it("chapter 7's plural practice says what the plural needs", () => {
+    const e = initialState.exercises.find((x) => x.id === "lesson-b1-media-controlled_practice")!;
+    expect(e.hint).toMatch(/meervoud/i);
+  });
+});
+
+describe("AI recheck: a swapped short word is not a typo (B1 walk 2026-12-13)", () => {
+  const e = () => initialState.exercises.find((x) => x.id === "lesson-b1-services-controlled_practice")!;
+  const passed = { correctnessScore: 1, communicativeSuccess: true, targetError: "none" } as Parameters<typeof shouldAskAiToRecheck>[2];
+  it("'Kunt u je naam…' is checked by the AI, not waved through as a typo of 'Kunt u uw naam…'", () => {
+    expect(shouldAskAiToRecheck(e(), "Kunt u je naam hier invullen?", passed)).toBe(true);
+  });
+  it("a real typo of the accepted answer still skips the AI", () => {
+    expect(shouldAskAiToRecheck(e(), "Kunt u uw naam hier invulen?", passed)).toBe(false);
+  });
+});
+
+describe("migrateState: lesson content always comes from the code (B1 walk 2026-12-13)", () => {
+  it("a stored copy of a lesson, item or grammar pattern does not override edited content", () => {
+    const stale = structuredClone(initialState) as AppState;
+    const lesson = stale.lessons.find((l) => l.id === "lesson-b1-services")!;
+    lesson.grammarPatternIds = ["gp-register-opinion"];
+    lesson.itemIds = ["item-ik-woon"];
+    lesson.title = "Old title";
+    stale.languageItems.find((i) => i.id === "item-balie")!.translation = "stale";
+    stale.grammarPatterns.find((g) => g.id === "gp-perfect-zijn")!.explanation = "stale";
+    const s = migrateState(stale);
+    const fresh = initialState.lessons.find((l) => l.id === "lesson-b1-services")!;
+    const l = s.lessons.find((x) => x.id === "lesson-b1-services")!;
+    expect(l.grammarPatternIds).toEqual(fresh.grammarPatternIds);
+    expect(l.itemIds).toEqual(fresh.itemIds);
+    expect(l.title).toBe(fresh.title);
+    expect(s.languageItems.find((i) => i.id === "item-balie")!.translation).not.toBe("stale");
+    expect(s.grammarPatterns.find((g) => g.id === "gp-perfect-zijn")!.explanation).not.toBe("stale");
+  });
+});
+
+describe("REQUIRED_TERM_GROUPS stay in step with the content (B1 walk 2026-12-13)", () => {
+  // The groups live in logic.ts, apart from the lessons: chapter 4's practice
+  // changed to "Kunt u … verzetten?" and the stale group still demanded "moet".
+  it("every group can be met by its exercise's own listed answers", () => {
+    const bad = Object.entries(REQUIRED_TERM_GROUPS).flatMap(([id, groups]) => {
+      const e = initialState.exercises.find((x) => x.id === id);
+      if (!e) return [`${id}: no such exercise`];
+      const answers = [...e.expectedOutputs, ...e.allowedVariants, e.exampleAnswer ?? "", e.prompt].join(" | ");
+      return groups.filter((g) => !g.alternatives.some((a) => matchesTerm(a, answers))).map((g) => `${id}: ${g.label}`);
+    });
+    expect(bad).toEqual([]);
+  });
+});
+
+describe("AI recheck: a free-written answer that misses the keywords (B1 walk 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const failed = { correctnessScore: 0.3, communicativeSuccess: false, targetError: "vocabulary" } as Parameters<typeof shouldAskAiToRecheck>[2];
+  it("a definition in the learner's own words is judged by the AI", () => {
+    expect(shouldAskAiToRecheck(ex("lesson-b1-transport-retrieval"), "Je gaat tijdens een reis van de ene trein naar een andere trein.", failed)).toBe(true);
+  });
+  it("a fill-in stays with the quick check", () => {
+    expect(shouldAskAiToRecheck(ex("lesson-b1-transport-controlled_practice"), "inchecken en dan uitchecken", failed)).toBe(false);
+  });
+});
+
+describe("content: grammar terms take the right article (B1 walk 2026-12-13)", () => {
+  it("het passief, het perfectum, het imperfectum", () => {
+    const text = JSON.stringify([initialState.exercises, initialState.lessons, initialState.grammarPatterns]);
+    expect(text).not.toMatch(/\bde (passief|perfectum|imperfectum)\b/i);
+  });
+});
+
+import { wordsTypedInGaps } from "@/lib/logic";
+describe("wordsTypedInGaps — what the learner put in the gaps (chapter 7 walk 2026-12-13)", () => {
+  const twoGaps = "Vul in: 'Ik ___ vorig jaar mijn diploma ___.' (halen)";
+  it("pulls both gap words out of a filled-in sentence", () => {
+    expect(wordsTypedInGaps(twoGaps, "Ik heb vorig jaar mijn diploma gehaalt.")).toBe("heb … gehaalt");
+  });
+  it("uses a bare short answer as it is", () => {
+    expect(wordsTypedInGaps(twoGaps, "heb gehaald")).toBe("heb gehaald");
+  });
+  it("names nothing when a long answer does not follow the template", () => {
+    expect(wordsTypedInGaps(twoGaps, "Vorig jaar heb ik eindelijk mijn diploma gehaald.")).toBeUndefined();
+  });
+});
+
+describe("content: every generated B1 chapter names the grammar it practises (B1 walk 2026-12-13)", () => {
+  it("has at least one grammar pattern, so the grader can judge the target form", () => {
+    const untagged = initialState.lessons
+      .filter((l) => /^lesson-b1-/.test(l.id) && l.grammarPatternIds.length === 0)
+      .map((l) => l.id);
+    expect(untagged).toEqual([]);
+  });
+});
+
+describe("fill-ins with several blanks: every blank must be right (B1 walk chapters 10–13, 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  const grade = (id: string, answer: string) => evaluateExerciseDeterministically(answer, ex(id));
+  it("fails the adjective error the step teaches ('een duurzame gebied')", () => {
+    expect(grade("lesson-b1-environment-controlled_practice", "Overvecht wordt een duurzame wijk en het centrum een duurzame gebied.").communicativeSuccess).toBe(false);
+  });
+  it("fails a missing separable particle ('Neem een recente pasfoto.')", () => {
+    expect(grade("lesson-b1-institutions-controlled_practice", "Neem een recente pasfoto.").communicativeSuccess).toBe(false);
+  });
+  it("fails the wrong auxiliary ('Mijn zus heeft … afgestudeerd')", () => {
+    expect(grade("lesson-b1-professional-controlled_practice", "Mijn zus heeft in 2021 afgestudeerd aan de Hogeschool.").communicativeSuccess).toBe(false);
+  });
+  it("fails a wrong word in the second blank ('van planning om')", () => {
+    expect(grade("lesson-b1-future-controlled_practice", "Wij zijn van planning om volgend jaar te verhuizen.").communicativeSuccess).toBe(false);
+  });
+  it("calls a near miss in one blank a spelling slip ('gehaalt')", () => {
+    const r = grade("lesson-b1-learning-controlled_practice", "Ik heb vorig jaar mijn rijbewijs gehaalt.");
+    expect(r.communicativeSuccess).toBe(false);
+    expect(r.targetError).toBe("spelling");
+  });
+  it("passes every blank right, as the sentence or as the bare words", () => {
+    expect(grade("lesson-b1-environment-controlled_practice", "Overvecht wordt een duurzame wijk en het centrum een duurzaam gebied.").communicativeSuccess).toBe(true);
+    expect(grade("lesson-b1-institutions-controlled_practice", "Neem een recente pasfoto mee.").communicativeSuccess).toBe(true);
+    expect(grade("lesson-b1-learning-controlled_practice", "Ik heb vorig jaar mijn rijbewijs gehaald.").communicativeSuccess).toBe(true);
+  });
+  it("every multi-blank fill-in whose answers map one per blank fails a half-right answer", () => {
+    const leaky = initialState.exercises.filter((e) => e.scoringMode !== "rubric").flatMap((e) => {
+      const m = e.prompt.match(/'([^']*___[^']*___[^']*)'/);
+      if (!m) return [];
+      const parts = m[1].split(/_{2,}/);
+      if (parts.length - 1 !== e.expectedOutputs.length) return [];
+      // Fill the first blank wrongly, the rest rightly.
+      const half = parts.map((p, i) => p + (i < e.expectedOutputs.length ? (i === 0 ? "xyzzy" : e.expectedOutputs[i]) : "")).join("");
+      return evaluateExerciseDeterministically(half, e).communicativeSuccess ? [e.id] : [];
+    });
+    expect(leaky).toEqual([]);
+  });
+});
+
+describe("fill-in feedback tells an ending error from a spelling slip (chapters 11 and 13 walk 2026-12-13)", () => {
+  const ex = (id: string) => initialState.exercises.find((x) => x.id === id)!;
+  it("'een duurzame gebied' is the adjective ending the step teaches, not a typo", () => {
+    const e = ex("lesson-b1-environment-controlled_practice");
+    const answer = "Overvecht wordt een duurzame wijk en het centrum een duurzame gebied.";
+    const r = evaluateExerciseDeterministically(answer, e);
+    expect(r.targetError).not.toBe("spelling");
+    // Only the wrong blank is named, not the right one before it.
+    expect(buildFeedback(e, r, answer).explanation).toMatch(/^“duurzame” isn’t/);
+  });
+  it("'bedraagd' is a spelling slip, and the feedback names it", () => {
+    const e = ex("lesson-b1-rights-focus_on_form");
+    const answer = "De huur bedraagd € 950 per maand.";
+    const r = evaluateExerciseDeterministically(answer, e);
+    expect(r.targetError).toBe("spelling");
+    expect(buildFeedback(e, r, answer).explanation).toMatch(/“bedraagd”/);
   });
 });

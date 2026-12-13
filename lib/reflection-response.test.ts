@@ -60,3 +60,23 @@ describe("reflection prompt", () => {
     expect(template).toMatch(/never grade/i);
   });
 });
+
+describe("parseReflectionToolResponse — stray closing quote (B1 walk 2026-12-13)", () => {
+  it("drops an unmatched quote mark the model leaves at the end", () => {
+    const r = parseReflectionToolResponse({ acknowledgement: "Thank you, and your Dutch sentence is clear and correct.\"" }, learner);
+    expect(r.explanation).toBe("Thank you, and your Dutch sentence is clear and correct.");
+  });
+  it("keeps a quote that closes a quotation", () => {
+    const r = parseReflectionToolResponse({ acknowledgement: "You wrote \"kunt u\"" }, learner);
+    expect(r.explanation).toBe("You wrote \"kunt u\"");
+  });
+});
+
+describe("parseReflectionToolResponse — a quoted Dutch question is not a question to the learner (chapter 10 walk 2026-12-13)", () => {
+  it("keeps a sentence that quotes a question, and still drops a real question", () => {
+    const r = parseReflectionToolResponse({
+      acknowledgement: 'Thanks for sharing this. With "meenemen", "mee" goes at the end, as in "Neem uw paspoort mee." Adding "u", as in "Neemt u uw paspoort mee?", sounds a bit more polite. What else did you notice?',
+    }, "Ik heb de formele gebiedende wijs geoefend.");
+    expect(r.explanation).toBe('Thanks for sharing this. With "meenemen", "mee" goes at the end, as in "Neem uw paspoort mee." Adding "u", as in "Neemt u uw paspoort mee?", sounds a bit more polite.');
+  });
+});

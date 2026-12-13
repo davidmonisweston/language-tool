@@ -75,21 +75,11 @@ export function migrateState(state: AppState): AppState {
     initialState.lessons.map((lesson) => [lesson.id, lesson])
   );
 
-  const patchedLessons = state.lessons.map((lesson) => {
-    const fallback = lessonDefaults.get(lesson.id);
-    return fallback
-      ? {
-          ...fallback,
-          ...lesson,
-          targetSkills: fallback.targetSkills ?? lesson.targetSkills,
-          prerequisiteTags: fallback.prerequisiteTags ?? lesson.prerequisiteTags,
-          unitIntro: fallback.unitIntro ?? lesson.unitIntro,
-          itemIds: lesson.itemIds ?? fallback.itemIds,
-          grammarPatternIds: lesson.grammarPatternIds ?? fallback.grammarPatternIds,
-          exerciseIds: fallback.exerciseIds
-        }
-      : lesson;
-  });
+  // Lessons, items and grammar patterns are content, never written at runtime:
+  // the code is the source of truth, as for exercises below.
+  const patchedLessons = state.lessons.map((lesson) => lessonDefaults.get(lesson.id) ?? lesson);
+  const itemDefaults = new Map(initialState.languageItems.map((item) => [item.id, item]));
+  const patternDefaults = new Map(initialState.grammarPatterns.map((pattern) => [pattern.id, pattern]));
 
   const patchedExercises = state.exercises.map((exercise) => {
     const fallback = exerciseDefaults.get(exercise.id);
@@ -114,8 +104,8 @@ export function migrateState(state: AppState): AppState {
     lessons: [...patchedLessons, ...initialState.lessons.filter((l) => !existingLessonIds.has(l.id))],
     exercises: [...patchedExercises, ...initialState.exercises.filter((e) => !existingExerciseIds.has(e.id))],
     courseSections: [...state.courseSections, ...initialState.courseSections.filter((s) => !existingSectionIds.has(s.id))],
-    languageItems: [...state.languageItems, ...initialState.languageItems.filter((i) => !existingItemIds.has(i.id))],
-    grammarPatterns: [...state.grammarPatterns, ...initialState.grammarPatterns.filter((g) => !existingGrammarIds.has(g.id))],
+    languageItems: [...state.languageItems.map((i) => itemDefaults.get(i.id) ?? i), ...initialState.languageItems.filter((i) => !existingItemIds.has(i.id))],
+    grammarPatterns: [...state.grammarPatterns.map((g) => patternDefaults.get(g.id) ?? g), ...initialState.grammarPatterns.filter((g) => !existingGrammarIds.has(g.id))],
     canDoStatements: [...state.canDoStatements, ...initialState.canDoStatements.filter((c) => !existingCanDoIds.has(c.id))],
     placementTasks: [...state.placementTasks, ...initialState.placementTasks.filter((p) => !existingPlacementIds.has(p.id))],
     reviewSchedules: [

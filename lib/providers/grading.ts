@@ -54,9 +54,11 @@ export async function gradeWithRubric(
       expectedOutputs: exercise.expectedOutputs,
       learnerInput,
     });
-    const inputTokens = estimateTokens(system + userPayload);
-    const outputTokens = 200; // conservative estimate; max_tokens is 400
-    const model = MODELS.anthropicGrading;
+    // Reading questions are graded by the feedback model: bill the model that
+    // graded, with its reported token counts when the response carried them.
+    const model = result?.model ?? MODELS.anthropicGrading;
+    const inputTokens = result?.usage?.inputTokens ?? estimateTokens(system + userPayload);
+    const outputTokens = result?.usage?.outputTokens ?? (model === MODELS.anthropicGrading ? 200 : 600);
     await writeBillableUsage({
       userId: opts.userId,
       organisationId: opts.organisationId,

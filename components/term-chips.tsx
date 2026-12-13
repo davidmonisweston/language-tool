@@ -1,5 +1,6 @@
 "use client";
 
+import { displayTerm } from "@/lib/display";
 import React from "react";
 import { matchesTerm } from "@/lib/types";
 
@@ -37,7 +38,7 @@ export function TermChips({ terms, inputText = "", confirmedTerms, label }: Term
                 transition: "all 0.3s ease",
               }}
             >
-              {active ? "✓ " : ""}{term}
+              {active ? "✓ " : ""}{displayTerm(term)}
             </span>
           );
         })}

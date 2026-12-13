@@ -276,3 +276,82 @@ describe("parseRubricToolResponse — drops non-corrections (sweep 2026-12-12)",
     expect(r.errors).toEqual([{ error: "heb", correction: "ben" }]);
   });
 });
+
+describe("parseRubricToolResponse — drops 'no change needed' commentary (B1 walk 2026-12-13)", () => {
+  it("drops a correction that only says the text is already correct", () => {
+    const r = parseRubricToolResponse({ correctnessScore: 0.95, communicativeSuccess: true, targetError: "none",
+      errors: [{ error: "thuiswerken", correction: "thuiswerken is correct Dutch; no change needed" }] });
+    expect(r.errors).toBeUndefined();
+  });
+});
+
+describe("parseRubricToolResponse — strips grading meta-commentary (B1 walk 2026-12-13)", () => {
+  it("removes an opening 'short answers are fine here' clause and keeps the substance", () => {
+    const r = parseRubricToolResponse({ correctnessScore: 1, communicativeSuccess: true, targetError: "none",
+      explanation: "Short answers are fine here; you picked out exactly the two office days from the passage.", hint: "Correct." });
+    expect(r.explanation).toBe("You picked out exactly the two office days from the passage.");
+  });
+  it("does not call the learner's answer short (live grader 2026-12-13: 'Your short answer 'Te voet' matches…')", () => {
+    const r = parseRubricToolResponse({ correctnessScore: 0.95, communicativeSuccess: true, targetError: "none",
+      hint: "Your short answer 'Te voet' matches the passage: Joris walked.", explanation: "A brief answer like this is right: Joris walked." });
+    expect(r.hint).toBe("Your answer 'Te voet' matches the passage: Joris walked.");
+    expect(r.explanation).toBe("An answer like this is right: Joris walked.");
+  });
+  it("drops a clause that only says a short answer is fine (chapter 9 walk: '…, and an answer works well.')", () => {
+    const r = parseRubricToolResponse({ correctnessScore: 0.95, communicativeSuccess: true, targetError: "none",
+      explanation: 'Correct: the text says "fietsen is de beste oplossing voor de files", and a short answer works well.' });
+    expect(r.explanation).toBe('Correct: the text says "fietsen is de beste oplossing voor de files".');
+  });
+});
+
+describe("parseRubricToolResponse — commentary is not a correction (B1 walk 2026-12-13)", () => {
+  it("drops a 'correction' that quotes and discusses instead of replacing", () => {
+    const r = parseRubricToolResponse({ correctnessScore: 0.8, communicativeSuccess: true, targetError: "none",
+      errors: [{ error: "rij je zwart", correction: "zwart rijden is the usual expression; 'rij je zwart' is understandable but less idiomatic" }] });
+    expect(r.errors).toBeUndefined();
+  });
+  it("keeps a real replacement, even one with 's avonds", () => {
+    const r = parseRubricToolResponse({ correctnessScore: 0.6, communicativeSuccess: false, targetError: "word_order",
+      errors: [{ error: "ik werk 's avonds niet", correction: "'s avonds werk ik niet" }] });
+    expect(r.errors).toEqual([{ error: "ik werk 's avonds niet", correction: "'s avonds werk ik niet" }]);
+  });
+});
+
+// Live grader 2026-12-13: about 1 grade in 10 failed a correct fill-in while its
+// own score was 0.95 with no error and no correction ("Your sentence is fully
+// correct Dutch … Well done."). The verdict is the odd one out: trust the grading.
+describe("parseRubricToolResponse — a fail with nothing wrong is a pass (live grader 2026-12-13)", () => {
+  const contradictory = {
+    correctnessScore: 0.95,
+    communicativeSuccess: false,
+    targetError: "none",
+    hint: "Your sentence is fully correct Dutch, and the perfect form 'zijn opgegroeid' is exactly what this exercise practises. Well done.",
+    explanation: "Opgroeien takes 'zijn' as auxiliary.",
+  };
+
+  it("passes an answer the grader scored 0.95 with no error and no correction", () => {
+    const r = parseRubricToolResponse(contradictory);
+    expect(r.communicativeSuccess).toBe(true);
+    expect(r.hint).toContain("Well done");
+  });
+
+  it("keeps the fail when the grader names an error type", () => {
+    expect(parseRubricToolResponse({ ...contradictory, targetError: "meaning" }).communicativeSuccess).toBe(false);
+  });
+
+  it("keeps the fail when the grader lists a correction", () => {
+    expect(parseRubricToolResponse({ ...contradictory, errors: [{ error: "hebben", correction: "zijn" }] }).communicativeSuccess).toBe(false);
+  });
+
+  it("keeps the fail when the score is not high", () => {
+    expect(parseRubricToolResponse({ ...contradictory, correctnessScore: 0.6 }).communicativeSuccess).toBe(false);
+  });
+});
+
+describe("parseRubricToolResponse — a punctuation-only change is not a correction (chapters 10 and 14 walk 2026-12-13)", () => {
+  it("drops 'Geachte heer, mevrouw,' → 'Geachte heer/mevrouw,' (both are standard openings)", () => {
+    const r = parseRubricToolResponse({ correctnessScore: 0.9, communicativeSuccess: true, targetError: "none",
+      errors: [{ error: "Geachte heer, mevrouw,", correction: "Geachte heer/mevrouw," }] });
+    expect(r.errors).toBeUndefined();
+  });
+});

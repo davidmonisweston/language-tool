@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { revisionGuidance } from "@/lib/revision-guidance";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -1488,7 +1489,14 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
             </div>
           </div>
         ) : null}
-        <UnitIntroCard lesson={lesson} />
+        {session.currentStepIndex === 0 ? (
+          <UnitIntroCard lesson={lesson} />
+        ) : lesson.unitIntro ? (
+          <details className="unit-intro-toggle">
+            <summary className="muted small">{t("unitPreview.heading")}</summary>
+            <UnitIntroCard lesson={lesson} />
+          </details>
+        ) : null}
       </section>
 
       <section className="card stack" data-step={currentExercise.stepType}>
@@ -1515,7 +1523,21 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                 <>
                   <p className="small">{renderInline(previousFeedback.hint)}</p>
                   {previousFeedback.correctionNote ? <p className="small">{renderInline(previousFeedback.correctionNote)}</p> : null}
-                  <p className="muted small">{t("feedback.model")}{previousFeedback.modelAnswer}</p>
+                  {(() => {
+                    const guidance = revisionGuidance(previousFeedback);
+                    return (
+                      <>
+                        {guidance.corrections.length ? (
+                          <ul className="small" lang="nl" style={{ margin: 0, paddingLeft: 18 }}>
+                            {guidance.corrections.map((c) => (
+                              <li key={c.said}>{t("previousStep.correction", { said: c.said, better: c.better })}</li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        {guidance.model ? <p className="muted small">{t("feedback.model")}{guidance.model}</p> : null}
+                      </>
+                    );
+                  })()}
                 </>
               ) : (
                 <>
@@ -1811,7 +1833,11 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
                 const ratingConfig = getStepRatingConfig(currentExercise.stepType);
                 let questionNode: React.ReactNode;
                 if (ratingConfig.mode === "recall") {
-                  const target = !isClozeExercise && recallTarget(currentExercise.targetItemIds, languageItems)?.replace(/[.!?]+$/, "");
+                  const target = !isClozeExercise && recallTarget(
+                    currentExercise.targetItemIds,
+                    languageItems,
+                    [currentExercise.prompt, ...currentExercise.expectedOutputs, lastSubmittedInput || inputText].join(" \n "),
+                  )?.replace(/[.!?]+$/, "");
                   questionNode = target
                     ? t.rich("recall.howWellRecalledKnown", { target, strong: (chunks) => <strong>{chunks}</strong> })
                     : t("recall.howWellRecalledUnknown");

@@ -36,6 +36,7 @@ export const dashboard = {
     heading: "Recent attempts",
     queueButton: "Review queue →",
     correct: "✓ Correct",
+    notYet: "Not yet right",
     issuePrefix: "Issue:",
   },
   bandBanner: {

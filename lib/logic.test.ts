@@ -195,9 +195,11 @@ function makeStubSession(id: string, lessonId: string, overrides: Partial<Lesson
   };
 }
 
-function makeStubAttempt(id: string, exerciseId: string): Attempt {
+let stubAttemptClock = 0;
+function makeStubAttempt(id: string, exerciseId: string, sessionId = "s1"): Attempt {
   return {
     id,
+    sessionId,
     exerciseId,
     userId: DEMO_USER_ID,
     inputText: "test input",
@@ -207,7 +209,8 @@ function makeStubAttempt(id: string, exerciseId: string): Attempt {
     targetError: "none",
     retryCount: 0,
     latencyMs: 0,
-    createdAt: new Date().toISOString(),
+    // Distinct, increasing times: history is ordered by time, not list position.
+    createdAt: new Date(Date.UTC(2026, 0, 1) + ++stubAttemptClock * 1000).toISOString(),
   };
 }
 
@@ -429,9 +432,9 @@ describe("computeDashboard — recentAttempts", () => {
     const state = makeDashboardState({ attempts });
     const result = computeDashboard(state, DEMO_USER_ID);
     expect(result.recentAttempts).toHaveLength(5);
-    // Should be the last 5 (indices 3–7)
-    expect(result.recentAttempts[0].id).toBe("a3");
-    expect(result.recentAttempts[4].id).toBe("a7");
+    // The five newest (indices 7–3), newest first
+    expect(result.recentAttempts[0].id).toBe("a7");
+    expect(result.recentAttempts[4].id).toBe("a3");
   });
 });
 
@@ -2205,6 +2208,19 @@ describe("computeAdvance — grade routing by step type", () => {
     expect(scheduleCorrect!.intervalDays).toBeGreaterThan(scheduleIncorrect!.intervalDays);
   });
 
+  it("a skipped reading step (no attempt in this session) leaves the review schedule alone (review 2026-12-13)", () => {
+    const item = "item-test";
+    const ex = makeStubExercise("ex1", "l1", { stepType: "comprehension_task", targetItemIds: [item] });
+    const lesson = makeStubLesson("l1", { exerciseIds: ["ex1", "ex2"], itemIds: [item] });
+    const state: AppState = {
+      ...makeAdvanceState({ lessons: [lesson], exercises: [ex, makeStubExercise("ex2", "l1")], sessions: [makeStubSession("s1", "l1", { currentStepIndex: 0 })] }),
+      // A correct attempt from an earlier session must not count for this one.
+      attempts: [makeStubAttempt("old", "ex1", "s0")],
+    };
+    computeAdvance(state, "s1", DEMO_USER_ID, undefined);
+    expect(state.reviewSchedules.find((r) => r.itemId === item)).toBeUndefined();
+  });
+
   it("comprehension_task: user grade 1 does NOT shrink interval when attempt was correct", () => {
     // User says grade 1 ("Had to check") but answered correctly.
     // For a reading step, autoGrade from the correct attempt should prevail.
@@ -3412,5 +3428,51 @@ describe("multi-blank fill-ins (hotfix 2026-12-13: correct 'mijn broer, mijn moe
       expect(ev.correctnessScore, `blank ${i + 1} wrong`).toBeLessThan(1);
       expect(buildFeedback(e, ev, sentence(wrong)).retryRequested, `blank ${i + 1} wrong`).toBe(true);
     });
+  });
+});
+
+describe("attempt history order (review 2026-12-13: Supabase loads newest first)", async () => {
+  const { latestAttemptFor, recentAttemptsFor, attemptPassed } = await import("@/lib/logic");
+  const at = (id: string, minutes: number, extra: Partial<Attempt> = {}): Attempt => ({
+    id, sessionId: "s1", exerciseId: "ex1", userId: "u1", inputText: id, correctnessScore: 0.3,
+    communicativeSuccess: false, targetError: "none", retryCount: 0, latencyMs: 0,
+    createdAt: new Date(Date.UTC(2026, 11, 13, 10, minutes)).toISOString(), ...extra,
+  });
+  const failed = at("failed", 1);
+  const passed = at("passed", 2, { correctnessScore: 1, communicativeSuccess: true });
+  const otherSession = at("old-session", 0, { sessionId: "s0", correctnessScore: 1, communicativeSuccess: true });
+
+  it.each([["oldest first", [otherSession, failed, passed]], ["newest first", [passed, failed, otherSession]]])(
+    "uses the latest attempt in this session (%s)", (_label, attempts) => {
+      expect(latestAttemptFor(attempts as Attempt[], { userId: "u1", sessionId: "s1", exerciseId: "ex1" })?.id).toBe("passed");
+    });
+
+  it("ignores attempts from another session or learner", () => {
+    expect(latestAttemptFor([otherSession, at("x", 5, { userId: "u2" })], { userId: "u1", sessionId: "s1", exerciseId: "ex1" })).toBeUndefined();
+  });
+
+  it.each([["oldest first", false], ["newest first", true]])("shows the five newest attempts, newest first (%s)", (_label, reversed) => {
+    const all = Array.from({ length: 8 }, (_, i) => at(`a${i}`, i));
+    const ids = recentAttemptsFor(reversed ? [...all].reverse() : all, "u1").map((a) => a.id);
+    expect(ids).toEqual(["a7", "a6", "a5", "a4", "a3"]);
+  });
+
+  it("one outcome drives the label, colour and tick", () => {
+    expect(attemptPassed(failed)).toBe(false);
+    expect(attemptPassed(passed)).toBe(true);
+    expect(attemptPassed(at("high-but-failed", 3, { correctnessScore: 0.9, communicativeSuccess: false }))).toBe(false);
+  });
+
+  it("the store loads attempts oldest first", async () => {
+    const fs = await import("node:fs/promises");
+    const src = await fs.readFile("lib/store.ts", "utf8");
+    const block = src.slice(src.indexOf('.from("step_attempts")'), src.indexOf('.from("step_attempts")') + 300);
+    expect(block).toContain('.order("created_at", { ascending: true })');
+  });
+
+  it("the dashboard label and pill both use attemptPassed", async () => {
+    const fs = await import("node:fs/promises");
+    const src = await fs.readFile("app/(app)/dashboard/page.tsx", "utf8");
+    expect(src).not.toMatch(/attempt\.targetError === "none" \?/);
   });
 });

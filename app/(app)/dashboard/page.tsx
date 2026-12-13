@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StartLessonButton } from "@/components/start-lesson-button";
-import { getDashboard } from "@/lib/logic";
+import { attemptPassed, getDashboard } from "@/lib/logic";
 import { requireAuth } from "@/lib/auth/session";
 import { DEFAULT_FEATURES } from "@/lib/config/features";
 import { getTranslations } from "next-intl/server";
@@ -207,12 +207,16 @@ export default async function DashboardPage({
                 <div className="row between">
                   <div>
                     <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
-                      {attempt.targetError === "none" ? t("recentAttempts.correct") : `${t("recentAttempts.issuePrefix")} ${attempt.targetError.replace(/_/g, " ")}`}
+                      {attemptPassed(attempt)
+                        ? t("recentAttempts.correct")
+                        : attempt.targetError === "none"
+                          ? t("recentAttempts.notYet")
+                          : `${t("recentAttempts.issuePrefix")} ${attempt.targetError.replace(/_/g, " ")}`}
                     </div>
                     <div className="muted small" style={{ marginTop: 2 }}>{attempt.inputText}</div>
                   </div>
-                  <span className={`pill ${attempt.targetError === "none" ? "success" : "danger"}`}>
-                    {attempt.correctnessScore >= 0.8 ? "✓" : "✗"}
+                  <span className={`pill ${attemptPassed(attempt) ? "success" : "danger"}`}>
+                    {attemptPassed(attempt) ? "✓" : "✗"}
                   </span>
                 </div>
               </li>

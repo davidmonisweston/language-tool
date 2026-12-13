@@ -68,7 +68,7 @@ export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, h
   return (
     <div className="stack" style={{ gap: 12 }}>
       {issues.slice(0, 2).map((issue, i) => {
-        const promptKey = `prompt.${defaultRepairPromptKey(issue.errorTag)}` as Parameters<typeof t>[0];
+        const promptKey = `prompt.${defaultRepairPromptKey(issue.errorTag)}` as "prompt.other";
         const prompt = issue.suggestedCorrection ?? t(promptKey);
         const dotColor = SEVERITY_DOT[issue.severity] ?? SEVERITY_DOT.low;
         const sevLabel = severityLabel(issue.severity);
@@ -92,11 +92,14 @@ export function RepairSequence({ issues, onRetry, onRevealModel, naturalModel, h
                   flexShrink: 0,
                 }}
               />
-              <span className="small muted" style={{ textTransform: "capitalize" }}>
-                {issue.errorTag.replace(/_/g, " ")} — {sevLabel}
+              <span className="small muted">
+                {issue.label ? `${issue.label} — ${sevLabel}` : sevLabel}
               </span>
             </div>
             <p style={{ margin: 0, fontSize: "0.9rem", lineHeight: 1.5 }}>{renderInline(prompt)}</p>
+            {issue.timesSeenBefore ? (
+              <p className="small muted" style={{ margin: 0 }}>{t("seenBefore", { count: issue.timesSeenBefore })}</p>
+            ) : null}
           </div>
         );
       })}

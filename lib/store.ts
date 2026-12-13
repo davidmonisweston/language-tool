@@ -142,6 +142,7 @@ type StepAttemptRow = {
   deterministic_score: number | null;
   is_correct: boolean | null;
   created_at: string;
+  error_tags: string[] | null;
 };
 
 type ProfileRow = {
@@ -166,7 +167,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
         .order("started_at", { ascending: false }),
       db
         .from("step_attempts")
-        .select("id,lesson_attempt_id,user_id,step_id,attempt_number,user_response,deterministic_score,is_correct,created_at")
+        .select("id,lesson_attempt_id,user_id,step_id,attempt_number,user_response,deterministic_score,is_correct,created_at,error_tags")
         .eq("user_id", userId)
         .order("created_at", { ascending: false }),
       db
@@ -213,6 +214,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
     retryCount: row.attempt_number - 1,
     latencyMs: 0,
     createdAt: row.created_at,
+    ...(row.error_tags?.length ? { errorTags: row.error_tags } : {}),
   }));
 
   const profileRow = profile as ProfileRow | null;
@@ -344,6 +346,7 @@ export async function recordStepAttempt(
     deterministic_score: attempt.correctnessScore,
     is_correct: attempt.communicativeSuccess,
     created_at: attempt.createdAt,
+    ...(attempt.errorTags?.length ? { error_tags: attempt.errorTags } : {}),
   });
 }
 

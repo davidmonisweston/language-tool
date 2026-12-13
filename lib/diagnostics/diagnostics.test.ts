@@ -159,6 +159,15 @@ describe("prioritiseIssues", () => {
     expect(result.length).toBeLessThanOrEqual(3);
   });
 
+  it("puts a mistake from well above the learner's level below one at their level", () => {
+    const base = { confidence: 0.85, severity: "medium" as const, communicativeImpact: "medium" as const, source: "deterministic" as const };
+    const above: DetectedIssue = { ...base, errorTag: "above", skillId: "s.above", cefrBand: "B1 Bridge" };
+    const atLevel: DetectedIssue = { ...base, errorTag: "at", skillId: "s.at", cefrBand: "A1 Review" };
+    const ctx: PrioritisationContext = { scenarioRequiredSkills: [], learnerHistory: [], learnerCefrBand: "Intro", maxFocus: 2 };
+    expect(prioritiseIssues([above, atLevel], ctx).map((i) => i.errorTag)).toEqual(["at", "above"]);
+    expect(prioritiseIssues([atLevel, above], ctx).map((i) => i.errorTag)).toEqual(["at", "above"]);
+  });
+
   it("returns empty array for empty input", () => {
     const result = prioritiseIssues([], emptyCtx);
     expect(result).toEqual([]);
@@ -210,8 +219,8 @@ describe("runDeterministicDiagnostics", () => {
 // ---------------------------------------------------------------------------
 
 describe("misconceptions data integrity", () => {
-  it("has exactly 25 misconceptions", () => {
-    expect(misconceptions).toHaveLength(25);
+  it("has exactly 28 misconceptions", () => {
+    expect(misconceptions).toHaveLength(28);
   });
 
   it("all misconceptions have unique IDs", () => {

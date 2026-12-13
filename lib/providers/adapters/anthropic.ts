@@ -121,13 +121,13 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
   // when the passage says "een afspraak bij de tandarts"); the grading model read
   // them too literally. Two per lesson, so the feedback model is affordable.
   if (passage) {
-    const result = await requestRubric(config.apiKey, MODELS.anthropicFeedback, system, user, true).catch(() => null);
+    const result = await requestRubric(config.apiKey, MODELS.anthropicFeedback, system, user, true, learnerInput).catch(() => null);
     if (result) return result;
   }
-  return (await requestRubric(config.apiKey, config.model, system, user, false))!;
+  return (await requestRubric(config.apiKey, config.model, system, user, false, learnerInput))!;
 }
 
-async function requestRubric(apiKey: string, model: string, system: string, user: string, feedbackModel: boolean): Promise<RubricEvaluation | null> {
+async function requestRubric(apiKey: string, model: string, system: string, user: string, feedbackModel: boolean, learnerInput: string): Promise<RubricEvaluation | null> {
   const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -162,7 +162,7 @@ async function requestRubric(apiKey: string, model: string, system: string, user
     throw new Error("Anthropic rubric response did not include a tool_use block.");
   }
   const usage = payload.usage ? { inputTokens: payload.usage.input_tokens, outputTokens: payload.usage.output_tokens } : undefined;
-  return { ...parseRubricToolResponse(toolUse.input), model, usage };
+  return { ...parseRubricToolResponse(toolUse.input, learnerInput), model, usage };
 }
 
 /**
@@ -185,7 +185,18 @@ function stripGradingMetaCommentary(text: string): string {
     /^a$/i.test(det) ? `${det === "A" ? "An" : "an"} answer` : `${det} answer`);
 }
 
-export function parseRubricToolResponse(input: Record<string, unknown>): RubricEvaluation {
+const FORM_ERRORS: ReadonlySet<ErrorType> = new Set<ErrorType>(["verb_form", "word_order", "article", "spelling"]);
+
+/** Removes "check / fix / look again …" sentences that point at no named mistake. */
+function dropUnnamedAdvice(hint: string): string {
+  return hint
+    .split(/(?<=[.!?])\s+/)
+    .filter((sentence) => !/^(check|look (again|at)|fix|watch|try|make sure|remember|mind|pay attention)\b/i.test(sentence.trim()))
+    .join(" ")
+    .trim();
+}
+
+export function parseRubricToolResponse(input: Record<string, unknown>, learnerInput?: string): RubricEvaluation {
   const parsedTargetError = typeof input.targetError === "string" ? input.targetError : "";
   const targetError: ErrorType = isErrorType(parsedTargetError) ? parsedTargetError : "meaning";
 
@@ -203,7 +214,9 @@ export function parseRubricToolResponse(input: Record<string, unknown>): RubricE
     // A correction must be plain Dutch, not commentary or a list of alternatives.
     .filter((e) => !/[()]|\s\/\s|\bor:|no change|is correct|already correct|;/i.test(e.correction))
     // A replacement does not quote other Dutch inside it: that is commentary.
-    .filter((e) => !/(?:^|\s)['"‘“][^'"’”]+['"’”](?=[\s,.;:!?]|$)/.test(e.correction));
+    .filter((e) => !/(?:^|\s)['"‘“][^'"’”]+['"’”](?=[\s,.;:!?]|$)/.test(e.correction))
+    // The "correction" is already in the answer: nothing to change.
+    .filter((e) => !learnerInput || !normaliseForCompare(learnerInput).includes(normaliseForCompare(e.correction)));
 
   const confirmedTerms = Array.isArray(input.confirmedTerms)
     ? (input.confirmedTerms as unknown[]).filter((t): t is string => typeof t === "string")
@@ -213,17 +226,21 @@ export function parseRubricToolResponse(input: Record<string, unknown>): RubricE
   // A fail with a high score, no error type and no correction contradicts the
   // model's own grading (seen live: "fully correct … Well done" marked as a fail).
   const nothingWrong = score >= 0.9 && targetError === "none" && errors.length === 0;
-  const communicativeSuccess = Boolean(input.communicativeSuccess) || nothingWrong;
-  const rawHint = typeof input.hint === "string" ? stripGradingMetaCommentary(input.hint.trim()) : "";
+  // A form "mistake" the grader cannot point to is not one (seen live: correct
+  // "In 2019 ben ik naar Utrecht verhuisd" failed with "check the auxiliary").
+  const unnamedFormError = score >= 0.7 && errors.length === 0 && FORM_ERRORS.has(targetError);
+  const communicativeSuccess = Boolean(input.communicativeSuccess) || nothingWrong || unnamedFormError;
+  const hintText = typeof input.hint === "string" ? stripGradingMetaCommentary(input.hint.trim()) : "";
+  const rawHint = unnamedFormError ? dropUnnamedAdvice(hintText) : hintText;
   // Guard against the model writing a positive hint while setting communicativeSuccess=false
   const POSITIVE_HINT = /^(correct|good|well done|perfect|great|nice|excellent)/i;
   const hint = rawHint && !(communicativeSuccess === false && POSITIVE_HINT.test(rawHint))
     ? rawHint
     : undefined;
   return {
-    correctnessScore: score,
+    correctnessScore: unnamedFormError ? Math.max(score, 0.9) : score,
     communicativeSuccess,
-    targetError,
+    targetError: unnamedFormError ? "none" : targetError,
     gradingSource: "anthropic",
     hint,
     explanation: typeof input.explanation === "string" ? stripGradingMetaCommentary(input.explanation.trim().replace(/["'>]+$/, "").trimEnd()) || undefined : undefined,

@@ -18,6 +18,7 @@ export const repair = {
     low: "Minor",
   },
   allGood: "Good — nothing major to fix.",
+  seenBefore: "{count, plural, one{You've made this mistake once before.} other{You've made this mistake # times before.}}",
   button: {
     noted: "I’ve noted this — retry",
     showNatural: "Show me the natural version",

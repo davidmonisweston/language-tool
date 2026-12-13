@@ -355,3 +355,42 @@ describe("parseRubricToolResponse — a punctuation-only change is not a correct
     expect(r.errors).toBeUndefined();
   });
 });
+
+describe("parseRubricToolResponse — no failing without a named mistake (persona walk 2026-12-13)", () => {
+  const learner = "Ik kom uit Engeland. In 2019 ben ik naar Utrecht verhuisd, omdat mijn vriendin Nederlands is.";
+
+  it("passes a grammar 'fail' that names no mistake, and drops the vague advice", () => {
+    const r = parseRubricToolResponse({
+      correctnessScore: 0.8, communicativeSuccess: false, targetError: "verb_form", errors: [],
+      hint: "Your text clearly says where you come from. Check the auxiliary verb in your move sentence.",
+    }, learner);
+    expect(r.communicativeSuccess).toBe(true);
+    expect(r.targetError).toBe("none");
+    expect(r.hint).toBe("Your text clearly says where you come from.");
+  });
+
+  it("drops a 'correction' that is already in the learner's answer", () => {
+    const r = parseRubricToolResponse({
+      correctnessScore: 0.7, communicativeSuccess: false, targetError: "verb_form",
+      errors: [{ error: "ben ik naar Utrecht verhuisd", correction: "In 2019 ben ik naar Utrecht verhuisd" }],
+      hint: "Check the auxiliary verb.",
+    }, learner);
+    expect(r.errors).toBeUndefined();
+    expect(r.communicativeSuccess).toBe(true);
+  });
+
+  it("still fails a wrong reading answer that names no correction", () => {
+    const r = parseRubricToolResponse({
+      correctnessScore: 0.3, communicativeSuccess: false, targetError: "meaning", errors: [],
+      hint: "Look again at the passage.",
+    }, "Voor haar familie.");
+    expect(r.communicativeSuccess).toBe(false);
+  });
+
+  it("still fails a low-scoring grammar answer", () => {
+    const r = parseRubricToolResponse({
+      correctnessScore: 0.4, communicativeSuccess: false, targetError: "word_order", errors: [], hint: "Check the word order.",
+    }, learner);
+    expect(r.communicativeSuccess).toBe(false);
+  });
+});

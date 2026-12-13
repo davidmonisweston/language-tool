@@ -219,3 +219,14 @@ describe.skipIf(!hasApiKey)("grader — reading questions judge understanding", 
     expect(`${result?.hint ?? ""} ${result?.explanation ?? ""}`).not.toMatch(META);
   }, 60_000);
 });
+
+describe.skipIf(!hasApiKey)("grader — correct free writing is not sent back (persona walk 2026-12-13)", () => {
+  const production = initialState.exercises.find((e) => e.lessonId === "lesson-b1-identity" && e.stepType === "production")!;
+  const text = "Ik kom uit Engeland. Ik heb 18 jaar in Manchester gewoond. In 2019 ben ik naar Utrecht verhuisd, omdat mijn vriendin Nederlands is.";
+
+  it("passes an inverted perfect ('In 2019 ben ik … verhuisd')", async () => {
+    const result = await evaluateRubricWithAnthropic(production, text);
+    expect(result?.communicativeSuccess).toBe(true);
+    expect(result?.hint ?? "").not.toMatch(/check the auxiliary/i);
+  }, 60_000);
+});

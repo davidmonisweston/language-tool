@@ -180,7 +180,26 @@ const _grammarPatternsRaw: Omit<GrammarPattern, 'contentVersion' | 'languageId'>
   { id: "gp-adjective-endings", pattern: "Adjective endings and comparison", explanation: "An adjective before a noun takes -e (een duurzame wijk, de duurzame wijk), except after een with a het-word (een duurzaam gebied). Comparison: duurzamer dan.", prerequisiteIds: [] },
   { id: "gp-mediation-relay", pattern: "Indirect speech and relay: hij/zij zegt dat, volgens [naam]", explanation: "To relay someone's words: Thomas zegt dat hij leraar is. Indirect speech shifts verb to end of clause.", prerequisiteIds: ["gp-connectors"] },
 ];
-export const grammarPatterns: GrammarPattern[] = _grammarPatternsRaw.map(p => ({ ...p, contentVersion: 1 as const, languageId: 'nl' as const }));
+// The library skills each grammar pattern practises: a mistake in the lesson's
+// own grammar ranks above an incidental one (lib/diagnostics/prioritise.ts).
+const grammarPatternSkills: Record<string, string[]> = {
+  "gp-inversion": ["nl.grammar.word_order.inversion"],
+  "gp-perfect-zijn": ["nl.grammar.perfect.zijn_motion", "nl.grammar.perfect.participle_formation"],
+  "gp-hebben-perfect": ["nl.grammar.perfect.hebben_auxiliary", "nl.grammar.perfect.participle_formation"],
+  "gp-connectors": ["nl.grammar.word_order.subordinate_verb_final", "nl.grammar.connectors.coordinating"],
+  "gp-mediation-relay": ["nl.grammar.word_order.subordinate_verb_final"],
+  "gp-u-register": ["nl.register.formal_u", "nl.register.softening_requests"],
+  "gp-er-is": ["nl.grammar.er_construction"],
+  "gp-adjective-endings": ["nl.grammar.adjective_inflection"],
+  "gp-fixed-preposition": ["nl.lexis.chunks.wennen_aan"],
+  "gp-future-plans": ["nl.grammar.modal_verbs"],
+};
+export const grammarPatterns: GrammarPattern[] = _grammarPatternsRaw.map(p => ({
+  ...p,
+  ...(grammarPatternSkills[p.id] ? { skillIds: grammarPatternSkills[p.id] } : {}),
+  contentVersion: 1 as const,
+  languageId: 'nl' as const,
+}));
 
 const chapterSeed: LessonSeed[] = [
   {

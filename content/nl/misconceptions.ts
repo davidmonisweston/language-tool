@@ -16,11 +16,11 @@ const _misconceptionsRaw: Omit<Misconception, "languageId">[] = [
   },
   {
     id: "nl.transfer.en.zijn_non_motion_verb",
-    pattern: "\\b(ben|bent|is|zijn)\\s+(gekeken|gemaakt|gegeten|gedronken|gelezen|geschreven|gezegd|gedaan|gedacht)\\b",
+    pattern: "\\b(?:ik\\s+ben|ben\\s+ik|jij\\s+bent|je\\s+bent|bent\\s+(?:jij|je)|we\\s+zijn|wij\\s+zijn|zijn\\s+(?:we|wij))\\s+(?:\\w+\\s+){0,3}?(gekeken|gegeten|gedronken|gelezen|geschreven|gezegd|gedaan|gedacht|gemaakt)\\b",
     targetSkillId: "nl.grammar.perfect.hebben_auxiliary",
     likelyCause: "Overgeneralisation of zijn to non-motion verbs",
     repairPrompt: "Non-motion verbs like kijken, maken, eten use hebben in the perfect tense.",
-    examples: ["ik ben gekeken", "hij is gegeten", "ze is gelezen"],
+    examples: ["ik ben gekeken", "ik ben naar de film gekeken", "we zijn gisteren gegeten"],
     severity: "high",
     cefrBand: "A2 Consolidation",
     version: 1,
@@ -51,7 +51,7 @@ const _misconceptionsRaw: Omit<Misconception, "languageId">[] = [
   // --- Duration: voor vs al ---
   {
     id: "nl.transfer.en.voor_duration",
-    pattern: "\\bvoor\\s+(een\\s+)?(\\d+|twee|drie|vier|vijf|zes|zeven|acht|negen|tien)\\s+(jaar|maand|week|dag|uur|maanden|weken|dagen|uren)\\b",
+    pattern: "\\b(?:woon|woont|wonen|werk|werkt|werken|leer|leert|leren|studeer|studeert|studeren|ken|kent|kennen)\\s+(?:\\w+\\s+){0,3}?voor\\s+(een\\s+)?(\\d+|twee|drie|vier|vijf|zes|zeven|acht|negen|tien)\\s+(jaar|maand|week|dag|uur|maanden|weken|dagen|uren)\\b",
     targetSkillId: "nl.lexis.chunks.al_duration",
     likelyCause: "English 'for two years' → Dutch uses al + present tense, not voor",
     repairPrompt: "For ongoing duration, use 'al + [duration] + present tense', not voor.",
@@ -86,7 +86,7 @@ const _misconceptionsRaw: Omit<Misconception, "languageId">[] = [
   // --- Adjective inflection ---
   {
     id: "nl.transfer.en.adjective_no_inflection_de_noun",
-    pattern: "\\b(een|de)\\s+\\w+\\s+(dag|vrouw|man|stad|straat|tafel|stoel|fiets|auto|trein|kamer|school|winkel|baan|naam|vraag)\\b",
+    pattern: "\\b(een|de)\\s+(?!\\w*(?:e|en|ste)\\b)(?!(?:paar|keer|per)\\b)\\w+\\s+(dag|vrouw|man|stad|straat|tafel|stoel|fiets|auto|trein|kamer|school|winkel|baan|naam|vraag)\\b",
     targetSkillId: "nl.grammar.adjective_inflection",
     likelyCause: "English adjectives never inflect; Dutch adds -e for de-nouns and definite het-nouns",
     repairPrompt: "Adjectives before de-nouns and definite het-nouns need an -e ending.",
@@ -110,7 +110,7 @@ const _misconceptionsRaw: Omit<Misconception, "languageId">[] = [
   // --- 'er' omission ---
   {
     id: "nl.transfer.en.er_omission_existential",
-    pattern: "(?:^|[.!?]\\s*)(is|zijn|staat|staan|ligt|liggen|hangt|hangen)\\s+(een|geen|veel|weinig|een\\s+paar|twee|drie|meerdere)\\b",
+    pattern: "(?:^|[.!?]\\s*)(is|zijn|staat|staan|ligt|liggen|hangt|hangen)\\s+(een|geen|veel|weinig|een\\s+paar|twee|drie|meerdere)\\b(?![^.!?]*\\?)",
     targetSkillId: "nl.grammar.er_construction",
     likelyCause: "English 'there is/are' → Dutch requires er as a dummy subject",
     repairPrompt: "Use 'er is/zijn' to say something exists or is located somewhere.",
@@ -122,7 +122,7 @@ const _misconceptionsRaw: Omit<Misconception, "languageId">[] = [
   // --- Word order after subordinating conjunctions ---
   {
     id: "nl.transfer.en.omdat_main_clause_order",
-    pattern: "\\bomdat\\s+(ik|hij|zij|ze|we|je|u|jullie)\\s+(?:(?:ga|kom|ben|heb|kan|moet|wil|doe|maak|werk|woon|leer|speel|eet|drink|schrijf|lees|slaap|rijd|loop|fiets|koop|vertel|vraag)(?:t|n|en|an)?|is|zijn|heeft|hebben|kunnen|willen)\\s+\\w",
+    pattern: "\\bomdat\\s+(ik|hij|zij|ze|we|je|u|jullie)\\s+(?:(?:ga|kom|ben|heb|doe|maak|werk|woon|leer|speel|eet|drink|schrijf|lees|slaap|rijd|loop|fiets|koop|vertel|vraag)(?:t|n|en|an)?|is|zijn|heeft|hebben)\\s+\\w",
     targetSkillId: "nl.grammar.word_order.subordinate_verb_final",
     likelyCause: "English 'because I go' → Dutch 'omdat ik ga' needs verb-final order",
     repairPrompt: "After omdat, the verb goes to the end: 'omdat ik naar huis ga', not 'omdat ik ga naar huis'.",
@@ -143,21 +143,10 @@ const _misconceptionsRaw: Omit<Misconception, "languageId">[] = [
     version: 1,
   },
   // --- "ik mis jou" transfer ---
-  {
-    id: "nl.transfer.en.mis_jou_word_order",
-    pattern: "\\bmis\\s+(jou|jij|hem|haar|hen|ze|u|je)\\b",
-    targetSkillId: "nl.grammar.word_order.v2_main_clause",
-    likelyCause: "English 'I miss you' → Dutch 'Ik mis je' is correct but learners sometimes drop the subject",
-    repairPrompt: "In Dutch you always need the subject: 'Ik mis je', not just 'mis je'.",
-    examples: ["mis je", "mis jou zo", "mis hem erg"],
-    severity: "low",
-    cefrBand: "A1 Review",
-    version: 1,
-  },
   // --- V2 word order ---
   {
     id: "nl.transfer.en.no_inversion_after_adverb",
-    pattern: "\\b(gisteren|morgen|vandaag|vorig\\s+jaar|vorige\\s+week|volgend\\s+jaar|volgende\\s+week|eerst|daarna|straks|later|altijd|soms|vaak|nooit|al|in\\s+\\d{4})\\s+(ik|hij|zij|ze|we|wij|jullie|u|je)\\s+",
+    pattern: "\\b(gisteren|morgen|vandaag|vorig\\s+jaar|vorige\\s+week|volgend\\s+jaar|volgende\\s+week|eerst|daarna|straks|later|altijd|soms|vaak|nooit|in\\s+\\d{4})\\s+(ik|hij|zij|ze|we|wij|jullie|u)\\s+",
     targetSkillId: "nl.grammar.word_order.inversion",
     likelyCause: "English SVO never inverts; Dutch V2 requires inversion when a non-subject starts the clause",
     repairPrompt: "When a time or place adverb starts a sentence, invert: 'Gisteren ging ik', not 'Gisteren ik ging'.",
@@ -230,7 +219,7 @@ const _misconceptionsRaw: Omit<Misconception, "languageId">[] = [
   // --- participle formation ---
   {
     id: "nl.transfer.en.wrong_participle_prefix",
-    pattern: "\\b(ge(?:opbeld|uitlegd|uitgelegd|afgesproken|opgeruimd|aangebeld|meegenomen|teruggekomen|opgestaan)|opbeld|uitlegd|aanbeld|opruimd|afspreekt|meenemd)\\b",
+    pattern: "\\b(ge(?:opbeld|uitlegd|uitgelegd|afgesproken|opgeruimd|aangebeld|meegenomen|teruggekomen|opgestaan)|opbeld|uitlegd|aanbeld|opruimd)\\b",
     targetSkillId: "nl.grammar.perfect.participle_formation",
     likelyCause: "Separable verbs put ge- between the prefix and the stem; learners drop it or put it in front",
     repairPrompt: "With separable verbs, *ge-* goes after the prefix: *opgebeld*, *uitgelegd*, *meegenomen*.",
@@ -288,51 +277,7 @@ const _misconceptionsRaw: Omit<Misconception, "languageId">[] = [
     version: 1,
   },
   // --- last hebben van chunk ---
-  {
-    id: "nl.transfer.en.pijn_hebben_construction",
-    pattern: "\\b(heb|hebt|heeft|hebben)\\s+pijn\\s+(in|aan|van)\\s+(mijn|je|jouw|zijn|haar|onze|ons)\\b",
-    targetSkillId: "nl.lexis.chunks.last_hebben_van",
-    likelyCause: "Translating 'I have pain in my...' literally instead of 'ik heb last van mijn...'",
-    repairPrompt: "Use 'ik heb last van mijn [body part]' for describing health complaints.",
-    examples: ["ik heb pijn in mijn hoofd", "hij heeft pijn aan zijn rug"],
-    severity: "medium",
-    cefrBand: "A2 Consolidation",
-    version: 1,
-  },
   // --- B1 gaps seen in a voice trial (Dec 2026) ---
-  {
-    id: "nl.transfer.en.plural_after_number",
-    pattern: "\\b(\\d+|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf|twintig|dertig|veertig|vijftig)\\s+(jaren|uren)\\b",
-    targetSkillId: "nl.function.express_duration",
-    likelyCause: "English 'eighteen years' → Dutch keeps jaar and uur singular after a number",
-    repairPrompt: "After a number, Dutch uses the singular: *18 jaar*, *drie uur* (not *jaren*, *uren*).",
-    examples: ["ik woon hier al 18 jaren", "ik werk drie uren per dag"],
-    severity: "medium",
-    cefrBand: "A2 Consolidation",
-    version: 1,
-  },
-  {
-    id: "nl.transfer.en.missing_article_institution",
-    pattern: "\\bnaar\\s+(universiteit|ziekenhuis|gemeente|bibliotheek|station|supermarkt|huisarts|tandarts)\\b",
-    targetSkillId: "nl.grammar.articles.de_het",
-    likelyCause: "English 'go to university' has no article; Dutch says naar de universiteit",
-    repairPrompt: "Use an article with places like these: *naar de universiteit*, *naar het ziekenhuis*. Only a few fixed phrases drop it (*naar school*, *naar huis*).",
-    examples: ["ik ging naar universiteit", "hij moest naar ziekenhuis"],
-    severity: "low",
-    cefrBand: "A2 Consolidation",
-    version: 1,
-  },
-  {
-    id: "nl.transfer.en.woonde_for_move",
-    pattern: "\\bwoon(de|den)\\s+(?:\\w+\\s+)?naar\\b",
-    targetSkillId: "nl.function.narrate_past",
-    likelyCause: "Using wonen (to live) for a one-off move; Dutch uses verhuizen in the perfect",
-    repairPrompt: "For moving somewhere, use *verhuizen*: *ik ben naar Utrecht verhuisd*. *Wonen* describes where you lived, not the move.",
-    examples: ["in 2019 woonde ik naar Utrecht", "we woonden naar Den Haag"],
-    severity: "medium",
-    cefrBand: "B1 Bridge",
-    version: 1,
-  },
 ];
 
 export const misconceptions: Misconception[] = _misconceptionsRaw.map((m) => ({

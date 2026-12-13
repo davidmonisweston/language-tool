@@ -1,0 +1,25 @@
+// Accepted answers for each blank of the fill-ins that have more than one blank,
+// in blank order. A blank accepts any answer in its list. Whole-sentence
+// answers are read gap by gap against these lists (lib/logic.ts evaluateBlanks).
+export const gapAnswers: Record<string, string[][]> = {
+  "lesson-intro-greetings-focus_on_form": [["hoe"], ["gaat"], ["het"]],
+  "lesson-a1-family-focus_on_form": [["mijn"], ["mijn"], ["mijn"]],
+  "lesson-a1-home-description-focus_on_form": [["is", "staat"], ["zijn"]],
+  "lesson-a1-modals-focus_on_form": [["kan"], ["kan"]],
+  "lesson-a2-perfect-focus_on_form": [["ben"], ["gegaan"]],
+  "lesson-a2-hebben-focus_on_form": [["gewerkt"], ["gekocht"], ["gekeken"]],
+  "lesson-a2-hebben-controlled_practice": [["heb"], ["gekocht"]],
+  "lesson-a2-mediation-controlled_practice": [["Amara", "Amara Diallo"], ["Senegal"], ["Utrecht"], ["een appartement met een tuin", "appartement met een tuin", "een appartement met tuin"]],
+  "lesson-b1-identity-focus_on_form": [["eerst"], ["maar nu"]],
+  "lesson-b1-work-focus_on_form": [["op kantoor"], ["thuis"]],
+  "lesson-b1-professional-controlled_practice": [["is"], ["afgestudeerd"]],
+  "lesson-b1-future-controlled_practice": [["zijn"], ["plan"]],
+  "lesson-b1-health-controlled_practice": [["kunt"], ["verzetten"]],
+  "lesson-b1-transport-focus_on_form": [["incheckt"], ["zwart"]],
+  "lesson-b1-transport-controlled_practice": [["inchecken"], ["uitchecken"]],
+  "lesson-b1-learning-controlled_practice": [["heb"], ["gehaald"]],
+  "lesson-b1-media-focus_on_form": [["wordt"], ["bevestigd"]],
+  "lesson-b1-institutions-controlled_practice": [["neem"], ["mee"]],
+  "lesson-b1-culture-controlled_practice": [["werd"], ["geopend"]],
+  "lesson-b1-environment-controlled_practice": [["duurzame"], ["duurzaam"]],
+};

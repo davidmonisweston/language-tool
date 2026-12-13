@@ -187,6 +187,21 @@ function stripGradingMetaCommentary(text: string): string {
 
 const FORM_ERRORS: ReadonlySet<ErrorType> = new Set<ErrorType>(["verb_form", "word_order", "article", "spelling"]);
 
+/** Whole-word phrase match on normalised text ("de" is not in "goede"). */
+function containsWords(text: string, phrase: string): boolean {
+  const t = ` ${normaliseForCompare(text)} `;
+  const p = normaliseForCompare(phrase);
+  return p.length > 0 && t.includes(` ${p} `);
+}
+
+/**
+ * True when the "correction" only restates text the learner already wrote
+ * around the error, e.g. "heb 18 jaar …" → "Ik heb 18 jaar …".
+ */
+function alreadyInAnswer(learnerInput: string, e: { error: string; correction: string }): boolean {
+  return containsWords(e.correction, e.error) && containsWords(learnerInput, e.correction);
+}
+
 /** Removes "check / fix / look again …" sentences that point at no named mistake. */
 function dropUnnamedAdvice(hint: string): string {
   return hint
@@ -215,8 +230,8 @@ export function parseRubricToolResponse(input: Record<string, unknown>, learnerI
     .filter((e) => !/[()]|\s\/\s|\bor:|no change|is correct|already correct|;/i.test(e.correction))
     // A replacement does not quote other Dutch inside it: that is commentary.
     .filter((e) => !/(?:^|\s)['"‘“][^'"’”]+['"’”](?=[\s,.;:!?]|$)/.test(e.correction))
-    // The "correction" is already in the answer: nothing to change.
-    .filter((e) => !learnerInput || !normaliseForCompare(learnerInput).includes(normaliseForCompare(e.correction)));
+    // The "correction" is already in the answer around the error: nothing to change.
+    .filter((e) => !learnerInput || !alreadyInAnswer(learnerInput, e));
 
   const confirmedTerms = Array.isArray(input.confirmedTerms)
     ? (input.confirmedTerms as unknown[]).filter((t): t is string => typeof t === "string")
@@ -228,7 +243,9 @@ export function parseRubricToolResponse(input: Record<string, unknown>, learnerI
   const nothingWrong = score >= 0.9 && targetError === "none" && errors.length === 0;
   // A form "mistake" the grader cannot point to is not one (seen live: correct
   // "In 2019 ben ik naar Utrecht verhuisd" failed with "check the auxiliary").
-  const unnamedFormError = score >= 0.7 && errors.length === 0 && FORM_ERRORS.has(targetError);
+  // Only when the model itself named nothing: corrections dropped by the filters
+  // above are still evidence that something was wrong.
+  const unnamedFormError = score >= 0.7 && rawErrors.length === 0 && FORM_ERRORS.has(targetError);
   const communicativeSuccess = Boolean(input.communicativeSuccess) || nothingWrong || unnamedFormError;
   const hintText = typeof input.hint === "string" ? stripGradingMetaCommentary(input.hint.trim()) : "";
   const rawHint = unnamedFormError ? dropUnnamedAdvice(hintText) : hintText;
@@ -238,7 +255,8 @@ export function parseRubricToolResponse(input: Record<string, unknown>, learnerI
     ? rawHint
     : undefined;
   return {
-    correctnessScore: unnamedFormError ? Math.max(score, 0.9) : score,
+    // Lets the learner continue (pass mark 0.8) without counting as a strong result.
+    correctnessScore: unnamedFormError ? Math.max(score, 0.8) : score,
     communicativeSuccess,
     targetError: unnamedFormError ? "none" : targetError,
     gradingSource: "anthropic",

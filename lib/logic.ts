@@ -467,21 +467,33 @@ function allowedTypos(word: string): number {
  * must hold its own answer. Matching any one listed answer let half-right
  * answers through ("een duurzame wijk … een duurzame gebied" passed).
  */
+/**
+ * What the learner put in each blank: read from the whole sentence, or from the
+ * missing words typed on their own (split using the first accepted answer's length).
+ */
+function gapValues(exercise: Exercise, input: string): string[] | undefined {
+  const fromSentence = filledGaps(exercise.prompt, input);
+  if (fromSentence) return fromSentence;
+  const gaps = exercise.gapAnswers ?? [];
+  const words = normalize(input).split(" ").filter(Boolean);
+  const lengths = gaps.map((alts) => normalize(alts[0]).split(" ").length);
+  if (words.length !== lengths.reduce((a, b) => a + b, 0)) return undefined;
+  let at = 0;
+  return lengths.map((n) => words.slice(at, (at += n)).join(" "));
+}
+
 function evaluateBlanks(input: string, exercise: Exercise): ExerciseEvaluation | null {
-  const blanks = extractClozeTemplate(exercise.prompt).length - 1;
-  if (blanks < 2 || exercise.expectedOutputs.length !== blanks) return null;
-  const expected = exercise.expectedOutputs.map(normalize);
-  const bare = normalize(input).split(" ");
-  const values = (filledGaps(exercise.prompt, input) ?? (bare.length === expected.join(" ").split(" ").length
-    ? expected.map((answer, i) => bare.slice(expected.slice(0, i).join(" ").split(" ").filter(Boolean).length).slice(0, answer.split(" ").length).join(" "))
-    : undefined))?.map(normalize);
+  const gaps = exercise.gapAnswers;
+  if (!gaps || gaps.length < 2 || gaps.length !== extractClozeTemplate(exercise.prompt).length - 1) return null;
+  const accepted = gaps.map((alts) => alts.map(normalize));
+  const values = gapValues(exercise, input)?.map(normalize);
   if (!values) return null;
   // "duurzame" for "duurzaam" is within typo distance but is the ending the step teaches.
   const stem = (word: string) => word.replace(/(?:en|e)$/, "").replace(/([aeiou])\1/g, "$1");
   const verdicts = values.map((value, i) =>
-    value === expected[i] ? "right"
-      : stem(value) === stem(expected[i]) ? "wrong"
-      : levenshtein(value, expected[i]) <= allowedTypos(expected[i]) ? "typo" : "wrong");
+    accepted[i].includes(value) ? "right"
+      : accepted[i].some((a) => stem(value) === stem(a)) ? "wrong"
+      : accepted[i].some((a) => levenshtein(value, a) <= allowedTypos(a)) ? "typo" : "wrong");
   if (verdicts.every((v) => v === "right")) {
     return { correctnessScore: 1, communicativeSuccess: true, targetError: "none", gradingSource: "deterministic" };
   }
@@ -1164,8 +1176,8 @@ export function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluatio
   const fallbackHint = result.hint ?? exercise.hint ?? "Try again and focus on the target form from the prompt.";
   // With one answer per blank, name only the blanks the learner got wrong.
   const gaps = filledGaps(exercise.prompt, learnerInput);
-  const wrongGaps = gaps && gaps.length > 1 && gaps.length === exercise.expectedOutputs.length
-    ? gaps.filter((value, i) => normalize(value) !== normalize(exercise.expectedOutputs[i]))
+  const wrongGaps = gaps && exercise.gapAnswers && gaps.length === exercise.gapAnswers.length
+    ? gaps.filter((value, i) => !exercise.gapAnswers![i].some((a) => normalize(a) === normalize(value)))
     : undefined;
   const missedWord = wrongGaps?.length ? wrongGaps.filter(Boolean).join(" … ") || undefined : wordsTypedInGaps(exercise.prompt, learnerInput);
   const explanationMap: Record<ErrorType, string> = {

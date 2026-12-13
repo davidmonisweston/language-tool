@@ -376,7 +376,6 @@ describe("parseRubricToolResponse — no failing without a named mistake (person
       hint: "Check the auxiliary verb.",
     }, learner);
     expect(r.errors).toBeUndefined();
-    expect(r.communicativeSuccess).toBe(true);
   });
 
   it("still fails a wrong reading answer that names no correction", () => {
@@ -392,5 +391,43 @@ describe("parseRubricToolResponse — no failing without a named mistake (person
       correctnessScore: 0.4, communicativeSuccess: false, targetError: "word_order", errors: [], hint: "Check the word order.",
     }, learner);
     expect(r.communicativeSuccess).toBe(false);
+  });
+});
+
+describe("parseRubricToolResponse — corrections are matched as whole phrases (hotfix 2026-12-13)", () => {
+  it("keeps het → de when 'de' only occurs inside another word ('goede')", () => {
+    const r = parseRubricToolResponse({
+      correctnessScore: 0.7, communicativeSuccess: false, targetError: "article",
+      errors: [{ error: "Het", correction: "De" }], hint: "Check the article.",
+    }, "Het goede vraag.");
+    expect(r.errors).toEqual([{ error: "Het", correction: "De" }]);
+    expect(r.communicativeSuccess).toBe(false);
+    expect(r.correctnessScore).toBe(0.7);
+  });
+
+  it("keeps heb → ben when 'ben' only occurs inside 'hebben'", () => {
+    const r = parseRubricToolResponse({
+      correctnessScore: 0.6, communicativeSuccess: false, targetError: "verb_form",
+      errors: [{ error: "heb", correction: "ben" }],
+    }, "Wij hebben honger. Ik heb naar huis gelopen.");
+    expect(r.errors).toHaveLength(1);
+  });
+
+  it("does not turn an answer into a pass when its corrections were discarded", () => {
+    const r = parseRubricToolResponse({
+      correctnessScore: 0.75, communicativeSuccess: false, targetError: "verb_form",
+      errors: [{ error: "ben ik naar Utrecht verhuisd", correction: "In 2019 ben ik naar Utrecht verhuisd" }],
+    }, "In 2019 ben ik naar Utrecht verhuisd.");
+    expect(r.errors).toBeUndefined();
+    expect(r.communicativeSuccess).toBe(false);
+  });
+
+  it.each([[0.75, 0.8], [0.85, 0.85]])("lets a no-named-mistake answer (%s) continue at the pass mark, never above its own score otherwise", (given, expected) => {
+    const r = parseRubricToolResponse({
+      correctnessScore: given, communicativeSuccess: false, targetError: "verb_form", errors: [],
+      hint: "Clear story. Check the auxiliary verb.",
+    }, "In 2019 ben ik naar Utrecht verhuisd.");
+    expect(r.communicativeSuccess).toBe(true);
+    expect(r.correctnessScore).toBe(expected);
   });
 });

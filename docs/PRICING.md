@@ -17,7 +17,7 @@ Search git history for the previous values to backfill any gap in the `billable_
 | claude-sonnet-4-6 | $3.00 | $15.00 |
 | claude-opus-4-7 | $15.00 | $75.00 |
 
-[Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) checked 12 December 2026. Haiku handles structured grading. Sonnet answers learner questions. Follow-up answers use reported token counts where available. Grading uses estimates.
+[Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) checked 12 December 2026. Haiku handles structured grading. Sonnet grades reading-comprehension answers (they need inference from the text), replies to reflections and answers learner questions. Grading and follow-up answers are billed at the model that handled them, using reported token counts where available.
 
 ---
 

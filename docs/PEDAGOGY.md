@@ -62,7 +62,7 @@ Default sequence: **prompt → retry → model → explain → reuse later**.
 Rules:
 - Never explain every error. Prioritise errors that block meaning, errors tied to the lesson target, and recurring learner errors.
 - Every correction requires a retry attempt (revision-based feedback, Lyster & Ranta 1997).
-- `buildFeedback` in `lib/logic.ts` assembles the feedback event; rubric grading is delegated to `lib/anthropic.ts` via Claude Haiku.
+- `buildFeedback` in `lib/logic.ts` assembles the feedback event; rubric grading is delegated to `lib/providers/adapters/anthropic.ts`: Claude Haiku for writing tasks, Claude Sonnet for reading-comprehension answers, which need inference from the text.
 
 ### 4.1 Follow-up questions
 

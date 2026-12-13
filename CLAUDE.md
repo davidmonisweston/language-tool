@@ -14,6 +14,12 @@ If a bug is discovered through live testing that the existing checks didn't catc
 2. Confirm the new check fails against current code.
 3. Then fix the bug and confirm the check passes.
 
+Where the check goes depends on the bug:
+- Wrong lesson content (answer key, prompt, text): add a row to `lib/content-regressions.test.ts`, pinning the corrected value and the wrong value it replaced.
+- Content mistakes that could recur anywhere (register, article, English instructions): a rule over all lessons in `lib/logic.test.ts` or `scripts/validate-lessons.ts`.
+- AI grading behaviour: a live case in `tests/grader/grader.test.ts`, run against the real model (skipped without an API key). Run it a few times before relying on it.
+- Prompt wording: an assertion on the prompt text in `prompts/conversation-prompts.test.ts`.
+
 This keeps the safety net growing with the codebase.
 
 ## Lesson content rules

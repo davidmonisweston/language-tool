@@ -2,7 +2,9 @@ import { gradeWithRubric as evaluateRubricWithAnthropic, respondToReflection, Ru
 import { getAppStateForUser, saveLessonSession, recordStepAttempt, upsertUserPreferences } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
-import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, MasteryStatus, matchesTerm, NextAction, NextExercise, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
+import { displayTerm } from "@/lib/display";
+import { extractClozeTemplate } from "@/lib/markdown";
+import { AppState, Attempt, CanDoStatement, CANONICAL_LESSON_STEP_ORDER, CEFRBand, ErrorType, Exercise, FeedbackEvent, FSRSGrade, GrammarPattern, Lesson, LearnerChunkProgress, LearnerScenarioProgress, LearnerSkillProgress, LessonSession, LessonStepType, MasteryStatus, matchesTerm, NextAction, NextExercise, PronunciationResult, ReviewBand, ReviewSchedule, ReviewStatus, SELF_RATING_STEP_TYPES, UserProfile } from "@/lib/types";
 
 export interface DashboardData {
   user: UserProfile;
@@ -227,9 +229,18 @@ function errorTypeForAttempt(input: string, exercise: Exercise): ErrorType {
   if (value.split(" ").length < 2 && exercise.scoringMode === "rubric") return "meaning";
   // A near-miss of an accepted answer is a typo ("gegaant" for "gegaan"), using the
   // same length-aware tolerance as required terms (none for short words).
+  // Also look inside a longer answer: fill-in steps submit the whole completed
+  // sentence ("Haar kinderen zijn opgegroeit in België").
+  const tokens = value.split(" ").filter(Boolean);
   const nearMiss = [...exercise.expectedOutputs, ...exercise.allowedVariants].some((answer) => {
     const target = normalize(answer);
-    return target.length > 0 && target !== value && levenshtein(value, target) <= allowedTypos(target);
+    if (!target) return false;
+    const size = target.split(" ").length;
+    for (let i = 0; i + size <= tokens.length; i++) {
+      const window = tokens.slice(i, i + size).join(" ");
+      if (window !== target && levenshtein(window, target) <= allowedTypos(target)) return true;
+    }
+    return target !== value && levenshtein(value, target) <= allowedTypos(target);
   });
   if (nearMiss) return "spelling";
   return "vocabulary";
@@ -348,7 +359,7 @@ export const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives:
     { label: "droom ervan or plan om", alternatives: ["droom ervan", "plan om"] }
   ],
   "lesson-b1-health-controlled_practice": [
-    { label: "moet", alternatives: ["moet"] },
+    { label: "kunt", alternatives: ["kunt"] },
     { label: "verzetten", alternatives: ["verzetten"] }
   ],
   "lesson-b1-transport-focus_on_form": [
@@ -359,13 +370,13 @@ export const REQUIRED_TERM_GROUPS: Record<string, { label: string; alternatives:
     { label: "inchecken", alternatives: ["inchecken"] },
     { label: "uitchecken", alternatives: ["uitchecken"] }
   ],
-  "lesson-b1-culture-focus_on_form": [
-    { label: "zijn", alternatives: ["zijn"] },
-    { label: "gebouwd", alternatives: ["gebouwd"] }
-  ],
   "lesson-b1-culture-controlled_practice": [
-    { label: "is", alternatives: ["is"] },
-    { label: "opgericht", alternatives: ["opgericht"] }
+    { label: "werd", alternatives: ["werd"] },
+    { label: "geopend", alternatives: ["geopend"] }
+  ],
+  "lesson-b1-identity-focus_on_form": [
+    { label: "eerst", alternatives: ["eerst"] },
+    { label: "maar nu", alternatives: ["maar nu"] }
   ],
   "lesson-b1-integration-noticing": [
     { label: "situatie", alternatives: ["situatie"] },
@@ -445,6 +456,38 @@ function allowedTypos(word: string): number {
   if (word.length <= 4) return 0;
   if (word.length <= 6) return 1;
   return 2;
+}
+
+/**
+ * A fill-in with several blanks whose answers map one per blank: every blank
+ * must hold its own answer. Matching any one listed answer let half-right
+ * answers through ("een duurzame wijk … een duurzame gebied" passed).
+ */
+function evaluateBlanks(input: string, exercise: Exercise): ExerciseEvaluation | null {
+  const blanks = extractClozeTemplate(exercise.prompt).length - 1;
+  if (blanks < 2 || exercise.expectedOutputs.length !== blanks) return null;
+  const expected = exercise.expectedOutputs.map(normalize);
+  const bare = normalize(input).split(" ");
+  const values = (filledGaps(exercise.prompt, input) ?? (bare.length === expected.join(" ").split(" ").length
+    ? expected.map((answer, i) => bare.slice(expected.slice(0, i).join(" ").split(" ").filter(Boolean).length).slice(0, answer.split(" ").length).join(" "))
+    : undefined))?.map(normalize);
+  if (!values) return null;
+  // "duurzame" for "duurzaam" is within typo distance but is the ending the step teaches.
+  const stem = (word: string) => word.replace(/(?:en|e)$/, "").replace(/([aeiou])\1/g, "$1");
+  const verdicts = values.map((value, i) =>
+    value === expected[i] ? "right"
+      : stem(value) === stem(expected[i]) ? "wrong"
+      : levenshtein(value, expected[i]) <= allowedTypos(expected[i]) ? "typo" : "wrong");
+  if (verdicts.every((v) => v === "right")) {
+    return { correctnessScore: 1, communicativeSuccess: true, targetError: "none", gradingSource: "deterministic" };
+  }
+  const onlyTypos = verdicts.every((v) => v !== "wrong");
+  return {
+    correctnessScore: onlyTypos ? 0.7 : 0.35,
+    communicativeSuccess: false,
+    targetError: onlyTypos ? "spelling" : "vocabulary",
+    gradingSource: "deterministic",
+  };
 }
 
 function evaluateRequiredTerms(input: string, exercise: Exercise): ExerciseEvaluation | null {
@@ -683,7 +726,7 @@ export function evaluateExerciseDeterministically(input: string, exercise: Exerc
       explanation: allMatch
         ? exercise.soundCuePhonemeIpa
           ? "All words containing the target sound were selected."
-          : `Goed — alle ${exercise.soundCueLabel ?? "doeluitdrukkingen"} herkend.`
+          : "Goed — je hebt ze allemaal gevonden."
         : exercise.soundCuePhonemeIpa
           ? `Target words: ${exercise.correctTokens.join(", ")}.`
           : `De juiste uitdrukkingen: ${exercise.correctTokens.join(", ")}.`,
@@ -692,6 +735,11 @@ export function evaluateExerciseDeterministically(input: string, exercise: Exerc
   const value = normalize(input);
   const exact = exercise.expectedOutputs.some((output) => normalize(output) === value);
   const variant = exercise.allowedVariants.some((output) => containsPhrase(value, normalize(output)));
+
+  const blanksResult = exercise.scoringMode === "rubric" ? null : evaluateBlanks(input, exercise);
+  if (blanksResult) {
+    return blanksResult;
+  }
 
   const requiredTermsResult = evaluateRequiredTerms(input, exercise);
   if (requiredTermsResult) {
@@ -753,19 +801,42 @@ export function evaluateExerciseDeterministically(input: string, exercise: Exerc
  * rejects a sentence-length answer on a sentence task, let the AI grader decide.
  * Passing answers never cost an AI call; dictation stays exact.
  */
+// Same words in the same order, each within its own typo allowance. A whole-
+// sentence edit distance would accept a swapped short word ("je" for "uw").
+function matchesAcceptedAnswer(input: string, exercise: Exercise): boolean {
+  const value = normalize(input).split(" ").filter(Boolean);
+  return [...exercise.expectedOutputs, ...exercise.allowedVariants].some((answer) => {
+    const target = normalize(answer).split(" ").filter(Boolean);
+    return target.length > 0 && target.length === value.length &&
+      target.every((word, i) => levenshtein(value[i], word) <= allowedTypos(word));
+  });
+}
+
+/**
+ * Whether the quick checker's verdict on a written answer needs the AI grader.
+ * - A rejected sentence answer is re-checked (valid word orders and
+ *   alternatives the answer list doesn't contain).
+ * - A sentence that passed only because it contains the key words, and is not
+ *   itself an accepted answer, is confirmed: key words say nothing about word
+ *   order or grammar ("…maar nu ik woon…" contains "woon").
+ */
 export function shouldAskAiToRecheck(exercise: Exercise, input: string, quick: ExerciseEvaluation): boolean {
-  if (quick.communicativeSuccess && quick.correctnessScore >= 0.8) return false;
   if (exercise.scoringMode === "rubric") return false; // already AI-graded
   if (exercise.stepType === "feedback" || exercise.stepType === "reflection") return false;
   const mode = exercise.interactionMode;
   if (mode === "listen_type" || mode === "matching" || mode === "tap_sound_match") return false;
   const words = (text: string) => normalize(text).split(" ").filter(Boolean).length;
+  const passed = quick.communicativeSuccess && quick.correctnessScore >= 0.8;
+  if (passed) return words(input) >= 4 && !matchesAcceptedAnswer(input, exercise);
   if (words(input) < 3) return false;
+  // A free-written answer (not a fill-in) can be right without the listed key
+  // words: a definition of "overstappen" in the learner's own words.
+  if (!exercise.prompt.includes("___") && words(input) >= 4) return true;
   return [...exercise.expectedOutputs, ...exercise.allowedVariants].some((answer) => words(answer) >= 3);
 }
 
 function quoteList(terms: string[]): string {
-  const quoted = terms.map((t) => `“${t}”`);
+  const quoted = terms.map((t) => `“${displayTerm(t)}”`);
   return quoted.length <= 1 ? quoted.join("") : `${quoted.slice(0, -1).join(", ")} and ${quoted.at(-1)}`;
 }
 
@@ -777,7 +848,10 @@ function quoteList(terms: string[]): string {
  */
 export function enforceRequiredTerms(result: ExerciseEvaluation, exercise: Exercise, input: string): ExerciseEvaluation {
   const terms = exercise.requiredTerms ?? [];
-  const missing = terms.filter((term) => !matchesTerm(term, input));
+  // The AI grader is told to accept inflected and split forms ("heeft
+  // Neerlandistiek gestudeerd"), so its confirmation counts as use.
+  const confirmed = new Set(result.confirmedTerms ?? []);
+  const missing = terms.filter((term) => !matchesTerm(term, input) && !confirmed.has(term));
   if (!missing.length) return result;
   const note = `This exercise asks you to use ${quoteList(missing)}, and your answer doesn't include ${missing.length === 1 ? "it" : "them"}.`;
   const passed = result.communicativeSuccess && result.correctnessScore >= 0.8;
@@ -823,12 +897,43 @@ export function readingPassageFor(exercise: Exercise, lesson: Lesson | undefined
   return undefined;
 }
 
+const PRACTISE_STEPS: ReadonlySet<LessonStepType> = new Set(["retrieval", "focus_on_form", "controlled_practice"]);
+
+/**
+ * A practice step exists to drill one chunk. If the grader's own correction is
+ * what puts that chunk into the answer ("komt oorspronkelijk van → uit Polen"),
+ * the learner missed the point of the step, however readable the answer was.
+ */
+export function enforceTargetForm(result: ExerciseEvaluation, exercise: Exercise, input: string): ExerciseEvaluation {
+  const passed = result.communicativeSuccess && result.correctnessScore >= 0.8;
+  if (!passed || !result.errors?.length || !PRACTISE_STEPS.has(exercise.stepType)) return result;
+  const chunks = [...exercise.expectedOutputs, ...exercise.allowedVariants]
+    .map(normalize)
+    .filter((chunk) => chunk.split(" ").length >= 2);
+  const before = normalize(input);
+  // The learner used the practised chunk in some accepted form: a correction
+  // elsewhere ("Polan → Polen") is not about the target.
+  if (chunks.some((chunk) => containsPhrase(before, chunk))) return result;
+  const restoresChunk = result.errors.some(({ error, correction }) => {
+    if (!input.includes(error)) return false;
+    const after = normalize(input.replace(error, correction));
+    return chunks.some((chunk) => containsPhrase(after, chunk) && !containsPhrase(before, chunk));
+  });
+  if (!restoresChunk) return result;
+  return {
+    ...result,
+    communicativeSuccess: false,
+    correctnessScore: Math.min(result.correctnessScore, 0.6),
+    targetError: result.targetError === "none" ? "vocabulary" : result.targetError,
+  };
+}
+
 type EvaluateOpts = { userId?: string; revisedExercise?: Exercise };
 
 async function evaluateExercise(input: string, exercise: Exercise, opts?: EvaluateOpts): Promise<ExerciseEvaluation> {
   const result = await evaluateExerciseInner(input, exercise, opts);
   if (exercise.stepType === "reflection" || exercise.stepType === "feedback") return result;
-  return enforceRequiredTerms(result, exercise, input);
+  return enforceRequiredTerms(enforceTargetForm(result, exercise, input), exercise, input);
 }
 
 async function evaluateExerciseInner(input: string, exercise: Exercise, opts?: EvaluateOpts): Promise<ExerciseEvaluation> {
@@ -991,6 +1096,37 @@ function normalizeAnthropicFeedback(result: ExerciseEvaluation): ExerciseEvaluat
   };
 }
 
+/**
+ * The values a learner put in a fill-in's gaps. A cloze answer arrives as the
+ * whole filled-in sentence, so the template around the gaps is stripped off.
+ * Returns undefined when the answer does not follow the template.
+ */
+export function filledGaps(prompt: string, learnerInput: string): string[] | undefined {
+  const input = learnerInput.trim().replace(/\s+/g, " ");
+  const template = extractClozeTemplate(prompt);
+  if (!input || template.length < 2) return undefined;
+  const escape = (part: string) => part.trim().replace(/\s+/g, " ").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^${template.map(escape).join("\\s*(.*?)\\s*")}$`, "i");
+  const filled = input.match(pattern)?.slice(1).map((value) => value.trim());
+  // An empty gap counts (as a wrong answer), but an answer with nothing filled in does not follow the template.
+  return filled?.some(Boolean) ? filled : undefined;
+}
+
+/**
+ * What the learner typed into a short gap, for naming it in feedback; a bare
+ * answer of up to three words is used as it is.
+ */
+export function wordsTypedInGaps(prompt: string, learnerInput: string): string | undefined {
+  const input = learnerInput.trim().replace(/\s+/g, " ");
+  if (!input) return undefined;
+  const filled = filledGaps(prompt, input);
+  if (filled) {
+    const words = filled.filter(Boolean).join(" … ");
+    return words.split(/\s+/).length <= 4 ? words : undefined;
+  }
+  return input.split(" ").length <= 3 ? input : undefined;
+}
+
 export function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluation, learnerInput: string): Omit<FeedbackEvent, "id" | "attemptId"> {
   const result = normalizeAnthropicFeedback(resultInput);
   // Feedback priority (plan Â§8.2):
@@ -1022,15 +1158,25 @@ export function buildFeedback(exercise: Exercise, resultInput: ExerciseEvaluatio
       : "advance";
 
   const fallbackHint = result.hint ?? exercise.hint ?? "Try again and focus on the target form from the prompt.";
+  // With one answer per blank, name only the blanks the learner got wrong.
+  const gaps = filledGaps(exercise.prompt, learnerInput);
+  const wrongGaps = gaps && gaps.length > 1 && gaps.length === exercise.expectedOutputs.length
+    ? gaps.filter((value, i) => normalize(value) !== normalize(exercise.expectedOutputs[i]))
+    : undefined;
+  const missedWord = wrongGaps?.length ? wrongGaps.filter(Boolean).join(" … ") || undefined : wordsTypedInGaps(exercise.prompt, learnerInput);
   const explanationMap: Record<ErrorType, string> = {
     verb_form: "Check the verb form or auxiliary. This lesson is targeting accurate tense building.",
     word_order: "Move the verb earlier in the clause after the opening phrase.",
     article: "Recheck the noun phrase and article choice.",
     spelling: exercise.interactionMode === "listen_type"
       ? "You heard it correctly overall, but there is a small spelling mistake in the transcription."
+      : missedWord
+      ? `“${missedWord}” is nearly right: check the spelling.`
       : "The meaning is close, but the written form needs a small correction.",
     register: "The message works, but the tone is less natural for the context.",
-    vocabulary: "You need a more precise target word from the lesson.",
+    vocabulary: missedWord
+      ? `“${missedWord}” isn’t what this gap needs. Read the hint, then try again.`
+      : "Use the word or phrase the task asks for.",
     meaning: "The message isn't clear enough to act on. Can you say the same thing in a different way, or add more detail?",
     none: result.explanation ?? exercise.explanation ?? ""
   };
@@ -2111,8 +2257,32 @@ export async function getSessionView(sessionId: string, userId: string) {
  * reading questions and the revised step for revision steps, then evaluates.
  * Exported so content sweeps exercise exactly the production path.
  */
+const TARGET_GRAMMAR_STEPS: ReadonlySet<LessonStepType> = new Set([
+  "retrieval", "focus_on_form", "controlled_practice", "production", "transfer", "feedback",
+]);
+
+/**
+ * Tell the grader which grammar the lesson practises (via tutorNote), so an
+ * error in that form fails the step and the correction names the right rule.
+ * Reading and reflection steps are not graded on grammar and are returned as-is.
+ */
+export function withTargetGrammar(
+  exercise: Exercise,
+  lesson: Lesson | undefined,
+  patterns: GrammarPattern[]
+): Exercise {
+  if (!lesson || !TARGET_GRAMMAR_STEPS.has(exercise.stepType)) return exercise;
+  const targets = lesson.grammarPatternIds
+    .map((id) => patterns.find((p) => p.id === id))
+    .filter((p): p is GrammarPattern => !!p)
+    .map((p) => `${p.pattern}: ${p.explanation}`);
+  if (!targets.length) return exercise;
+  const note = `Target grammar of this lesson: ${targets.join(" ")}`;
+  return { ...exercise, tutorNote: exercise.tutorNote ? `${exercise.tutorNote} ${note}` : note };
+}
+
 export async function gradeLessonAnswer(
-  state: Pick<AppState, "lessons" | "exercises">,
+  state: Pick<AppState, "lessons" | "exercises"> & Partial<Pick<AppState, "grammarPatterns">>,
   exercise: Exercise,
   input: string,
   opts?: { userId?: string }
@@ -2124,8 +2294,11 @@ export async function gradeLessonAnswer(
     const index = lesson.exerciseIds.indexOf(exercise.id);
     revisedExercise = index > 0 ? state.exercises.find((e) => e.id === lesson.exerciseIds[index - 1]) : undefined;
   }
+  const patterns = state.grammarPatterns ?? [];
+  if (revisedExercise) revisedExercise = withTargetGrammar(revisedExercise, lesson, patterns);
   const passage = readingPassageFor(exercise, lesson, state.exercises);
-  const gradedExercise = passage && !exercise.passageText ? { ...exercise, passageText: passage } : exercise;
+  const withPassage = passage && !exercise.passageText ? { ...exercise, passageText: passage } : exercise;
+  const gradedExercise = withTargetGrammar(withPassage, lesson, patterns);
   return evaluateExercise(input, gradedExercise, { ...opts, revisedExercise });
 }
 

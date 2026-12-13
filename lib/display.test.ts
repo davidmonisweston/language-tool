@@ -55,3 +55,31 @@ describe("addedLetters", () => {
     expect(addedLetters("ik vind", "ik vind het")).toEqual([]);
   });
 });
+
+import { displayTerm } from "@/lib/display";
+
+describe("displayTerm — split required terms read naturally (B1 walk 2026-12-13)", () => {
+  it("shows 'heeft...gestudeerd' as 'heeft … gestudeerd'", () => {
+    expect(displayTerm("heeft...gestudeerd")).toBe("heeft … gestudeerd");
+    expect(displayTerm("eerst...maar nu")).toBe("eerst … maar nu");
+  });
+  it("leaves ordinary terms alone", () => {
+    expect(displayTerm("werkzaam als")).toBe("werkzaam als");
+  });
+});
+
+describe("recallTarget — names only language the step used (chapters 8 and 14 walk 2026-12-13)", () => {
+  const items = [
+    { id: "a", text: "samenvatting" },
+    { id: "b", text: "elke avond" },
+  ] as never;
+  it("asks generically after a step that used neither item ('omdat ik niet kan slapen')", () => {
+    expect(recallTarget(["a", "b"], items, "Schrijf één zin met 'ik vind dit niet acceptabel omdat...' Ik vind dit niet acceptabel omdat ik niet kan slapen.")).toBeNull();
+  });
+  it("names the item the step used", () => {
+    expect(recallTarget(["a", "b"], items, "Schrijf een korte samenvatting van het probleem.")).toBe("samenvatting");
+  });
+  it("without context, keeps the old behaviour", () => {
+    expect(recallTarget(["a", "b"], items)).toBe("samenvatting and elke avond");
+  });
+});

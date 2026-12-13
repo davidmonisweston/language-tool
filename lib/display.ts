@@ -1,9 +1,16 @@
-import type { LanguageItem } from "@/lib/types";
+import { matchesTerm, type LanguageItem } from "@/lib/types";
 
-export function recallTarget(targetItemIds: string[], items: LanguageItem[]): string | null {
+/**
+ * The item(s) to name in "How well did you recall …?". With `context` (the
+ * step's prompt, answers and the learner's answer), only items the step
+ * actually used are named: every step carries all of the lesson's items, so
+ * naming them all asked about words the step never practised.
+ */
+export function recallTarget(targetItemIds: string[], items: LanguageItem[], context?: string): string | null {
   const found = targetItemIds
     .map((id) => items.find((item) => item.id === id))
-    .filter((item): item is LanguageItem => item !== undefined);
+    .filter((item): item is LanguageItem => item !== undefined)
+    .filter((item) => context === undefined || matchesTerm(item.text.replace(/[.!?]+$/, ""), context));
   if (found.length === 0) return null;
   if (found.length === 1) return found[0].text;
   // Show all items when there are 2-3; truncate beyond that.
@@ -26,4 +33,9 @@ export function addedLetters(original: string, correction: string): number[] {
     else added.push(index);
   });
   return next === source.length ? added : [];
+}
+
+/** A required term as learners see it: "heeft...gestudeerd" → "heeft … gestudeerd". */
+export function displayTerm(term: string): string {
+  return term.split("...").map((part) => part.trim()).join(" … ");
 }

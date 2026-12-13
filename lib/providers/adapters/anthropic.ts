@@ -6,7 +6,7 @@ import { MODELS } from "@/lib/providers/models";
 
 // Prompt names are language-neutral; the registry routes by (name, language, version).
 export const RUBRIC_PROMPT_NAME = "rubric-grading";
-export const RUBRIC_PROMPT_VERSION = 5;
+export const RUBRIC_PROMPT_VERSION = 6;
 export const FEEDBACK_EXPLAIN_PROMPT_NAME = "feedback-explain";
 export const FEEDBACK_EXPLAIN_PROMPT_VERSION = 2;
 
@@ -21,6 +21,9 @@ type RubricEvaluation = {
   correctionNote?: string;
   errors?: Array<{ error: string; correction: string }>;
   confirmedTerms?: string[];
+  /** The model that graded and its reported token usage, for billing. */
+  model?: string;
+  usage?: { inputTokens: number; outputTokens: number };
 };
 
 type AnthropicResponse = {
@@ -99,6 +102,9 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
   const language = exercise.languageId ?? DEFAULT_LANGUAGE_ID;
   const system = getPrompt(RUBRIC_PROMPT_NAME, language, RUBRIC_PROMPT_VERSION).template;
 
+  const passage = (exercise.stepType === "input" || exercise.stepType === "comprehension_task") && exercise.passageText
+    ? exercise.passageText
+    : undefined;
   const user = JSON.stringify({
     prompt: exercise.prompt,
     interactionMode: exercise.interactionMode ?? "read_write",
@@ -107,25 +113,35 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     hint: exercise.hint ?? null,
     tutorNote: exercise.tutorNote,
     requiredTerms: exercise.requiredTerms?.length ? exercise.requiredTerms : undefined,
-    passage: (exercise.stepType === "input" || exercise.stepType === "comprehension_task") && exercise.passageText
-      ? exercise.passageText
-      : undefined,
+    passage,
     learnerInput
   });
 
+  // Reading questions need inference ("naar de tandarts" answers "waarom thuis?"
+  // when the passage says "een afspraak bij de tandarts"); the grading model read
+  // them too literally. Two per lesson, so the feedback model is affordable.
+  if (passage) {
+    const result = await requestRubric(config.apiKey, MODELS.anthropicFeedback, system, user, true).catch(() => null);
+    if (result) return result;
+  }
+  return (await requestRubric(config.apiKey, config.model, system, user, false))!;
+}
+
+async function requestRubric(apiKey: string, model: string, system: string, user: string, feedbackModel: boolean): Promise<RubricEvaluation | null> {
   const response = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": config.apiKey,
+      "x-api-key": apiKey,
       "anthropic-version": "2023-06-01"
     },
     body: JSON.stringify({
-      model: config.model,
-      max_tokens: 400,
+      model,
+      // The feedback model thinks before the tool call and rejects a forced tool_choice.
+      max_tokens: feedbackModel ? 1536 : 400,
       system,
       tools: [RUBRIC_TOOL],
-      tool_choice: { type: "tool", name: RUBRIC_TOOL.name },
+      tool_choice: feedbackModel ? { type: "auto" } : { type: "tool", name: RUBRIC_TOOL.name },
       messages: [
         {
           role: "user",
@@ -142,9 +158,11 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
   const payload = (await response.json()) as AnthropicResponse;
   const toolUse = payload.content?.find((entry) => entry.type === "tool_use" && entry.name === RUBRIC_TOOL.name);
   if (!toolUse?.input) {
+    if (feedbackModel) return null;
     throw new Error("Anthropic rubric response did not include a tool_use block.");
   }
-  return parseRubricToolResponse(toolUse.input);
+  const usage = payload.usage ? { inputTokens: payload.usage.input_tokens, outputTokens: payload.usage.output_tokens } : undefined;
+  return { ...parseRubricToolResponse(toolUse.input), model, usage };
 }
 
 /**
@@ -152,7 +170,19 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
  * RubricEvaluation. Exported for unit testing without needing to mock fetch.
  */
 function normaliseForCompare(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+// The model sometimes opens with a remark about how answers are graded
+// ("Short answers are fine here; …"). It means nothing to the learner.
+function stripGradingMetaCommentary(text: string): string {
+  const rest = text.replace(/^(?:a )?(?:short|brief|fragment)(?: or fragment)? answers? (?:are|is) (?:fine|ok(?:ay)?|acceptable)(?: here)?\s*[;:,.—–-]\s*/i, "");
+  const opened = rest === text ? text : rest.charAt(0).toUpperCase() + rest.slice(1);
+  // A trailing clause that only approves the length says nothing: drop it.
+  const capitalised = opened.replace(/[,;]?\s*(?:and|so)?\s*(?:a|your|this|the) (?:short|brief) answer (?:works|is) (?:well|fine|enough|ok(?:ay)?)(?: here)?(?=[.!]?$)/i, "");
+  // Length is never the point: "Your short answer 'Te voet'…" → "Your answer 'Te voet'…".
+  return capitalised.replace(/\b(a|your|this|the)\s+(?:short|brief)\s+answer/gi, (_m, det: string) =>
+    /^a$/i.test(det) ? `${det === "A" ? "An" : "an"} answer` : `${det} answer`);
 }
 
 export function parseRubricToolResponse(input: Record<string, unknown>): RubricEvaluation {
@@ -171,26 +201,32 @@ export function parseRubricToolResponse(input: Record<string, unknown>): RubricE
     // Not a correction: identical apart from case or punctuation.
     .filter((e) => normaliseForCompare(e.error) !== normaliseForCompare(e.correction))
     // A correction must be plain Dutch, not commentary or a list of alternatives.
-    .filter((e) => !/[()]|\s\/\s|\bor:/i.test(e.correction));
+    .filter((e) => !/[()]|\s\/\s|\bor:|no change|is correct|already correct|;/i.test(e.correction))
+    // A replacement does not quote other Dutch inside it: that is commentary.
+    .filter((e) => !/(?:^|\s)['"‘“][^'"’”]+['"’”](?=[\s,.;:!?]|$)/.test(e.correction));
 
   const confirmedTerms = Array.isArray(input.confirmedTerms)
     ? (input.confirmedTerms as unknown[]).filter((t): t is string => typeof t === "string")
     : undefined;
 
-  const communicativeSuccess = Boolean(input.communicativeSuccess);
-  const rawHint = typeof input.hint === "string" ? input.hint.trim() : "";
+  const score = clampScore(typeof input.correctnessScore === "number" ? input.correctnessScore : 0.2);
+  // A fail with a high score, no error type and no correction contradicts the
+  // model's own grading (seen live: "fully correct … Well done" marked as a fail).
+  const nothingWrong = score >= 0.9 && targetError === "none" && errors.length === 0;
+  const communicativeSuccess = Boolean(input.communicativeSuccess) || nothingWrong;
+  const rawHint = typeof input.hint === "string" ? stripGradingMetaCommentary(input.hint.trim()) : "";
   // Guard against the model writing a positive hint while setting communicativeSuccess=false
   const POSITIVE_HINT = /^(correct|good|well done|perfect|great|nice|excellent)/i;
   const hint = rawHint && !(communicativeSuccess === false && POSITIVE_HINT.test(rawHint))
     ? rawHint
     : undefined;
   return {
-    correctnessScore: clampScore(typeof input.correctnessScore === "number" ? input.correctnessScore : 0.2),
+    correctnessScore: score,
     communicativeSuccess,
     targetError,
     gradingSource: "anthropic",
     hint,
-    explanation: typeof input.explanation === "string" ? input.explanation.trim().replace(/["'>]+$/, "").trimEnd() || undefined : undefined,
+    explanation: typeof input.explanation === "string" ? stripGradingMetaCommentary(input.explanation.trim().replace(/["'>]+$/, "").trimEnd()) || undefined : undefined,
     errors: errors.length > 0 ? errors : undefined,
     confirmedTerms,
   };
@@ -260,10 +296,24 @@ export async function respondToReflectionWithAnthropic(exercise: Exercise, learn
  * correction only when it quotes the learner's own words, and drops any question
  * back to the learner (there is nowhere to answer it).
  */
+function dropUnmatchedTrailingQuote(text: string): string {
+  const last = text.at(-1);
+  if (last !== '"' && last !== "'") return text;
+  return text.split(last).length % 2 === 0 ? text.slice(0, -1).trimEnd() : text;
+}
+
 export function parseReflectionToolResponse(input: Record<string, unknown>, learnerInput: string): RubricEvaluation {
-  const raw = typeof input.acknowledgement === "string" ? input.acknowledgement.trim() : "";
-  const sentences = raw.match(/[^.!?]+[.!?]*/g) ?? [];
-  const acknowledgement = sentences.filter((s) => !s.trim().endsWith("?")).join("").trim();
+  const raw = typeof input.acknowledgement === "string" ? dropUnmatchedTrailingQuote(input.acknowledgement.trim()) : "";
+  // Split into sentences outside quotation marks: a quoted Dutch question
+  // ("Neemt u uw paspoort mee?") is an example, not a question to the learner.
+  const quoted: string[] = [];
+  const masked = raw.replace(/["“][^"”]*["”]/g, (q) => `\u0000${quoted.push(q) - 1}\u0000`);
+  const sentences = masked.match(/[^.!?]+[.!?]*/g) ?? [];
+  const acknowledgement = sentences
+    .filter((s) => !s.trim().endsWith("?"))
+    .join("")
+    .replace(/\u0000(\d+)\u0000/g, (_m, i: string) => quoted[Number(i)])
+    .trim();
 
   let correction: { said: string; better: string; rule: string } | undefined;
   if (input.correction && typeof input.correction === "object") {

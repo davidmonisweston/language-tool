@@ -13,6 +13,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "fs";
 import path from "path";
 import { DEFAULT_LANGUAGE_ID } from "@/lib/languages";
+import { MODELS } from "@/lib/providers/models";
 
 // ── Mocks: isolate the providers from network + cap + store ───────────────────
 const writeBillableUsageMock = vi.fn().mockResolvedValue(undefined);
@@ -80,6 +81,14 @@ describe("provider entry points record billable usage", () => {
     );
     expect(writeBillableUsageMock).toHaveBeenCalledTimes(1);
     expect(lastOperation()).toBe("rubric_grading");
+  });
+
+  it("gradeWithRubric bills the model that graded (reading questions use the feedback model, B1 walk 2026-12-13)", async () => {
+    const adapter = await import("@/lib/providers/adapters/anthropic");
+    vi.mocked(adapter.evaluateRubricWithAnthropic).mockResolvedValueOnce({ correctnessScore: 1, communicativeSuccess: true, targetError: "none", gradingSource: "anthropic", model: MODELS.anthropicFeedback } as never);
+    const { gradeWithRubric } = await import("@/lib/providers/grading");
+    await gradeWithRubric({ id: "e1", prompt: "p", expectedOutputs: ["x"], languageId: DEFAULT_LANGUAGE_ID } as never, "antwoord", OPTS);
+    expect(writeBillableUsageMock.mock.calls.at(-1)![0].model).toBe(MODELS.anthropicFeedback);
   });
 
   it("respondToReflection → rubric_grading", async () => {

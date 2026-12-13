@@ -12,6 +12,7 @@ import { prompt as nlRubricV2 } from "../content/nl/prompts/grading/rubric-v2";
 import { prompt as nlRubricV3 } from "../content/nl/prompts/grading/rubric-v3";
 import { prompt as nlRubricV4 } from "../content/nl/prompts/grading/rubric-v4";
 import { prompt as nlRubricV5 } from "../content/nl/prompts/grading/rubric-v5";
+import { prompt as nlRubricV6 } from "../content/nl/prompts/grading/rubric-v6";
 import { prompt as nlFeedbackExplainV1 } from "../content/nl/prompts/grading/feedback-explain-v1";
 import { prompt as nlFeedbackExplainV2 } from "../content/nl/prompts/grading/feedback-explain-v2";
 import { prompt as nlDiagnosticV1 } from "../content/nl/prompts/grading/diagnostic-v1";
@@ -45,6 +46,7 @@ export const promptRegistry: Record<string, PromptEntry> = Object.fromEntries(
     nlRubricV3,
     nlRubricV4,
     nlRubricV5,
+    nlRubricV6,
     nlFeedbackExplainV1,
     nlFeedbackExplainV2,
     nlDiagnosticV1,

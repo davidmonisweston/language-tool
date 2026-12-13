@@ -102,7 +102,7 @@ Lesson content is loaded once from `lib/data.ts` into the in-memory `AppState` o
 | Vendor | Used for | Adapter |
 |---|---|---|
 | Supabase | Auth + persistent state (attempts, schedules, sessions) | `lib/store.ts` |
-| Anthropic (Claude Haiku) | Rubric grading, feedback explanation | `lib/anthropic.ts` |
+| Anthropic (Claude Haiku, Sonnet) | Rubric grading (Haiku); reading-comprehension grading, reflection replies and feedback questions (Sonnet) | `lib/providers/adapters/anthropic.ts` |
 | Azure Cognitive Services | Pronunciation assessment | `lib/azure/pronunciation.ts` |
 
 All vendor calls are wrapped behind a single module. Business logic does not import from `@supabase/supabase-js`, `anthropic`, or Azure SDKs directly — it calls the adapter. The Supabase client is created only in `lib/supabase.ts`; `lib/store.ts` and `lib/auth/*` import from there.

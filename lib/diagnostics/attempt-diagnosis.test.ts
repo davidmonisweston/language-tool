@@ -153,3 +153,20 @@ describe("lesson relevance (review 2026-12-13: no lesson skill matched any libra
     expect(r.focus[0].misconceptionId).toBe("nl.transfer.en.no_inversion_after_adverb");
   });
 });
+
+describe("repeat counting (review 2026-12-13: retries inflated the count)", () => {
+  it("counts retries of the same step once, and the current step not at all", () => {
+    const id = "nl.transfer.en.voor_duration";
+    const r = diagnoseAttempt({
+      text: "ik werk hier voor drie jaar", stepType: "production", userId: "u1", cefrBand: "B1 Bridge",
+      misconceptions, scenarioRequiredSkills: [], sessionId: "s2", exerciseId: "ex1",
+      priorAttempts: [
+        { userId: "u1", errorTags: [id], sessionId: "s1", exerciseId: "ex1" },
+        { userId: "u1", errorTags: [id], sessionId: "s1", exerciseId: "ex1" },
+        { userId: "u1", errorTags: [id], sessionId: "s1", exerciseId: "ex2" },
+        { userId: "u1", errorTags: [id], sessionId: "s2", exerciseId: "ex1" },
+      ],
+    });
+    expect(r.focus[0].timesSeenBefore).toBe(2);
+  });
+});

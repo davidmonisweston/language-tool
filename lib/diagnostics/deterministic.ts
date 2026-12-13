@@ -24,8 +24,8 @@ export function runDeterministicChecks(
   const results: DetectedIssue[] = [];
   for (const m of misconceptions) {
     try {
-      const re = new RegExp(m.pattern, "i");
-      if (re.test(text)) {
+      const match = new RegExp(m.pattern, "i").exec(text);
+      if (match) {
         results.push({
           errorTag: errorTagFromId(m.id),
           skillId: m.targetSkillId,
@@ -36,6 +36,7 @@ export function runDeterministicChecks(
           misconceptionId: m.id,
           cefrBand: m.cefrBand,
           suggestedCorrection: m.repairPrompt,
+          matchedText: match[0].replace(/^[.!?\s]+/, ""),
         });
       }
     } catch {

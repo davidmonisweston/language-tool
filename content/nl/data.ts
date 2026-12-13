@@ -39,7 +39,8 @@ type LessonSeed = {
         pairs: Array<{ leftText: string; leftPhonemeIpa?: string; rightText: string }>;
       };
     };
-    controlled_practice: { prompt: string; outputs: string[]; hint?: string; transcript?: string };
+    /** tutorNote: guidance for the AI grader only (never shown to the learner). */
+    controlled_practice: { prompt: string; outputs: string[]; hint?: string; transcript?: string; tutorNote?: string };
     production: { prompt: string; outputs: string[]; hint?: string; pronunciationRef?: string };
     transfer: { prompt: string; outputs: string[]; hint?: string; pronunciationRef?: string; requiredTerms?: string[] };
     reflection: { prompt: string; outputs: string[] };
@@ -89,6 +90,20 @@ const _languageItemsRaw: Omit<LanguageItem, 'contentVersion' | 'languageId'>[] =
   { id: "item-heeft", text: "heeft", translation: "has", lemma: "hebben", pos: "verb", cefr: "A1", source: "duolingo", tags: ["present-tense"], introducedAt: "a1-40-69", notes: "Third-person present tense." },
   { id: "item-gegaan", text: "gegaan", translation: "gone", lemma: "gaan", pos: "verb", cefr: "A2", source: "duolingo", tags: ["perfect-tense", "movement"], introducedAt: "a2-70-123", notes: "Often combines with zijn in perfect tense." },
   { id: "item-afspraak", text: "afspraak", translation: "appointment", lemma: "afspraak", pos: "noun", cefr: "B1", source: "contact_b1", tags: ["health", "services"], introducedAt: "b1-ch-4", notes: "Used for doctor or service appointments." },
+  { id: "item-heeft-u-afspraak", text: "Heeft u een afspraak?", translation: "Do you have an appointment?", lemma: "afspraak", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["services", "formal"], introducedAt: "b1-ch-3", notes: "Formal u-question at a counter. Informal: Heb je een afspraak?" },
+  { id: "item-kan-dat", text: "Kan dat?", translation: "Is that possible?", lemma: "kunnen", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["health", "requests"], introducedAt: "b1-ch-4", notes: "Short polite check after a request: Ik wil mijn afspraak verzetten. Kan dat?" },
+  { id: "item-uitstappen", text: "uitstappen", translation: "to get off (a train or bus)", lemma: "uitstappen", pos: "verb", cefr: "A2", source: "contact_b1", tags: ["transport"], introducedAt: "b1-ch-5", notes: "Separable: ik stap uit, ik ben uitgestapt. Opposite: instappen." },
+  { id: "item-diploma-gehaald", text: "mijn diploma gehaald", translation: "got my diploma", lemma: "halen", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["education", "perfect"], introducedAt: "b1-ch-6", notes: "Ik heb mijn diploma gehaald: een diploma halen = to obtain a diploma." },
+  { id: "item-artikel", text: "artikel", translation: "article", lemma: "artikel", pos: "noun", cefr: "A2", source: "contact_b1", tags: ["media"], introducedAt: "b1-ch-7", notes: "Het artikel (het-word)." },
+  { id: "item-even-bellen", text: "Kunnen we even bellen", translation: "Can we have a quick call", lemma: "bellen", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["conflict", "requests"], introducedAt: "b1-ch-8", notes: "Even softens a request: Kunnen we even bellen om dit op te lossen?" },
+  { id: "item-wat-denken-jullie", text: "Wat denken jullie?", translation: "What do you all think?", lemma: "denken", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["opinion"], introducedAt: "b1-ch-9", notes: "Inviting other people’s opinions in a group. To one person: Wat denk jij?" },
+  { id: "item-paspoort", text: "paspoort", translation: "passport", lemma: "paspoort", pos: "noun", cefr: "A2", source: "contact_b1", tags: ["institutions", "documents"], introducedAt: "b1-ch-10", notes: "Het paspoort (het-word). Neem uw paspoort mee." },
+  { id: "item-per-week", text: "per week", translation: "per week", lemma: "week", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["work", "time"], introducedAt: "b1-ch-11", notes: "Ik werk 32 uur per week." },
+  { id: "item-elk-jaar", text: "elk jaar", translation: "every year", lemma: "jaar", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["time"], introducedAt: "b1-ch-12", notes: "Elk jaar + inversion: Elk jaar bezoeken miljoenen toeristen de grachten." },
+  { id: "item-beter-voor-iedereen", text: "beter voor iedereen", translation: "better for everyone", lemma: "beter", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["opinion", "environment"], introducedAt: "b1-ch-13", notes: "Comparative of goed: goed, beter, best." },
+  { id: "item-elke-avond", text: "elke avond", translation: "every evening", lemma: "avond", pos: "chunk", cefr: "A2", source: "contact_b1", tags: ["time"], introducedAt: "b1-ch-14", notes: "Elke avond + inversion: Elke avond maakt ze lawaai." },
+  { id: "item-vanwege", text: "vanwege een afspraak", translation: "because of an appointment", lemma: "vanwege", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["work", "reasons"], introducedAt: "b1-ch-2", notes: "Vanwege + noun phrase. With a full clause use omdat, verb at the end: omdat ik een afspraak heb." },
+  { id: "item-mvg", text: "Met vriendelijke groet", translation: "Kind regards", lemma: "groet", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["work", "email"], introducedAt: "b1-ch-2", notes: "Standard closing for work emails. Informal alternative: groetjes." },
   { id: "item-cv", text: "cv", translation: "resume", lemma: "cv", pos: "noun", cefr: "B1", source: "contact_b1", tags: ["work", "study"], introducedAt: "b1-ch-2", notes: "Useful for professional routines and applications." },
   { id: "item-balie", text: "balie", translation: "service desk", lemma: "balie", pos: "noun", cefr: "B1", source: "contact_b1", tags: ["housing", "services"], introducedAt: "b1-ch-3", notes: "Common in municipal and service interactions." },
   { id: "item-overstappen", text: "overstappen", translation: "to change trains or buses", lemma: "overstappen", pos: "verb", cefr: "B1", source: "contact_b1", tags: ["travel", "transport"], introducedAt: "b1-ch-5", notes: "Useful in public transport tasks." },
@@ -121,6 +136,9 @@ const _languageItemsRaw: Omit<LanguageItem, 'contentVersion' | 'languageId'>[] =
   { id: "item-hoewel", text: "hoewel", translation: "although", lemma: "hoewel", pos: "connector", cefr: "B1", source: "contact_b1", tags: ["connector", "contrast"], introducedAt: "a2-b1-bridge", notes: "Concessive connector; verb goes to end. Formal register." },
   // B1 — professional identity
   { id: "item-werkzaam", text: "werkzaam als", translation: "working as", lemma: "werkzaam", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["work", "identity"], introducedAt: "b1-ch-1", notes: "Professional chunk. More formal than 'ik werk als'. Common in CVs and introductions." },
+  { id: "item-eerst-maar-nu", text: "Eerst woonde ik in Amsterdam, maar nu woon ik in Utrecht.", translation: "At first I lived in Amsterdam, but now I live in Utrecht.", lemma: "eerst", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["identity", "past-events"], introducedAt: "b1-ch-1", notes: "Contrast past and present. After eerst and nu the verb comes second: eerst woonde ik, maar nu woon ik." },
+  { id: "item-thuis-voelen", text: "Ik voel me hier thuis.", translation: "I feel at home here.", lemma: "voelen", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["identity", "belonging"], introducedAt: "b1-ch-1", notes: "Reflexive: ik voel me, je voelt je, ze voelt zich (thuis)." },
+  { id: "item-zegt-dat", text: "Hij zegt dat hij zijn werk zinvol vindt.", translation: "He says that he finds his work meaningful.", lemma: "zeggen", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["mediation", "indirect-speech"], introducedAt: "b1-ch-1", notes: "Indirect speech: after dat the verb goes to the end (dat hij ... vindt)." },
   { id: "item-opgroeien", text: "opgroeien", translation: "to grow up", lemma: "opgroeien", pos: "verb", cefr: "B1", source: "contact_b1", tags: ["identity", "past-events"], introducedAt: "b1-ch-1", notes: "Separable verb: op + groeien. Ik ben opgegroeid (perfectum with zijn)." },
   { id: "item-van-plan", text: "van plan zijn om te", translation: "to plan to", lemma: "van plan", pos: "chunk", cefr: "B1", source: "contact_b1", tags: ["future-plans", "intention"], introducedAt: "b1-ch-1", notes: "Ik ben van plan om te + infinitive. Common in spoken and written B1." },
   { id: "item-hopen", text: "hopen", translation: "to hope", lemma: "hopen", pos: "verb", cefr: "B1", source: "contact_b1", tags: ["future-plans", "emotion"], introducedAt: "b1-ch-1", notes: "Ik hoop dat... or ik hoop te... Regular verb." },
@@ -145,7 +163,7 @@ export const languageItems: LanguageItem[] = _languageItemsRaw.map(i => ({ ...i,
 
 const _grammarPatternsRaw: Omit<GrammarPattern, 'contentVersion' | 'languageId'>[] = [
   { id: "gp-inversion", pattern: "Inversion after time phrase", explanation: "After a time adverbial like gisteren, put the verb before the subject.", prerequisiteIds: [] },
-  { id: "gp-perfect-zijn", pattern: "Perfect tense with zijn for movement verbs", explanation: "Movement verbs like gaan often use zijn in the perfect tense.", prerequisiteIds: [] },
+  { id: "gp-perfect-zijn", pattern: "Perfect tense with zijn for movement verbs", explanation: "Movement and change-of-state verbs use zijn in the perfect tense: gaan, komen, verhuizen, opgroeien, afstuderen, beginnen, worden (ik ben afgestudeerd, ik ben opgegroeid).", prerequisiteIds: [] },
   { id: "gp-register-opinion", pattern: "Softening opinions", explanation: "Use ik vind, volgens mij, and misschien to manage register in discussions.", prerequisiteIds: ["gp-inversion"] },
   { id: "gp-possessives", pattern: "Possessive pronouns: mijn/jouw/zijn/haar", explanation: "Use mijn for I, jouw for you, zijn for he, haar for she before a noun.", prerequisiteIds: [] },
   { id: "gp-er-is", pattern: "Er is / er zijn", explanation: "Er is introduces a singular noun; er zijn introduces a plural noun. Used for existence.", prerequisiteIds: [] },
@@ -156,6 +174,9 @@ const _grammarPatternsRaw: Omit<GrammarPattern, 'contentVersion' | 'languageId'>
   { id: "gp-u-register", pattern: "Formal register: u instead of jij/jou", explanation: "In formal contexts, use u (you-formal). The verb takes -t: Heeft u een afspraak? Kunt u komen?", prerequisiteIds: [] },
   { id: "gp-opinion-b1", pattern: "Opinion framing: volgens mij, ik vind dat, naar mijn mening", explanation: "Use ik vind dat + clause, or volgens mij / naar mijn mening before an opinion statement. Register varies: volgens mij is neutral; naar mijn mening is more formal.", prerequisiteIds: ["gp-register-opinion"] },
   { id: "gp-future-plans", pattern: "Future and intention: van plan zijn om te, hopen te, gaan", explanation: "Ik ben van plan om te + inf (planned intention). Ik hoop te + inf (hope). Ik ga + inf (near future). All take infinitive at end.", prerequisiteIds: ["gp-modals-a1"] },
+  { id: "gp-passive", pattern: "Passive: worden + participle", explanation: "Present: het bericht wordt bevestigd. Past: de grachten werden gebouwd (plural werden, singular werd). Perfect: de grachten zijn gebouwd. Door introduces who does it.", prerequisiteIds: ["gp-hebben-perfect"] },
+  { id: "gp-fixed-preposition", pattern: "Fixed prepositions: recht hebben op, wennen aan, wachten op", explanation: "Some verbs and nouns always take the same preposition: ik heb recht op vakantie, ik wen aan mijn werk, ik wacht op de bus.", prerequisiteIds: [] },
+  { id: "gp-adjective-endings", pattern: "Adjective endings and comparison", explanation: "An adjective before a noun takes -e (een duurzame wijk, de duurzame wijk), except after een with a het-word (een duurzaam gebied). Comparison: duurzamer dan.", prerequisiteIds: [] },
   { id: "gp-mediation-relay", pattern: "Indirect speech and relay: hij/zij zegt dat, volgens [naam]", explanation: "To relay someone's words: Thomas zegt dat hij leraar is. Indirect speech shifts verb to end of clause.", prerequisiteIds: ["gp-connectors"] },
 ];
 export const grammarPatterns: GrammarPattern[] = _grammarPatternsRaw.map(p => ({ ...p, contentVersion: 1 as const, languageId: 'nl' as const }));
@@ -181,7 +202,7 @@ const chapterSeed: LessonSeed[] = [
         passageText: "Thomas: Goedemorgen.\nFatima: Goedemorgen, hoe gaat het?",
         transcript: "Goedemorgen, hoe gaat het?",
       },
-      comprehension_task: { prompt: "Op welk moment van de dag vindt dit gesprek plaats?", outputs: ["morning", "ochtend"], hint: "Think about what 'Goedemorgen' means." },
+      comprehension_task: { prompt: "Op welk moment van de dag vindt dit gesprek plaats?", outputs: ["ochtend", "in de ochtend", "'s ochtends", "morgen", "'s morgens"], hint: "Denk aan wat 'Goedemorgen' betekent." },
       noticing: { prompt: "Observeer het gesprek: welke vaste groet gebruiken beide sprekers? Dit is een standaardformule — noteer hem.", outputs: ["Goedemorgen"], hint: "It is the first word of the chat." },
       focus_on_form: { prompt: "Complete Fatima’s greeting with the three Dutch words for ‘how are you?’ Write only the missing words. ‘Goedemorgen, ___ ___ ___?’", outputs: ["hoe gaat het"], hint: "Fatima’s question starts with hoe." },
       controlled_practice: { prompt: "Fill in: '_____, hoe gaat het met jou?' (use the morning greeting)", outputs: ["Goedemorgen"], hint: "Start the conversation the way Thomas did." },
@@ -267,11 +288,11 @@ const chapterSeed: LessonSeed[] = [
         passageText: "Sanne: Hé, wat heb je gisteren gedaan?\nJoris: Ik ben naar de markt gegaan en daarna heb ik een film gekeken.\nSanne: Leuk! Ben je met de fiets gegaan?\nJoris: Nee, ik ben gelopen. Het was mooi weer."
       },
       comprehension_task: { prompt: "Wat heeft Joris gedaan na de markt?", outputs: ["film gekeken", "hij heeft een film gekeken", "een film"], hint: "Denk aan wat Joris vertelde over zijn middag." },
-      noticing: { prompt: "Which auxiliary verb is used with the movement verb gaan in the chat?", outputs: ["ben", "zijn"], hint: "It is not hebben." },
-      focus_on_form: { prompt: "Welk hulpwerkwoord gebruik je bij gaan in de perfectum? Schrijf de hele zin: 'Ik ___ naar de markt ___.'", outputs: ["ben", "gegaan", "ik ben naar de markt gegaan"], hint: "Bewegingswerkwoorden gebruiken zijn, niet hebben." },
+      noticing: { prompt: "Welk hulpwerkwoord gebruikt Joris bij gaan in de chat?", outputs: ["ben", "zijn"], hint: "Het is niet hebben." },
+      focus_on_form: { prompt: "Welk hulpwerkwoord gebruik je bij gaan in het perfectum? Schrijf de hele zin: 'Ik ___ naar de markt ___.'", outputs: ["ben", "gegaan", "ik ben naar de markt gegaan"], hint: "Bewegingswerkwoorden gebruiken zijn, niet hebben." },
       controlled_practice: { prompt: "Vertaal naar het Nederlands: 'She went to school yesterday.'", outputs: ["Zij is gisteren naar school gegaan", "Ze is gisteren naar school gegaan"], hint: "Gebruik zijn + gegaan + tijdsadverbium." },
-      production: { prompt: "Describe one movement action you did yesterday in Dutch.", outputs: ["gisteren", "ben", "gegaan", "gelopen", "gefietst", "gereden"], hint: "Time phrase + ben + a movement participle (gegaan, gelopen, gefietst, gereden)." },
-      transfer: { prompt: "Now write about a friend who went somewhere yesterday. Switch to third person and use 'is … gegaan'.", outputs: ["is", "gegaan"], hint: "Use is instead of ben for third person singular.", requiredTerms: ["is", "gegaan"] },
+      production: { prompt: "Schrijf één zin over waar je gisteren naartoe bent gegaan, gelopen of gefietst.", outputs: ["gisteren", "ben", "gegaan", "gelopen", "gefietst", "gereden"], hint: "Tijd + ben + een voltooid deelwoord van beweging (gegaan, gelopen, gefietst, gereden)." },
+      transfer: { prompt: "Schrijf nu over een vriend of vriendin die gisteren ergens naartoe is gegaan. Gebruik 'is … gegaan'.", outputs: ["is", "gegaan"], hint: "Bij hij of zij gebruik je is in plaats van ben.", requiredTerms: ["is", "gegaan"] },
       reflection: { prompt: "Ben je gisteren ergens naartoe gegaan? Schrijf één zin.", outputs: [""] }
     }
   },
@@ -283,24 +304,24 @@ const chapterSeed: LessonSeed[] = [
     chapterLabel: "B1 Chapter 1",
     targetSkills: ["writing", "reading", "speaking"],
     prerequisiteTags: ["identity", "past-events"],
-    itemIds: ["item-ik-woon", "item-gegaan"],
-    grammarPatternIds: ["gp-register-opinion"],
+    itemIds: ["item-eerst-maar-nu", "item-opgroeien"],
+    grammarPatternIds: ["gp-inversion", "gp-perfect-zijn"],
     stretchPreview: true,
     prompts: {
-      retrieval: { prompt: "Recall the contrast structure (past → present). Write: 'Ik ben in [stad/land] opgegroeid, maar nu woon ik in [stad].'", outputs: ["opgegroeid", "woon", "ben opgegroeid"], hint: "Verbind verleden met heden: zijn + opgegroeid voor het verleden, wonen voor het heden." },
+      retrieval: { prompt: "Vroeger en nu: schrijf 'Ik ben in [stad/land] opgegroeid, maar nu woon ik in [stad].'", outputs: ["opgegroeid", "woon", "ben opgegroeid"], hint: "Verbind verleden met heden: zijn + opgegroeid voor het verleden, wonen voor het heden." },
       input: {
         prompt: "Waarom is Amara naar Utrecht verhuisd?",
         outputs: ["werk", "voor mijn werk"],
         passageType: "article",
-        passageText: "Mijn naam is Amara Diallo. Ik ben in Dakar geboren, maar ik woon al acht jaar in Nederland. Eerst woonde ik in Amsterdam bij mijn neef, maar vier jaar geleden ben ik naar Utrecht verhuisd voor mijn werk. Ik werk als verpleegkundige in het UMC Utrecht. In mijn vrije tijd leer ik Nederlands en ga ik graag fietsen langs de grachten.",
+        passageText: "Mijn naam is Amara Diallo. Ik ben in Dakar geboren, maar ik woon al acht jaar in Nederland. Eerst woonde ik in Amsterdam bij mijn neef, maar nu woon ik in Utrecht. Vier jaar geleden ben ik hierheen verhuisd voor mijn werk. Ik werk als verpleegkundige in het UMC Utrecht. In mijn vrije tijd leer ik Nederlands en ga ik graag fietsen langs de grachten.",
         passageMeta: { title: "Kennismaking" }
       },
       comprehension_task: { prompt: "Hoe lang woont Amara al in Nederland?", outputs: ["acht jaar", "al acht jaar", "8 jaar"], hint: "Denk aan hoeveel jaar Amara al in Nederland woont." },
-      noticing: { prompt: "Which connectors help the writer contrast past and present in the article?", outputs: ["maar", "nu", "eerst"], hint: "Look for two or three short linking words." },
+      noticing: { prompt: "Met welke woorden zet Amara vroeger en nu tegenover elkaar?", outputs: ["maar", "nu", "eerst"], hint: "Zoek twee of drie korte verbindingswoorden." },
       focus_on_form: { prompt: "Vul in: '_____ woonde ik in Amsterdam, _____ woon ik in Utrecht.' Gebruik de twee connectoren uit de tekst.", outputs: ["eerst", "maar", "maar nu"], hint: "De eerste connector markeert het begin; de tweede introduceert het heden." },
       controlled_practice: { prompt: "Schrijf één zin met 'eerst ... maar nu ...' over een verandering in je leven.", outputs: ["eerst", "maar nu", "maar"], hint: "Beschrijf een verandering van toen naar nu." },
-      production: { prompt: "Write 3-4 sentences introducing your background and current routine.", outputs: ["ik", "woon"], hint: "Link past and present clearly." },
-      transfer: { prompt: "Write a short self-introduction for a class forum in a friendly but complete tone.", outputs: ["ik", "werk", "woon"], hint: "Keep the tone friendly but include where you live and what you do.", requiredTerms: ["eerst...maar nu", "woon", "werk"] },
+      production: { prompt: "Schrijf 3 à 4 zinnen over waar je vandaan komt en hoe je leven nu is.", outputs: ["ik", "woon"], hint: "Verbind vroeger en nu duidelijk." },
+      transfer: { prompt: "Schrijf een korte, vriendelijke voorstelling van jezelf voor het forum van je cursus.", outputs: ["ik", "werk", "woon"], hint: "Blijf vriendelijk, en vertel waar je woont en wat je doet.", requiredTerms: ["eerst...maar nu", "woon", "werk"] },
       reflection: { prompt: "Wat vond je moeilijk in deze les? Schrijf één zin in het Nederlands.", outputs: [""] }
     }
   },
@@ -319,7 +340,7 @@ const chapterSeed: LessonSeed[] = [
       retrieval: { prompt: "Hoe zeg je 'mother', 'father', 'brother' en 'sister' in het Nederlands? Schrijf alle vier.", outputs: ["moeder", "vader", "broer", "zus"], hint: "Vier familiewoorden." },
       input: {
         prompt: "Hoeveel broers en zussen heeft Jana?",
-        outputs: ["één broer", "twee zussen", "broer en twee zussen"],
+        outputs: ["één broer en twee zussen", "een broer en twee zussen", "drie"],
         passageType: "email",
         passageMeta: { from: "Jana Kovač", to: "klas@taleninstituut.nl", subject: "Mijn familie" },
         passageText: "Hallo klas,\n\nIk wil jullie vertellen over mijn familie. Ik heb één broer en twee zussen. Mijn broer woont in Praag, maar mijn zussen wonen hier in Nederland. Mijn moeder en vader wonen nog in Tsjechië.\n\nGroetjes,\nJana"
@@ -357,7 +378,7 @@ const chapterSeed: LessonSeed[] = [
         passageText: "Lena: Hoe is je nieuwe appartement?\nBas: Super! Er zijn drie kamers en een kleine tuin.\nLena: Heb je een keuken met ramen?\nBas: Ja, de keuken is groot. Maar er is geen balkon helaas.\nLena: Dat is jammer. Toch fijn!"
       },
       comprehension_task: { prompt: "Hoeveel kamers heeft Bas' appartement?", outputs: ["drie", "drie kamers"], hint: "Denk aan wat Bas beschreef over zijn nieuwe appartement." },
-      noticing: { prompt: "Welke twee constructies gebruikt Bas om te beschrijven wat er is en wat er niet is? Schrijf ze op.", outputs: ["er zijn", "er is geen", "er is"], hint: "Een positieve en een negatieve constructie." },
+      noticing: { prompt: "Welke twee constructies gebruikt Bas om te beschrijven wat er is en wat er niet is? Schrijf ze op.", outputs: ["er zijn", "er is geen"], hint: "Een positieve en een negatieve constructie." },
       focus_on_form: { prompt: "Vul de werkwoorden in: 'In mijn kamer ___ een bureau. Er ___ twee ramen.' Schrijf beide antwoorden: is, zijn.", outputs: ["is", "zijn"], hint: "Enkelvoud → is. Meervoud → zijn." },
       controlled_practice: { prompt: "Beschrijf twee dingen in jouw kamer met 'er is' of 'er zijn'.", outputs: ["er is", "er zijn"], hint: "Schrijf twee losse zinnen." },
       production: { prompt: "Schrijf 3–4 zinnen over jouw huis of kamer. Gebruik er is, er zijn en er is geen.", outputs: ["er is", "er zijn", "kamer"], hint: "Beschrijf wat er wel en niet is." },
@@ -380,7 +401,7 @@ const chapterSeed: LessonSeed[] = [
       retrieval: { prompt: "Recall the three Dutch modal verbs: kunnen, moeten, willen. Translate: 'I can cycle. She must work. He wants to eat.'", outputs: ["ik kan fietsen", "zij moet werken", "hij wil eten"], hint: "Drie modale werkwoorden: kunnen / moeten / willen + infinitief aan het eind." },
       input: {
         prompt: "Wat kan Roos doen op vrijdag?",
-        outputs: ["werken", "vrijdag thuiswerken", "thuis werken"],
+        outputs: ["gewoon werken", "weer gewoon werken", "werken", "op kantoor werken"],
         passageType: "email",
         passageMeta: { from: "Roos Janssen", to: "team@bedrijf.nl", subject: "Mijn week" },
         passageText: "Hallo team,\n\nIk kan deze week niet altijd op kantoor zijn. Maandag moet ik naar de dokter. Dinsdag en woensdag kan ik werken op kantoor. Donderdag wil ik thuiswerken. Vrijdag kan ik weer gewoon werken.\n\nTot snel,\nRoos"
@@ -408,8 +429,8 @@ const chapterSeed: LessonSeed[] = [
     prompts: {
       retrieval: { prompt: "Schrijf: 'Gisteren + ik + werken' als een correcte Nederlandse zin.", outputs: ["Gisteren werkte ik", "Gisteren heb ik gewerkt"], hint: "Het werkwoord komt vóór het onderwerp na een tijdswoord." },
       input: {
-        prompt: "Wat doet Mehmet elke ochtend als eerste?",
-        outputs: ["ontbijt", "hij ontbijt", "koffie"],
+        prompt: "Wat doet de schrijver elke ochtend als eerste?",
+        outputs: ["ontbijt", "ontbijten", "hij ontbijt", "ontbijten om zeven uur"],
         passageType: "social_post",
         passageMeta: { author: "Mehmet Yilmaz" },
         passageText: "Elke ochtend ontbijt ik om zeven uur. Daarna ga ik met de fiets naar mijn werk. Op maandag heeft mijn team een vergadering. Soms werkt mijn collega thuis, maar dan bellen we."
@@ -442,7 +463,7 @@ const chapterSeed: LessonSeed[] = [
         passageType: "chat",
         passageText: "Tom: Wat heb jij dit weekend gedaan?\nRoos: Ik heb veel gedaan! Zaterdag heb ik met vrienden gegeten, en daarna hebben we een film gekeken.\nTom: Leuk! Heb je ook gewinkeld?\nRoos: Ja, ik heb nieuwe schoenen gekocht. En jij?\nTom: Ik heb thuis gewerkt... saai."
       },
-      comprehension_task: { prompt: "Wat heeft Tom dit weekend gedaan?", outputs: ["thuis gewerkt", "gewerkt", "saai"], hint: "Denk aan wat Tom zei over zijn eigen weekend." },
+      comprehension_task: { prompt: "Wat heeft Tom dit weekend gedaan?", outputs: ["thuis gewerkt", "gewerkt", "hij heeft thuis gewerkt"], hint: "Denk aan wat Tom zei over zijn eigen weekend." },
       noticing: { prompt: "Welk hulpwerkwoord wordt in alle perfectumzinnen in de chat gebruikt?", outputs: ["heb", "hebben"], hint: "Kijk naar het hulpwerkwoord, niet het deelwoord." },
       focus_on_form: { prompt: "Maak het voltooid deelwoord: werken → ___, kopen → ___, kijken → ___", outputs: ["gewerkt", "gekocht", "gekeken"], hint: "Ge- + stam + -t of -d" },
       controlled_practice: { prompt: "Schrijf: 'Gisteren ___ ik brood ___.' (kopen)", outputs: ["heb", "gekocht"], hint: "Heb + voltooid deelwoord aan het eind." },
@@ -492,10 +513,10 @@ const chapterSeed: LessonSeed[] = [
     grammarPatternIds: ["gp-hebben-perfect", "gp-perfect-zijn"],
     stretchPreview: true,
     prompts: {
-      retrieval: { prompt: "Schrijf één zin in de perfectum over iets dat iemand anders heeft gedaan. Gebruik 'hij heeft' of 'zij is'.", outputs: ["hij heeft", "zij is", "heeft", "is"], hint: "Derde persoon + perfectum." },
+      retrieval: { prompt: "Schrijf één zin in het perfectum over iets dat iemand anders heeft gedaan. Gebruik 'hij heeft' of 'zij is'.", outputs: ["hij heeft", "zij is", "heeft", "is"], hint: "Derde persoon + perfectum." },
       input: {
-        prompt: "Waar is Amara naartoe gegaan voor haar werk?",
-        outputs: ["Utrecht", "Utrecht verhuisd", "naar Utrecht"],
+        prompt: "Waar werkt Amara?",
+        outputs: ["in Utrecht", "Utrecht"],
         passageType: "article",
         passageMeta: { title: "Amara's eerste jaar in Nederland" },
         passageText: "Amara Diallo kwam vijf jaar geleden uit Senegal naar Nederland. In het begin was alles moeilijk: de taal, het weer en de cultuur. Maar Amara leerde snel Nederlands en maakte nieuwe vrienden op haar werk in Utrecht. Nu voelt ze zich thuis in Nederland en heeft ze een appartement met een tuin."
@@ -504,7 +525,7 @@ const chapterSeed: LessonSeed[] = [
       noticing: { prompt: "Welke tijduitdrukking laat zien hoe lang Amara al in Nederland woont?", outputs: ["vijf jaar geleden", "vijf jaar"], hint: "Kijk naar de eerste zin." },
       focus_on_form: { prompt: "Herschrijf de informatie als indirecte rede: 'Amara zegt dat ze...' (gebruik twee dingen uit de tekst)", outputs: ["amara zegt dat ze", "dat ze"], hint: "Amara zegt dat ze + volledige bijzin met werkwoord achteraan." },
       controlled_practice: { prompt: "Vul het profiel in voor Amara:\nNaam: ___\nHerkomst: ___\nWoonplaats nu: ___\nWoningtype: ___", outputs: ["Amara", "Senegal", "Utrecht", "een appartement met een tuin"], hint: "Gebruik de tekst als bron." },
-      production: { prompt: "Je vriend kent Amara nog niet. Schrijf hem/haar 3–4 zinnen in het Nederlands over Amara. Gebruik eigen woorden.", outputs: ["amara", "is", "heeft", "woont"], hint: "Gebruik de perfectum en de derde persoon." },
+      production: { prompt: "Je vriend kent Amara nog niet. Schrijf hem/haar 3–4 zinnen in het Nederlands over Amara. Gebruik eigen woorden.", outputs: ["amara", "is", "heeft", "woont"], hint: "Gebruik het perfectum en de derde persoon." },
       transfer: { prompt: "Schrijf nu een formeel kort profiel van Amara voor een inschrijvingsformulier (3–4 zinnen).", outputs: ["mevrouw", "is", "afkomstig", "woont"], hint: "Formeel register: mevrouw Diallo, is afkomstig uit, woont in...", requiredTerms: ["mevrouw", "is afkomstig", "woont"] },
       reflection: { prompt: "Wat vind je moeilijker: jouw eigen verhaal of het verhaal van iemand anders vertellen? Schrijf één zin.", outputs: [""] }
     }
@@ -583,7 +604,7 @@ const chapterSeed: LessonSeed[] = [
         }
       },
       controlled_practice: { prompt: "Herschrijf deze informele zin formeel: 'Hey, stuur me de info!'", outputs: ["zou u mij de informatie kunnen sturen", "kunt u de informatie sturen", "zou u de informatie willen sturen", "kunt u mij de informatie sturen", "zou u", "kunt u"], hint: "Gebruik 'zou u' of 'kunt u', en vervang 'info' door 'informatie'." },
-      production: { prompt: "Spreek of schrijf een formele e-mail aan een instelling over één vraag of probleem. Gebruik u, geachte en een formele afsluiting.", outputs: ["u", "geachte", "vriendelijke groet", "zou u", "kunt u"], hint: "Drie onderdelen: aanhef, vraag/probleem, afsluiting." },
+      production: { prompt: "Spreek of schrijf een formele e-mail aan een instelling over één vraag of probleem. Gebruik 'u', 'geachte' en een formele afsluiting.", outputs: ["u", "geachte", "vriendelijke groet", "zou u", "kunt u"], hint: "Drie onderdelen: aanhef, vraag/probleem, afsluiting." },
       transfer: { prompt: "Spreek of schrijf nu hetzelfde verzoek als een informeel bericht aan een vriend.", outputs: ["hey", "hoi", "kun je", "tuurlijk", "stuur", "help"], hint: "Informeel: korter, directer, geen formele afsluiting.", requiredTerms: ["hey", "kun je"] },
       reflection: { prompt: "Wanneer gebruik je 'u' en wanneer 'jij'? Schrijf een vuistregel in één zin.", outputs: [""] }
     }
@@ -608,7 +629,7 @@ const chapterSeed: LessonSeed[] = [
         passageMeta: { author: "Ravi Sharma" },
         passageText: "Ik vind dat Nederlandse winkels te vroeg sluiten. Volgens mij is dit slecht voor mensen die werken tot 18:00. Naar mijn mening zouden de winkels minstens tot 21:00 open moeten zijn.\nWat denken jullie? #Nederland #winkeltijden\n[38 reacties · 91 likes]"
       },
-      comprehension_task: { prompt: "Welk concreet tijdstip stelt Ravi voor als oplossing? Schrijf zijn voorstel op.", outputs: ["tot 21:00", "minstens tot 21:00", "21 uur", "langer open"], hint: "Denk aan het tijdstip dat Ravi als ideale sluitingstijd noemde." },
+      comprehension_task: { prompt: "Welk concreet tijdstip stelt Ravi voor als oplossing? Schrijf zijn voorstel op.", outputs: ["tot 21:00", "minstens tot 21:00", "21 uur", "tot negen uur 's avonds"], hint: "Denk aan het tijdstip dat Ravi als ideale sluitingstijd noemde." },
       noticing: {
         prompt: "Lees de post opnieuw. Tik elke uitdrukking aan waarmee Ravi zijn mening introduceert.",
         outputs: ["ik vind dat", "volgens mij", "naar mijn mening"],
@@ -638,13 +659,13 @@ const chapterSeed: LessonSeed[] = [
     grammarPatternIds: ["gp-hebben-perfect", "gp-perfect-zijn"],
     stretchPreview: true,
     prompts: {
-      retrieval: { prompt: "Schrijf één zin in de perfectum over iets dat je hebt gedaan voor jouw werk of studie.", outputs: ["heb", "ben", "gewerkt", "gestudeerd", "afgestudeerd"], hint: "Gebruik hebben of zijn + voltooid deelwoord." },
+      retrieval: { prompt: "Schrijf één zin in het perfectum over iets dat je hebt gedaan voor jouw werk of studie.", outputs: ["heb", "ben", "gewerkt", "gestudeerd", "afgestudeerd"], hint: "Gebruik hebben of zijn + voltooid deelwoord." },
       input: {
         prompt: "Wat doet Mehmet op dit moment naast zijn werk?",
         outputs: ["opleiding", "data-analyse", "extra opleiding volgen"],
         passageType: "social_post",
         passageMeta: { author: "Mehmet Yilmaz via LinkedIn" },
-        passageText: "Ik ben werkzaam als software-ontwikkelaar bij een bedrijf in Utrecht. Ik heb in 2019 afgestudeerd aan de TU Delft in Informatica. Daarvoor heb ik twee jaar stage gelopen bij een startup in Amsterdam. Op dit moment volg ik een extra opleiding in data-analyse, omdat ik mijn carrière wil uitbreiden."
+        passageText: "Ik ben werkzaam als software-ontwikkelaar bij een bedrijf in Utrecht. Ik ben in 2019 afgestudeerd aan de TU Delft in Informatica. Daarvoor heb ik twee jaar stage gelopen bij een startup in Amsterdam. Op dit moment volg ik een extra opleiding in data-analyse, omdat ik mijn carrière wil uitbreiden."
       },
       comprehension_task: { prompt: "Waar heeft Mehmet gestudeerd en wanneer is hij afgestudeerd?", outputs: ["TU Delft", "2019", "in 2019", "informatica", "delft"], hint: "Denk aan de universiteit en het jaar dat Mehmet noemde." },
       noticing: {
@@ -658,8 +679,8 @@ const chapterSeed: LessonSeed[] = [
         }
       },
       focus_on_form: { prompt: "Gebruik 'werkzaam als' in een zin over jezelf of iemand die je kent.", outputs: ["werkzaam als", "ik ben werkzaam als"], hint: "Ik ben werkzaam als + functietitel." },
-      controlled_practice: { prompt: "Vul in: 'Ik ___ in 2021 ___ aan de Hogeschool.' (afstuderen, perfectum met zijn)", outputs: ["ben", "afgestudeerd"], hint: "Afstuderen gebruikt zijn in de perfectum." },
-      production: { prompt: "Schrijf 3–4 zinnen over jouw werk- of studiegeschiedenis. Gebruik chronologische tijduitdrukkingen en de perfectum.", outputs: ["heb", "ben", "eerst", "daarna", "nu", "op dit moment"], hint: "Van vroeger naar nu: eerst..., daarna..., nu..." },
+      controlled_practice: { prompt: "Vul in: 'Mijn zus ___ in 2021 ___ aan de Hogeschool.' (afstuderen, perfectum)", outputs: ["is", "afgestudeerd"], hint: "Afstuderen gaat met zijn. Bij 'mijn zus' hoort 'is'.", tutorNote: "Afstuderen takes zijn, not hebben: Mijn zus is in 2021 afgestudeerd." },
+      production: { prompt: "Schrijf 3–4 zinnen over jouw werk- of studiegeschiedenis. Gebruik chronologische tijduitdrukkingen en het perfectum.", outputs: ["heb", "ben", "eerst", "daarna", "nu", "op dit moment"], hint: "Van vroeger naar nu: eerst..., daarna..., nu..." },
       transfer: { prompt: "Schrijf een korte LinkedIn-bio voor jezelf of een fictief persoon (4–5 zinnen). Gebruik werkzaam als en chronologische uitdrukkingen.", outputs: ["werkzaam als", "afgestudeerd", "op dit moment", "daarvoor"], hint: "Professioneel maar niet te formeel.", requiredTerms: ["werkzaam als", "daarvoor", "op dit moment"] },
       reflection: { prompt: "Welk onderdeel van je professionele verhaal is het moeilijkst in het Nederlands? Schrijf één zin.", outputs: [""] }
     }
@@ -672,22 +693,22 @@ const chapterSeed: LessonSeed[] = [
     chapterLabel: "B1 Chapter 1",
     targetSkills: ["reading", "writing", "speaking"],
     prerequisiteTags: ["identity", "past-events"],
-    itemIds: ["item-opgroeien", "item-ik-woon"],
+    itemIds: ["item-opgroeien", "item-thuis-voelen"],
     grammarPatternIds: ["gp-perfect-zijn", "gp-connectors"],
     stretchPreview: true,
     prompts: {
-      retrieval: { prompt: "Schrijf: 'Ik ben in [stad/land] opgegroeid.' Gebruik jouw eigen informatie.", outputs: ["opgegroeid", "ben opgegroeid"], hint: "Opgroeien gebruikt zijn in de perfectum." },
+      retrieval: { prompt: "Schrijf: 'Ik ben in [stad/land] opgegroeid.' Gebruik jouw eigen informatie.", outputs: ["opgegroeid", "ben opgegroeid"], hint: "Opgroeien gebruikt zijn in het perfectum." },
       input: {
         prompt: "Waar is Nilufar opgegroeid en waar woont ze nu?",
         outputs: ["Oezbekistan", "Gent", "België"],
         passageType: "article",
-        passageMeta: { title: "Meerdere thuis" },
+        passageMeta: { title: "Meerdere thuizen" },
         passageText: "Voor veel mensen is 'thuis' niet één plek. Nilufar Rashidova is opgegroeid in Oezbekistan, maar woont al tien jaar in Gent, België. \"Mijn roots zijn in Tasjkent, maar ik voel me hier ook thuis,\" zegt ze. \"Je kunt meerdere thuizen hebben.\" Haar kinderen zijn opgegroeid in België en spreken zowel Oezbeeks als Nederlands. Nilufar vindt dat tweetaligheid een rijkdom is."
       },
-      comprehension_task: { prompt: "Wat is Nilufar's standpunt over het hebben van meerdere thuizen? Schrijf haar standpunt in jouw eigen woorden.", outputs: ["meerdere thuizen", "twee thuizen", "meer dan één plek", "rijkdom", "tweetaligheid", "meerdere"], hint: "Denk aan wat Nilufar zei over haar gevoel thuis en over haar kinderen." },
-      noticing: { prompt: "Welk verbindingswoord gebruikt Nilufar om twee plaatsen te combineren, en wat is de functie van dat woord in die zin?", outputs: ["maar", "tegenstelling"], hint: "Het woord staat tussen twee zinnen. Wat verwacht je normaal na dit woord?" },
+      comprehension_task: { prompt: "Wat is Nilufars standpunt over het hebben van meerdere thuizen? Schrijf haar standpunt in jouw eigen woorden.", outputs: ["meerdere thuizen", "twee thuizen", "meer dan één plek", "op twee plekken thuis"], hint: "Denk aan wat Nilufar zei over haar gevoel thuis en over haar kinderen." },
+      noticing: { prompt: "Welk verbindingswoord gebruikt Nilufar om twee plaatsen te combineren, en wat is de functie van dat woord in die zin?", outputs: ["maar", "tegenstelling", "contrast"], hint: "Het woord staat tussen twee zinnen. Wat verwacht je normaal na dit woord?" },
       focus_on_form: { prompt: "Gebruik 'opgegroeid' in een zin met een plaatsaanduiding: 'Ik ben in [stad/land] opgegroeid.'", outputs: ["opgegroeid", "ben opgegroeid"], hint: "Perfectum: zijn + opgegroeid." },
-      controlled_practice: { prompt: "Vul in: 'Haar kinderen zijn ___ in België.' (opgroeien, perfectum)", outputs: ["opgegroeid"], hint: "Zijn + opgegroeid." },
+      controlled_practice: { prompt: "Vul in: 'Ik ben ___ in Rotterdam, maar nu woon ik in Gent.' (opgroeien)", outputs: ["opgegroeid"], hint: "Opgroeien gaat met zijn: ik ben …" },
       production: { prompt: "Schrijf 3–4 zinnen over jouw afkomst en waar je je thuis voelt. Gebruik 'opgegroeid' en 'ik voel me thuis in'.", outputs: ["opgegroeid", "thuis", "voel me", "maar"], hint: "Verbind verleden met heden; gebruik maar of toch." },
       transfer: { prompt: "Schrijf een kort portret van iemand die je kent of een fictief persoon die ergens anders is opgegroeid dan waar hij/zij nu woont.", outputs: ["opgegroeid in", "woont nu in", "thuis", "maar"], hint: "Derde persoon: is opgegroeid in, woont nu in, voelt zich...", requiredTerms: ["opgegroeid", "woont nu", "maar"] },
       reflection: { prompt: "Wat betekent 'thuis' voor jou? Schrijf één zin in het Nederlands.", outputs: [""] }
@@ -708,11 +729,11 @@ const chapterSeed: LessonSeed[] = [
       retrieval: { prompt: "Hoe zeg je 'I plan to...' in het Nederlands? Schrijf de constructie volledig.", outputs: ["ik ben van plan om te", "van plan om te"], hint: "Ik ben van plan om te + infinitief." },
       input: {
         prompt: "Wat wil Marta eerst doen en wat daarna?",
-        outputs: ["ervaring opdoen", "winkel openen", "eigen bedrijf starten"],
+        outputs: ["ervaring opdoen", "twee jaar ervaring opdoen", "een winkel openen", "eerst ervaring opdoen, daarna een winkel openen"],
         passageType: "chat",
-        passageText: "Yaw: Wat zijn je plannen voor de komende jaren?\nMarta: Ik ben van plan om een eigen bedrijf te starten. Eerst wil ik nog twee jaar ervaring opdoen.\nYaw: Wauw! En daarna?\nMarta: Dan hoop ik een kleine winkel te openen. Ik droom ervan om mijn eigen baas te zijn.\nYaw: Klinkt geweldig. Ik plan om een master te doen en daarna te emigreren.\nMarta: Naar welk land?\nYaw: Canada of Nieuw-Zeeland misschien. We zien wel!"
+        passageText: "Yaw: Wat zijn je plannen voor de komende jaren?\nMarta: Ik ben van plan om een eigen bedrijf te starten. Eerst wil ik nog twee jaar ervaring opdoen.\nYaw: Wauw! En daarna?\nMarta: Dan hoop ik een kleine winkel te openen. Ik droom ervan om mijn eigen baas te zijn.\nYaw: Klinkt geweldig. Ik wil een master doen en daarna emigreren.\nMarta: Naar welk land?\nYaw: Canada of Nieuw-Zeeland misschien. We zien wel!"
       },
-      comprehension_task: { prompt: "Wat zijn Yaw's plannen voor de toekomst?", outputs: ["master", "emigreren", "Canada", "Nieuw-Zeeland"], hint: "Denk aan wat Yaw vertelde over zijn eigen plannen." },
+      comprehension_task: { prompt: "Wat zijn Yaws plannen voor de toekomst?", outputs: ["master", "emigreren", "Canada", "Nieuw-Zeeland"], hint: "Denk aan wat Yaw vertelde over zijn eigen plannen." },
       noticing: {
         prompt: "Lees het gesprek opnieuw. Tik de uitdrukkingen aan waarmee Marta en Yaw plannen en dromen uitdrukken — niet varianten van 'gaan' of 'willen'.",
         outputs: ["van plan om", "hoop ik", "droom ervan", "plan om"],
@@ -724,10 +745,10 @@ const chapterSeed: LessonSeed[] = [
         }
       },
       focus_on_form: { prompt: "Schrijf een volledige zin met 'ik ben van plan om te + infinitief' over jouw plan voor volgend jaar.", outputs: ["van plan om", "te"], hint: "Ik ben van plan om [activiteit] te [verb-infinitief]." },
-      controlled_practice: { prompt: "Vul in: 'Ik ___ van ___ om dit jaar een cursus te volgen.' Gebruik de werkwoorden die passen bij 'ik ben van plan'.", outputs: ["ben", "plan"], hint: "Ik ben van plan om..." },
+      controlled_practice: { prompt: "Vul in: 'Wij ___ van ___ om volgend jaar te verhuizen.'", outputs: ["zijn", "plan"], hint: "Van plan zijn om … te: bij 'wij' hoort 'zijn'.", tutorNote: "Wij zijn van plan om volgend jaar te verhuizen. The chunk is van plan zijn om … te; the verb zijn agrees with wij." },
       production: { prompt: "Schrijf 3–4 zinnen over jouw plannen voor de komende twee jaar. Gebruik minstens twee toekomstuitdrukkingen.", outputs: ["van plan", "hoop", "wil", "ga"], hint: "Gebruik: van plan om, ik hoop te, daarna wil ik..." },
       transfer: { prompt: "Schrijf een kort forumbericht over jouw grootste ambitie en de stappen daarheen (4–5 zinnen).", outputs: ["van plan", "hoop", "eerst", "daarna", "uiteindelijk"], hint: "Chronologisch: eerst..., daarna..., uiteindelijk hoop ik...", requiredTerms: ["van plan", "daarna", "uiteindelijk"] },
-      reflection: { prompt: "Schrijf één ambitie met 'Ik hoop ooit om...' die echt voor jou geldt.", outputs: [""] }
+      reflection: { prompt: "Schrijf één ambitie met 'Ik hoop ooit … te …' die echt voor jou geldt.", outputs: [""] }
     }
   },
   {
@@ -738,11 +759,11 @@ const chapterSeed: LessonSeed[] = [
     chapterLabel: "B1 Chapter 1",
     targetSkills: ["reading", "writing"],
     prerequisiteTags: ["identity", "past-events"],
-    itemIds: ["item-werkzaam", "item-opgroeien", "item-ik-woon"],
+    itemIds: ["item-werkzaam", "item-opgroeien", "item-zegt-dat"],
     grammarPatternIds: ["gp-mediation-relay", "gp-connectors"],
     stretchPreview: true,
     prompts: {
-      retrieval: { prompt: "Recall the professional description phrase 'werkzaam als'. Write: '[Naam] is werkzaam als ___.'", outputs: ["werkzaam als", "is leraar", "is werkzaam"], hint: "Gebruik de professionele chunk: is werkzaam als + beroep." },
+      retrieval: { prompt: "Vul in: 'Thomas is werkzaam als ___.' Kies een beroep.", outputs: ["werkzaam als", "is leraar", "is werkzaam"], hint: "Gebruik de professionele chunk: is werkzaam als + beroep." },
       input: {
         prompt: "Wat heeft Thomas gedaan na zijn studie in Amsterdam?",
         outputs: ["Parijs", "taalassistent", "twee jaar in Parijs"],
@@ -753,25 +774,25 @@ const chapterSeed: LessonSeed[] = [
       comprehension_task: { prompt: "Wat heeft Thomas gedaan na zijn studie?", outputs: ["Parijs", "taalassistent", "twee jaar in Parijs gewerkt"], hint: "Denk aan wat Thomas deed tussen zijn studie en zijn terugkeer naar Nederland." },
       noticing: {
         prompt: "Lees het portret opnieuw. Tik de uitdrukkingen aan die Thomas' verhaal chronologisch structureren.",
-        outputs: ["na zijn studie", "terug in nederland", "begon hij"],
+        outputs: ["na zijn studie", "terug in nederland"],
         hint: "Twee van de uitdrukkingen markeren overgangen tussen levensfasen.",
         tapSoundMatch: {
           soundCueLabel: "chronologische uitdrukking",
-          displayTokens: ["na zijn studie", "heeft hij gewerkt", "terug in Nederland", "in die tijd", "kort daarna", "begon hij les"],
-          correctTokens: ["na zijn studie", "terug in Nederland", "begon hij les"]
+          displayTokens: ["na zijn studie", "heeft hij gewerkt", "terug in Nederland", "in die tijd", "kort daarna", "daarvoor"],
+          correctTokens: ["na zijn studie", "terug in Nederland"]
         }
       },
       focus_on_form: { prompt: "Herschrijf in indirecte rede: 'Ik help mensen.' → 'Thomas zegt dat hij...'", outputs: ["thomas zegt dat hij mensen helpt", "dat hij mensen helpt", "dat hij helpt"], hint: "Indirecte rede: dat hij + werkwoord achteraan in de bijzin." },
-      controlled_practice: { prompt: "Thomas werkt nu in Leiden. Schrijf de perfectum-zin die beschrijft wat hij deed vóór hij in Nederland lesgaf.", outputs: ["twee jaar in parijs gewerkt", "heeft twee jaar in parijs gewerkt", "parijs", "taalassistent", "hij heeft in parijs gewerkt"], hint: "Perfectum: hij heeft ... gewerkt als ..." },
+      controlled_practice: { prompt: "Thomas werkt nu in Leiden. Schrijf de perfectumzin die beschrijft wat hij deed vóór hij in Nederland lesgaf.", outputs: ["twee jaar in parijs gewerkt", "heeft twee jaar in parijs gewerkt", "parijs", "taalassistent", "hij heeft in parijs gewerkt"], hint: "Perfectum: hij heeft ... gewerkt als ..." },
       production: { prompt: "Je vriend wil Thomas inhuren als privéleraar. Schrijf hem 3–4 zinnen over Thomas in eigen woorden. Gebruik ook indirecte rede ('hij zegt dat').", outputs: ["is", "heeft", "hij", "zegt dat"], hint: "Relay: derde persoon, eigen woorden, indirecte rede." },
-      transfer: { prompt: "Schrijf nu een formeel CV-samenvatting voor Thomas (3–4 zinnen), alsof je zijn agent bent.", outputs: ["de heer de graaf", "is werkzaam", "heeft gestudeerd", "werkte"], hint: "Formeel: de heer [achternaam], is werkzaam als, heeft in [jaar] gestudeerd...", requiredTerms: ["de heer", "is werkzaam", "heeft gestudeerd"] },
+      transfer: { prompt: "Schrijf nu een formele cv-samenvatting voor Thomas (3–4 zinnen), alsof je zijn agent bent.", outputs: ["de heer de graaf", "is werkzaam", "heeft gestudeerd", "werkte"], hint: "Formeel: de heer [achternaam], is werkzaam als, heeft in [jaar] gestudeerd...", requiredTerms: ["de heer", "is werkzaam", "heeft...gestudeerd"] },
       reflection: { prompt: "Wat vind je moeilijker: jouw eigen verhaal of het verhaal van iemand anders vertellen? Schrijf één zin.", outputs: [""] }
     }
   },
   {
     id: "lesson-b1-ipa",
     sectionId: "b1-ch-1",
-    title: "IPA: Persoonlijke identiteit en levensverhaal",
+    title: "Eindopdracht: persoonlijke identiteit en levensverhaal",
     cefrBand: "B1 Bridge",
     chapterLabel: "B1 Chapter 1",
     targetSkills: ["reading", "writing", "speaking"],
@@ -780,7 +801,7 @@ const chapterSeed: LessonSeed[] = [
     grammarPatternIds: ["gp-perfect-zijn", "gp-hebben-perfect", "gp-connectors", "gp-opinion-b1"],
     stretchPreview: true,
     prompts: {
-      retrieval: { prompt: "Recall: hoe zeg je in het Nederlands 'I live in [city]', 'I work as [job]', en 'I love [hobby]'? Schrijf één zin die deze drie structuren combineert.", outputs: ["werk als", "woon in", "hou van", "ben van plan"], hint: "Drie elementen: wonen in + werken als + hou van of ben van plan." },
+      retrieval: { prompt: "Recall: hoe zeg je in het Nederlands 'I live in [city]', 'I work as [job]', en 'I love [hobby]'? Schrijf één zin die deze drie structuren combineert.", outputs: ["werk als", "woon in", "hou van", "ben van plan"], hint: "Drie elementen: ik woon in + ik werk als + ik hou van." },
       input: {
         prompt: "Wat maakt Nina bijzonder naast haar werk? Noem twee dingen.",
         outputs: ["les aan vluchtelingen", "keramiek", "23 landen", "reizen"],
@@ -789,11 +810,11 @@ const chapterSeed: LessonSeed[] = [
         passageText: "Mijn naam is Nina Kowalski. Ik kom oorspronkelijk uit Polen, maar ik woon al vijf jaar in Rotterdam. Ik werk als grafisch ontwerper bij een reclamebureau. In mijn vrije tijd geef ik les aan vluchtelingen en volg ik een cursus keramiek. Ik ben dol op reizen en heb al 23 landen bezocht. Mijn droom is om ooit een eigen studio te beginnen."
       },
       comprehension_task: { prompt: "Wat is Nina's droom voor de toekomst?", outputs: ["eigen studio", "studio beginnen", "studio"], hint: "Denk aan wat Nina schreef over haar toekomstdroom." },
-      noticing: { prompt: "Hoe drukt Nina haar droom uit? Welke grammaticale constructie gebruikt ze — noteer de uitdrukking en het werkwoord dat erachteraan komt.", outputs: ["mijn droom is om", "te"], hint: "Kijk naar de laatste zin van Nina's tekst. Welk werkwoord staat er na 'om ... te'?" },
-      focus_on_form: { prompt: "Gebruik 'dol op zijn' in een zin over jezelf: 'Ik ben dol op ___'", outputs: ["ben dol op", "dol op"], hint: "Ik ben dol op + zelfstandig naamwoord of gerundium (e.g. reizen, muziek, koken)." },
-      controlled_practice: { prompt: "Schrijf één zin over Nina's afkomst met 'oorspronkelijk'.", outputs: ["oorspronkelijk uit Polen", "komt oorspronkelijk uit", "oorspronkelijk"], hint: "Je hoeft de zin niet te beginnen met 'Nina' — schrijf op jouw manier." },
-      production: { prompt: "Interpersoonlijk: schrijf een reactie op Nina's introductie. Stel haar twee vragen en vertel één ding over jezelf (4–5 zinnen).", outputs: ["ik", "vraag", "vind je", "ook"], hint: "Stel twee echte vragen; deel iets persoonlijks." },
-      transfer: { prompt: "Presentationeel: schrijf jouw eigen introductie voor de klassenwebsite (5–6 zinnen). Gebruik de structuur van Nina's tekst: herkomst → werk/studie → hobby's → droom.", outputs: ["ik woon", "ik werk", "mijn droom", "ik ben dol op"], hint: "Vier elementen: herkomst, werk/studie, hobby's, toekomst.", requiredTerms: ["ik woon", "ik werk", "ik ben dol op", "mijn droom"] },
+      noticing: { prompt: "Hoe drukt Nina haar droom uit? Welke grammaticale constructie gebruikt ze — noteer de uitdrukking en het werkwoord dat erachteraan komt.", outputs: ["mijn droom is om", "beginnen", "te beginnen", "om ... te beginnen"], hint: "Kijk naar de laatste zin van Nina's tekst. Welk werkwoord staat er na 'om ... te'?" },
+      focus_on_form: { prompt: "Gebruik 'dol op zijn' in een zin over jezelf: 'Ik ben dol op ___'", outputs: ["ben dol op", "dol op"], hint: "Ik ben dol op + zelfstandig naamwoord of infinitief (bijvoorbeeld reizen, muziek, koken)." },
+      controlled_practice: { prompt: "Schrijf één zin over Nina's afkomst met 'oorspronkelijk'.", outputs: ["oorspronkelijk uit Polen", "komt oorspronkelijk uit", "oorspronkelijk"], hint: "Je hoeft de zin niet te beginnen met 'Nina' — schrijf op jouw manier.", tutorNote: "Origin from a country or city takes uit: Nina komt (oorspronkelijk) uit Polen. Komt van Polen is wrong here: van is not used for countries or cities of origin. This step practises komt oorspronkelijk uit, so van instead of uit means a retry." },
+      production: { prompt: "Schrijf een reactie op Nina's introductie. Stel haar twee vragen en vertel één ding over jezelf (4–5 zinnen).", outputs: ["ik", "vraag", "vind je", "ook"], hint: "Stel twee echte vragen; deel iets persoonlijks." },
+      transfer: { prompt: "Schrijf jouw eigen introductie voor de klassenwebsite (5–6 zinnen). Gebruik de structuur van Nina's tekst: herkomst → werk/studie → hobby's → droom.", outputs: ["ik woon", "ik werk", "mijn droom", "ik ben dol op"], hint: "Vier elementen: herkomst, werk/studie, hobby's, toekomst.", requiredTerms: ["ik woon", "ik werk", "ik ben dol op", "mijn droom"] },
       reflection: { prompt: "Beoordeel jezelf: hoe goed kan ik mezelf voorstellen in het Nederlands? Schrijf één zin.", outputs: [""] }
     }
   }
@@ -823,6 +844,11 @@ type B1PassageEntry = {
   focusOutputs: string[];
   practicePrompt: string;
   practiceOutputs: string[];
+  /** Per-chapter overrides, set once a chapter has been reviewed. */
+  itemIds?: string[];
+  grammarPatternIds?: string[];
+  hints?: Partial<Record<"retrieval" | "comprehension" | "noticing" | "focus" | "practice", string>>;
+  practiceTutorNote?: string;
 };
 
 const b1PassageMap: Record<string, B1PassageEntry> = {
@@ -832,8 +858,8 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     passageText: "Dag Loes,\n\nIk wil je informeren over mijn schema voor volgende week. Maandag en dinsdag werk ik op kantoor, maar woensdag werk ik thuis vanwege een afspraak bij de tandarts. Donderdag en vrijdag ben ik er gewoon.\n\nAls je vragen hebt, hoor ik het graag.\n\nMet vriendelijke groet,\nAhmed",
     prompt: "Waarom werkt Ahmed woensdag thuis?",
     outputs: ["afspraak", "tandarts"],
-    comprehensionPrompt: "Op welke twee dagen werkt Ahmed op kantoor? Noem beide.",
-    comprehensionOutputs: ["maandag", "dinsdag", "maandag en dinsdag"],
+    comprehensionPrompt: "Wat doet Ahmed op maandag en dinsdag?",
+    comprehensionOutputs: ["op kantoor werken", "hij werkt op kantoor", "op kantoor"],
     productionPrompt: "Schrijf een korte e-mail aan een collega over je werkschema voor volgende week.",
     productionOutputs: ["op kantoor", "thuis", "werk ik", "vanwege", "omdat", "met vriendelijke groet"],
     productionHint: "Vermeld welke dagen je op kantoor bent en geef een reden voor eventuele afwezigheid.",
@@ -841,14 +867,24 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     transferOutputs: ["thuis", "vanwege", "zou ik", "graag", "met vriendelijke groet", "dag"],
     transferHint: "Geef een duidelijke reden en gebruik een beleefde aanhef en afsluiting.",
     transferRequiredTerms: ["thuis", "vanwege", "met vriendelijke groet"],
-    retrievalPrompt: "Recall how to write about your work schedule. Write one sentence using the structure: 'Op [dag] werk ik [locatie].' or 'Op [dag] ben ik er niet.'",
+    retrievalPrompt: "Je werkschema: schrijf één zin als 'Op [dag] werk ik [plaats].' of 'Op [dag] ben ik er niet.'",
     retrievalOutputs: ["werk ik", "ik werk", "ben ik"],
     noticingPrompt: "Lees de e-mail opnieuw. Welke afsluitingsformule gebruikt Ahmed, en wat maakt die formeel?",
     noticingOutputs: ["met vriendelijke groet"],
     focusPrompt: "Schrijf de twee locaties uit de e-mail: 'Op maandag werk ik ___ en op woensdag werk ik ___.' Gebruik de locaties die Ahmed noemt.",
     focusOutputs: ["op kantoor", "thuis", "kantoor", "thuis"],
-    practicePrompt: "Vul in: 'Woensdag ___ ik thuis vanwege een afspraak.' (werken)",
-    practiceOutputs: ["werk"]
+    practicePrompt: "Vul in met vanwege of omdat: 'Woensdag werk ik thuis ___ ik naar de tandarts moet.'",
+    practiceOutputs: ["omdat"],
+    practiceTutorNote: "The blank needs omdat: it introduces a clause with its own verb (ik ... moet), which goes to the end. Vanwege takes a noun phrase (vanwege een afspraak).",
+    itemIds: ["item-vanwege", "item-mvg", "item-omdat"],
+    grammarPatternIds: ["gp-inversion", "gp-connectors"],
+    hints: {
+      retrieval: "Na 'Op maandag' komt eerst het werkwoord: Op maandag werk ik op kantoor.",
+      comprehension: "Weet je nog wat Ahmed aan het begin van de week doet?",
+      noticing: "Kijk naar het einde van de e-mail.",
+      focus: "Waar werkt Ahmed op maandag, en waar op woensdag?",
+      practice: "Vanwege + zelfstandig naamwoord (vanwege een afspraak). Omdat + bijzin, met het werkwoord achteraan (omdat ik naar de tandarts moet)."
+    }
   },
   "b1-ch-3": {
     passageType: "sign",
@@ -856,55 +892,63 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     prompt: "Hoe lang moet je wachten zonder afspraak?",
     outputs: ["45 minuten", "gemiddeld 45"],
     comprehensionPrompt: "Is de gemeentebalie ook op zaterdag open? Van hoe laat tot hoe laat?",
-    comprehensionOutputs: ["ja", "9:00", "12:00", "9 uur", "12 uur", "zaterdag open"],
-    productionPrompt: "Beschrijf een probleem met uw woning of buurt en leg uit welke hulp u nodig heeft van de gemeente.",
+    comprehensionOutputs: ["ja, van 9:00 tot 12:00", "van 9 tot 12", "9:00", "09:00", "12:00", "9 uur", "12 uur"],
+    productionPrompt: "Beschrijf een probleem met je woning of buurt en leg uit welke hulp je nodig hebt van de gemeente.",
     productionOutputs: ["gemeente", "probleem", "woning", "balie", "hulp", "buurt"],
-    productionHint: "Vermeld de locatie, het probleem en welke dienst of balie u wilt bezoeken.",
-    transferPrompt: "Schrijf een korte notitie met de openingstijden en het adres van een dienst die u wilt bezoeken.",
+    productionHint: "Noem de plek, het probleem en welke dienst of balie je wilt bezoeken.",
+    transferPrompt: "Schrijf een korte notitie met de openingstijden en het adres van een dienst die je wilt bezoeken.",
     transferOutputs: ["openingstijden", "adres", "balie", "meld u aan"],
     transferHint: "Gebruik het bordje als voorbeeld voor de opmaak.",
     transferRequiredTerms: ["openingstijden", "adres"],
-    retrievalPrompt: "Recall what 'de balie' means. Write a short Dutch definition or a sentence showing where you find one.",
+    retrievalPrompt: "Wat is 'de balie'? Schrijf een korte omschrijving of een zin over waar je er een vindt.",
     retrievalOutputs: ["balie", "bij de balie"],
     retrievalPromptParts: [
       { label: "Short Dutch definition or example sentence", placeholder: "De balie is…" },
     ],
     noticingPrompt: "Kijk opnieuw naar het bordje. Met welke werkwoordsvorm geeft het bordje een instructie, en hoe zie je dat die formeel is?",
-    noticingOutputs: ["meld u aan", "meld u", "meld"],
+    noticingOutputs: ["meld u aan", "meld u", "gebiedende wijs", "imperatief"],
     focusPrompt: "Schrijf de formele aanspreekvorm: 'Heeft ___ een afspraak?' Gebruik het formele voornaamwoord.",
     focusOutputs: ["u", "heeft u"],
-    practicePrompt: "Maak van 'Heb je een afspraak?' een formele versie voor aan de balie.",
-    practiceOutputs: ["Heeft u een afspraak?", "heeft u een afspraak", "heeft u"]
+    practicePrompt: "Maak deze vraag formeel, zoals een medewerker aan de balie zou zeggen: 'Kun je je naam hier invullen?'",
+    practiceOutputs: ["Kunt u uw naam hier invullen?", "kunt u uw naam", "kunt u"],
+    practiceTutorNote: "Formal: kun je becomes kunt u (with u the verb takes -t), and je naam becomes uw naam. Both changes are needed. Wilt u uw naam hier invullen? is also correct.",
+    grammarPatternIds: ["gp-u-register"]
   },
   "b1-ch-4": {
     passageType: "chat",
     passageText: "Patiënt: Goedemiddag. Ik moet mijn afspraak van donderdag verzetten. Kan dat?\nAssistente: Goedemiddag. Wanneer kunt u wel komen?\nPatiënt: Liefst volgende week maandag of dinsdag.\nAssistente: Maandag 14 november om 10.15 is nog vrij.\nPatiënt: Prima, dat is goed.\nAssistente: Genoteerd. Tot maandag!",
     prompt: "Wanneer is de nieuwe afspraak?",
     outputs: ["maandag", "14 november", "10.15"],
-    comprehensionPrompt: "Waarom wil de patiënt zijn afspraak verzetten? Welke voorkeur geeft hij op?",
-    comprehensionOutputs: ["liefst", "maandag of dinsdag", "volgende week maandag", "voorkeur"],
-    productionPrompt: "Schrijf een kort bericht aan uw huisarts om een afspraak te verzetten.",
+    comprehensionPrompt: "Op welke dagen kan de patiënt volgende week het liefst komen?",
+    comprehensionOutputs: ["maandag of dinsdag", "maandag", "dinsdag"],
+    productionPrompt: "Schrijf een kort bericht aan je huisarts om een afspraak te verzetten.",
     productionOutputs: ["afspraak", "verzetten", "voorkeur", "datum", "bericht", "huisarts"],
-    productionHint: "Vermeld de oorspronkelijke afspraak en uw voorkeur voor een nieuwe datum.",
+    productionHint: "Vermeld de oorspronkelijke afspraak en je voorkeur voor een nieuwe datum.",
     transferPrompt: "Schrijf nu een soortgelijk bericht om een afspraak bij de tandarts te annuleren.",
     transferOutputs: ["tandarts", "annuleren", "reden", "afspraak", "beleefde", "groet"],
     transferHint: "Gebruik een beleefde toon en geef een korte reden.",
     transferRequiredTerms: ["tandarts", "annuleren", "met vriendelijke groet"],
     retrievalPrompt: "Hoe vraag je in het Nederlands om een afspraak te verzetten? Begin met: 'Ik moet mijn afspraak...'",
     retrievalOutputs: ["verzetten", "ik moet mijn afspraak", "afspraak verzetten"],
-    noticingPrompt: "Welke beleefde formuleringen gebruikt de patiënt om zijn verzoek te beginnen en te sluiten?",
-    noticingOutputs: ["kan dat", "prima", "liefst", "goedemiddag"],
-    focusPrompt: "Wat is het verschil? Schrijf beide: 'Ik wil een afspraak.' en 'Ik moet mijn afspraak verzetten.'",
-    focusOutputs: ["wil", "moet", "verzetten"],
-    practicePrompt: "Vul in: 'Ik ___ mijn afspraak van vrijdag _____.' Gebruik de modale constructie voor 'afspraak verzetten'.",
-    practiceOutputs: ["moet", "verzetten"]
+    noticingPrompt: "Met welke korte vraag checkt de patiënt beleefd of zijn verzoek mogelijk is?",
+    noticingOutputs: ["kan dat", "kan dat?"],
+    focusPrompt: "Waar staat het tweede werkwoord? Vul in uit de tekst: 'Ik moet mijn afspraak van donderdag ___.'",
+    focusOutputs: ["verzetten"],
+    practicePrompt: "Vraag het beleefd, met kunnen: '___ u mijn afspraak van vrijdag ___?'",
+    practiceOutputs: ["Kunt", "verzetten"],
+    practiceTutorNote: "Formal question with a modal: Kunt u ... verzetten? The infinitive goes to the end. Kan u is heard in Belgium, but this course teaches kunt u.",
+    hints: {
+      focus: "Na moet staat het hele werkwoord aan het einde van de zin.",
+      practice: "Bij 'u' hoort 'kunt'. Het hele werkwoord staat aan het einde."
+    },
+    grammarPatternIds: ["gp-u-register"]
   },
   "b1-ch-5": {
     passageType: "article",
     passageMeta: { title: "Reisadvies: Utrecht Centraal → Amsterdam Centraal" },
-    passageText: "Vertrek: 09:14 (Intercity, geen overstap)\nAankomst: 09:47\n\nAlternatief met overstap in Hilversum: +12 minuten\n\nLet op: Check in bij instappen en check uit bij uitstappen met uw OV-chipkaart. Zonder geldig saldo rijdt u zwart.",
+    passageText: "Vertrek: 09:14 (Intercity, geen overstap)\nAankomst: 09:47\n\nAlternatief met overstap in Hilversum: +12 minuten\n\nLet op: Check in bij het instappen en check uit bij het uitstappen met uw OV-chipkaart. Zonder geldig saldo rijdt u zwart.",
     prompt: "Wat moet je doen bij het instappen?",
-    outputs: ["inchecken", "check in", "OV-chipkaart"],
+    outputs: ["inchecken", "check in", "checken", "in checken"],
     comprehensionPrompt: "Hoelang duurt de directe reis en hoelang duurt het alternatief met overstap?",
     comprehensionOutputs: ["33 minuten", "33 min", "12 minuten langer", "45 minuten"],
     productionPrompt: "Leg een reisplan uit met minimaal één overstap. Beschrijf de route stap voor stap.",
@@ -914,23 +958,24 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     transferOutputs: ["inchecken", "uitchecken", "OV-chipkaart", "vergeet niet", "zwart rijden"],
     transferHint: "Vermeld inchecken en uitchecken en leg uit waarom dat belangrijk is.",
     transferRequiredTerms: ["inchecken", "uitchecken", "OV-chipkaart"],
-    retrievalPrompt: "Recall what 'overstappen' means: write a short Dutch definition describing when you need to do it during a journey.",
+    retrievalPrompt: "Wat betekent 'overstappen'? Schrijf een korte omschrijving: wanneer doe je het tijdens een reis?",
     retrievalOutputs: ["overstappen", "wisselen", "ander vervoer"],
-    noticingPrompt: "Lees het reisadvies opnieuw. Met welke zinsstructuur beschrijft de tekst de consequentie van reizen zonder genoeg saldo?",
+    noticingPrompt: "Lees het reisadvies opnieuw. Met welke zinsstructuur beschrijft de tekst wat er gebeurt als je reist zonder geldig saldo?",
     noticingOutputs: ["zonder geldig saldo rijdt u zwart", "rijdt u zwart"],
-    focusPrompt: "Schrijf de volledige regel uit de reisadvies: 'Als je niet ___, rijd je ___.' Gebruik de twee termen die de consequentie beschrijven.",
+    focusPrompt: "Vul in met woorden uit het reisadvies: 'Als je niet ___, rijd je ___.'",
     focusOutputs: ["incheckt", "zwart", "als je niet incheckt rijd je zwart"],
-    practicePrompt: "Vul in: 'U moet ___ bij instappen en ___ bij uitstappen.'",
-    practiceOutputs: ["inchecken", "uitchecken"]
+    practicePrompt: "Vul in: 'Je moet ___ bij het instappen en ___ bij het uitstappen.'",
+    practiceOutputs: ["inchecken", "uitchecken"],
+    grammarPatternIds: ["gp-inversion"]
   },
   "b1-ch-6": {
     passageType: "social_post",
     passageMeta: { author: "Fatima Ezzahra via LinkedIn" },
     passageText: "Na twee jaar studeren heb ik eindelijk mijn diploma gehaald! 🎓\n\nIk heb de opleiding Bedrijfskunde aan de Hogeschool Utrecht afgerond. Dit was niet altijd makkelijk naast mijn werk, maar het was het zeker waard.\n\nBedankt aan iedereen die me heeft geholpen!\n\n#lifelong-learning #diploma #trots",
     prompt: "Welke opleiding heeft Fatima afgerond?",
-    outputs: ["Bedrijfskunde", "Hogeschool Utrecht"],
+    outputs: ["Bedrijfskunde", "bedrijfskunde", "Bedrijfskunde aan de Hogeschool Utrecht"],
     comprehensionPrompt: "Wat maakte de opleiding moeilijk voor Fatima? Schrijf haar reden op.",
-    comprehensionOutputs: ["naast mijn werk", "niet altijd makkelijk", "werk", "naast werk"],
+    comprehensionOutputs: ["naast mijn werk", "naast haar werk", "naast werk", "ze werkte ook"],
     productionPrompt: "Beschrijf een opleiding die je wilt volgen en leg uit waarom die belangrijk voor je is.",
     productionOutputs: ["opleiding", "wil", "omdat", "doel", "toekomst", "volgen"],
     productionHint: "Verbind de opleiding met een toekomstig doel.",
@@ -938,23 +983,24 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     transferOutputs: ["diploma", "afgerond", "bedankt", "trots", "opleiding"],
     transferHint: "Bedank iemand die je heeft geholpen en gebruik één hashtag.",
     transferRequiredTerms: ["diploma", "afgerond", "bedankt"],
-    retrievalPrompt: "Recall what 'een opleiding' means. Write a short Dutch definition (bijv. 'een studie of cursus om een beroep te leren').",
+    retrievalPrompt: "Wat is 'een opleiding'? Schrijf een korte omschrijving in je eigen woorden.",
     retrievalOutputs: ["opleiding", "studie", "cursus", "hogeschool"],
     noticingPrompt: "Welke tijduitdrukking beschrijft hoe lang Fatima gestudeerd heeft?",
     noticingOutputs: ["twee jaar", "na twee jaar"],
-    focusPrompt: "Gebruik 'naast' in een zin: 'Ik doe X naast mijn ___'",
-    focusOutputs: ["naast mijn werk", "naast"],
-    practicePrompt: "Vul in: 'Na ___ jaar studie heb ik eindelijk mijn diploma gehaald.' (getal)",
-    practiceOutputs: ["twee", "drie", "vier", "vijf"]
+    focusPrompt: "Vul in zoals Fatima: 'Ik studeer naast mijn ___.'",
+    focusOutputs: ["werk", "baan"],
+    practicePrompt: "Vul in: 'Ik ___ vorig jaar mijn rijbewijs ___.' (halen)",
+    practiceOutputs: ["heb", "gehaald"],
+    grammarPatternIds: ["gp-hebben-perfect"]
   },
   "b1-ch-7": {
     passageType: "article",
     passageMeta: { title: "Hoe herken je nep-nieuws?" },
     passageText: "Controleer altijd de bron van een artikel. Betrouwbare media zijn transparant over hun redactie en financiering. Kijk of het bericht door meerdere bronnen wordt bevestigd.\n\nEen goede journalist noemt zijn bronnen bij naam. Twijfelt u? Gebruik een fact-checker zoals Nieuwscheckers.nl.",
     prompt: "Wat is het advies als je twijfelt aan een nieuwsbericht?",
-    outputs: ["fact-checker", "Nieuwscheckers", "bronnen controleren"],
+    outputs: ["fact-checker", "een fact-checker gebruiken", "Nieuwscheckers.nl", "gebruik een fact-checker"],
     comprehensionPrompt: "Welke twee eigenschappen heeft een betrouwbare nieuwsbron volgens de tekst?",
-    comprehensionOutputs: ["transparant", "bronnen bij naam", "meerdere bronnen", "financiering"],
+    comprehensionOutputs: ["transparant", "transparant over redactie en financiering", "bronnen bij naam", "noemt bronnen bij naam"],
     productionPrompt: "Beoordeel of een nieuwsbron betrouwbaar lijkt en leg uit waarom.",
     productionOutputs: ["betrouwbaar", "omdat", "bron", "vind ik", "volgens mij", "reden"],
     productionHint: "Gebruik één opiniefrase en geef één reden.",
@@ -965,11 +1011,13 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     retrievalPrompt: "Wat is een 'bron' bij nieuws? Geef één voorbeeld van een betrouwbare bron.",
     retrievalOutputs: ["bron", "krant", "journalist", "nieuwssite"],
     noticingPrompt: "Lees het artikel opnieuw. Met welke werkwoordsvorm geeft de tekst adviezen? Zoek twee voorbeelden.",
-    noticingOutputs: ["controleer", "kijk", "gebruik"],
-    focusPrompt: "Gebruik de passief: 'Het bericht ___ door meerdere bronnen ___.' (worden/bevestigen)",
+    noticingOutputs: ["controleer", "kijk", "gebruik", "gebiedende wijs", "imperatief"],
+    focusPrompt: "Gebruik het passief: 'Het bericht ___ door meerdere bronnen ___.' (worden/bevestigen)",
     focusOutputs: ["wordt", "bevestigd"],
-    practicePrompt: "Vul in: 'Een betrouwbare journalist ___ zijn bronnen bij naam.' (noemen)",
-    practiceOutputs: ["noemt"]
+    practicePrompt: "Maak meervoud: 'Een goede journalist noemt zijn bronnen bij naam.' → 'Goede journalisten ___ hun bronnen bij naam.'",
+    practiceOutputs: ["noemen"],
+    hints: { practice: "Bij een meervoud (journalisten) hoort de meervoudsvorm van het werkwoord: zonder -t, met -en." },
+    grammarPatternIds: ["gp-passive"]
   },
   "b1-ch-8": {
     passageType: "email",
@@ -978,7 +1026,7 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     prompt: "Wat wil Sara doen om het meningsverschil op te lossen?",
     outputs: ["bellen", "even bellen"],
     comprehensionPrompt: "Wat had Sara begrepen over wie de presentatie zou doen?",
-    comprehensionOutputs: ["thomas", "jij", "thomas zou de presentatie doen", "presentatie", "zou doen"],
+    comprehensionOutputs: ["Thomas", "jij", "Thomas zou de presentatie doen", "dat Thomas de presentatie zou doen"],
     productionPrompt: "Beschrijf een klein meningsverschil op het werk of thuis en stel een oplossing voor.",
     productionOutputs: ["meningsverschil", "oplossing", "misverstand", "denk", "afgesproken", "stap"],
     productionHint: "Noem het meningsverschil en één concrete stap om het op te lossen.",
@@ -986,14 +1034,17 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     transferOutputs: ["het lijkt erop dat", "ik had begrepen", "bellen", "oplossen", "dag", "vriendelijk"],
     transferHint: "Wees vriendelijk en stel een concrete actie voor.",
     transferRequiredTerms: ["het lijkt erop dat", "ik had begrepen", "bellen"],
-    retrievalPrompt: "Recall the diplomatic opening of a polite email about a problem: write the aanhef (greeting line) and the first sentence using a softening phrase like 'ik denk dat' or 'het lijkt erop dat'.",
+    retrievalPrompt: "Een beleefde e-mail over een probleem: schrijf de aanhef en de eerste zin, met een verzachtende uitdrukking zoals 'ik denk dat' of 'het lijkt erop dat'.",
     retrievalOutputs: ["dag", "geachte", "ik denk dat", "ik had begrepen"],
     noticingPrompt: "Hoe formuleert Sara haar vermoeden zonder direct te beschuldigen? Schrijf de sleutelzin.",
     noticingOutputs: ["het lijkt erop dat", "ik had begrepen dat", "ik denk dat er een misverstand is"],
     focusPrompt: "Schrijf een diplomatische zin met 'ik had begrepen dat...'",
     focusOutputs: ["ik had begrepen dat"],
-    practicePrompt: "Herschrijf directer 'Jij hebt de presentatie vergeten!' als diplomatische zin met 'het lijkt erop dat...'",
-    practiceOutputs: ["het lijkt erop dat", "misschien", "het lijkt erop"]
+    practicePrompt: "Maak deze directe zin diplomatiek met 'het lijkt erop dat': 'Jij hebt de presentatie vergeten!'",
+    practiceOutputs: ["het lijkt erop dat"],
+    practiceTutorNote: "After 'het lijkt erop dat' the verbs go to the end: Het lijkt erop dat je de presentatie vergeten bent (or: hebt). Vergeten takes zijn or hebben; both are correct here.",
+    grammarPatternIds: ["gp-register-opinion"],
+    hints: { practice: "Begin met 'Het lijkt erop dat …'. Na 'dat' staan de werkwoorden achteraan." }
   },
   "b1-ch-9": {
     passageType: "social_post",
@@ -1002,11 +1053,11 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     prompt: "Wat vindt Jeroen de beste oplossing voor de files?",
     outputs: ["fietsen", "fietspaden"],
     comprehensionPrompt: "Welke twee voordelen noemt Jeroen van meer fietsen in de stad?",
-    comprehensionOutputs: ["schonere lucht", "minder stress", "lucht", "stress", "minder auto's"],
+    comprehensionOutputs: ["schonere lucht en minder stress", "schonere lucht", "minder stress"],
     productionPrompt: "Schrijf twee samenhangende opiniezinnen over een dagelijks onderwerp.",
     productionOutputs: ["ik vind", "volgens mij", "want", "omdat", "reden", "mening"],
     productionHint: "Formuleer de mening en onderbouw die met één reden.",
-    transferPrompt: "Reageer op Jeroen's post met jouw eigen mening over vervoer in de stad.",
+    transferPrompt: "Reageer op Jeroens post met jouw eigen mening over vervoer in de stad.",
     transferOutputs: ["vervoer", "ik vind", "volgens mij", "reden", "want", "stad"],
     transferHint: "Gebruik ik vind of volgens mij en geef een reden.",
     transferRequiredTerms: ["ik vind", "volgens mij", "want"],
@@ -1016,8 +1067,11 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     noticingOutputs: ["ik vind dat", "volgens mij"],
     focusPrompt: "Schrijf één zin met 'volgens mij' en één met 'ik vind dat' over hetzelfde onderwerp.",
     focusOutputs: ["volgens mij", "ik vind dat"],
-    practicePrompt: "Vul in: '___ mij is fietsen beter dan autorijden in de stad.'",
-    practiceOutputs: ["Volgens"]
+    practicePrompt: "Begin de zin met 'Ik vind dat': 'De stad moet meer bomen planten.'",
+    practiceOutputs: ["Ik vind dat de stad meer bomen moet planten."],
+    practiceTutorNote: "After 'ik vind dat' the verbs go to the end of the clause: Ik vind dat de stad meer bomen moet planten. 'Ik vind dat de stad moet meer bomen planten' has the wrong word order.",
+    grammarPatternIds: ["gp-register-opinion", "gp-connectors"],
+    hints: { practice: "Na 'dat' gaan de werkwoorden naar het einde van de zin." }
   },
   "b1-ch-10": {
     passageType: "email",
@@ -1026,11 +1080,11 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     prompt: "Wat moet mevrouw Yilmaz meenemen naar de balie?",
     outputs: ["paspoort", "BSN", "BSN-nummer"],
     comprehensionPrompt: "Op welke twee manieren kan mevrouw Yilmaz een verlenging aanvragen?",
-    comprehensionOutputs: ["website", "IND", "balie", "persoonlijk", "online"],
-    productionPrompt: "Leg één reden uit waarom u contact zou opnemen met de gemeente.",
+    comprehensionOutputs: ["via de website van de IND of persoonlijk bij de balie", "online of bij de balie", "website", "IND", "balie", "persoonlijk", "online"],
+    productionPrompt: "Leg één reden uit waarom je contact zou opnemen met de gemeente.",
     productionOutputs: ["gemeente", "contact", "vergunning", "probleem", "reden", "balie"],
     productionHint: "Houd de toon praktisch en duidelijk.",
-    transferPrompt: "Schrijf een korte reactie op de brief van de gemeente. Bevestig uw bezoek en vermeld wat u meeneemt.",
+    transferPrompt: "Schrijf een korte reactie op de brief van de gemeente. Bevestig je bezoek en noem wat je meeneemt.",
     transferOutputs: ["geachte", "bevestig", "paspoort", "BSN", "met vriendelijke groet", "balie"],
     transferHint: "Gebruik een formele aanhef en afsluiting.",
     transferRequiredTerms: ["geachte", "bevestig", "met vriendelijke groet"],
@@ -1040,8 +1094,11 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     noticingOutputs: ["geachte", "u", "uw"],
     focusPrompt: "Gebruik 'u moet ... vóór ...' in een zin over een deadline.",
     focusOutputs: ["u moet", "vóór"],
-    practicePrompt: "Vul in: '___ uw paspoort mee naar de balie.' (meenemen, beleefde opdrachtvorm)",
-    practiceOutputs: ["Neem", "Neemt u"]
+    practicePrompt: "Maak een beleefde opdracht, zoals in de brief: 'U moet een recente pasfoto meenemen.' → '___ een recente pasfoto ___.'",
+    practiceOutputs: ["Neem", "mee"],
+    practiceTutorNote: "Imperative of the separable verb meenemen: Neem een recente pasfoto mee. 'Neemt u een recente pasfoto mee' is also correct.",
+    grammarPatternIds: ["gp-u-register"],
+    hints: { practice: "De gebiedende wijs is de stam: neem. 'Mee' staat achteraan." }
   },
   "b1-ch-11": {
     passageType: "article",
@@ -1050,32 +1107,34 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     prompt: "Hoeveel vakantiedagen heeft de werknemer per jaar?",
     outputs: ["24", "24 vakantiedagen"],
     comprehensionPrompt: "Hoeveel uur per week werkt de werknemer en wanneer wordt het salaris uitbetaald?",
-    comprehensionOutputs: ["32 uur", "32", "laatste werkdag", "maandelijks"],
+    comprehensionOutputs: ["32 uur per week, op de laatste werkdag van de maand", "32 uur", "32", "laatste werkdag", "maandelijks"],
     productionPrompt: "Stel één duidelijke vraag over een arbeidscontract of loonstrook.",
     productionOutputs: ["contract", "vraag", "salaris", "vakantiedagen", "arbeidscontract", "werktijden"],
-    productionHint: "Noem het document en uw specifieke vraag.",
-    transferPrompt: "Schrijf een kort bericht aan HR met een vraag over uw vakantiedagen of salaris.",
+    productionHint: "Noem het document en je specifieke vraag.",
+    transferPrompt: "Schrijf een kort bericht aan HR met een vraag over je vakantiedagen of salaris.",
     transferOutputs: ["HR", "vraag", "vakantiedagen", "salaris", "Beste", "bericht"],
     transferHint: "Wees specifiek en beleefd.",
     transferRequiredTerms: ["vakantiedagen", "salaris", "vraag"],
     retrievalPrompt: "Noem twee soorten informatie die in een arbeidscontract staan (bijv. werkuren, salaris of vakantiedagen).",
     retrievalOutputs: ["werktijden", "salaris", "vakantiedagen", "uren"],
-    noticingPrompt: "Welke werkwoordsvormen gebruikt het contract om bedragen en rechten vast te leggen? Zoek twee voorbeelden in de tekst.",
-    noticingOutputs: ["bedraagt", "heeft recht op", "wordt uitbetaald"],
-    focusPrompt: "Gebruik 'bedragen' in een zin: 'Het maandsalaris ___ € 2.400,–.'",
+    noticingPrompt: "Met welke werkwoorden legt het contract het salaris en het recht op vakantie vast? Schrijf de twee werkwoordsgroepen op.",
+    noticingOutputs: ["bedraagt", "heeft recht op", "heeft recht"],
+    focusPrompt: "Gebruik 'bedragen' zoals het contract: 'De huur ___ € 950 per maand.'",
     focusOutputs: ["bedraagt"],
-    practicePrompt: "Vul in: 'De werknemer ___ recht op 24 vakantiedagen per jaar.' (hebben)",
-    practiceOutputs: ["heeft"]
+    practicePrompt: "Vul in: 'Ik ___ recht op 24 vakantiedagen per jaar.' (hebben)",
+    practiceOutputs: ["heb"],
+    grammarPatternIds: ["gp-fixed-preposition"],
+    hints: { focus: "Bij 'de huur' (enkelvoud) hoort 'bedraagt'.", practice: "Recht hebben op: bij 'ik' hoort 'heb'." }
   },
   "b1-ch-12": {
     passageType: "article",
-    passageMeta: { title: "Het Grachtengordel: UNESCO-werelderfgoed" },
+    passageMeta: { title: "De grachtengordel: UNESCO-werelderfgoed" },
     passageText: "De grachtengordel van Amsterdam is in 2010 opgenomen op de UNESCO-lijst van werelderfgoed. De grachten zijn gebouwd in de 17e eeuw, tijdens de Gouden Eeuw van Nederland.\n\nHet erfgoed omvat meer dan 1.500 historische gebouwen. Elk jaar bezoeken miljoenen toeristen de beroemde grachten. De stad werkt hard om dit erfgoed te bewaren voor toekomstige generaties.",
     prompt: "Wanneer is de grachtengordel opgenomen op de UNESCO-lijst?",
     outputs: ["2010", "in 2010"],
     comprehensionPrompt: "In welke eeuw zijn de grachten gebouwd en hoe heet die periode in de Nederlandse geschiedenis?",
     comprehensionOutputs: ["17e eeuw", "Gouden Eeuw", "zeventiende eeuw"],
-    productionPrompt: "Schrijf een korte notitie over een plek met cultureel erfgoed die u kent.",
+    productionPrompt: "Schrijf een korte notitie over een plek met cultureel erfgoed die je kent.",
     productionOutputs: ["erfgoed", "gebouwd", "bijzonder", "plek", "cultureel", "geschiedenis"],
     productionHint: "Voeg één beschrijvend detail toe.",
     transferPrompt: "Beschrijf een toeristische attractie in Nederland of België aan een vriend die voor het eerst komt.",
@@ -1084,12 +1143,15 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     transferRequiredTerms: ["gebouwd", "bijzonder"],
     retrievalPrompt: "Wat is 'erfgoed'? Geef één voorbeeld van cultureel erfgoed in Nederland of België.",
     retrievalOutputs: ["erfgoed", "grachtengordel", "windmolens", "rijksmuseum"],
-    noticingPrompt: "Lees de tekst opnieuw. Met welke werkwoordsvorm (de passief) beschrijft de tekst wat er met de grachtengordel is gebeurd? Zoek twee voorbeelden.",
+    noticingPrompt: "Lees de tekst opnieuw. Met welke werkwoordsvorm (het passief) beschrijft de tekst wat er met de grachtengordel is gebeurd? Zoek twee voorbeelden.",
     noticingOutputs: ["is opgenomen", "opgenomen", "zijn gebouwd", "gebouwd"],
-    focusPrompt: "Gebruik de passief verleden tijd: 'De grachten ___ in de 17e eeuw ___.' (bouwen)",
-    focusOutputs: ["zijn", "gebouwd"],
-    practicePrompt: "Vul in: 'Het museum ___ in 1895 ___.' (oprichten, passief verleden tijd)",
-    practiceOutputs: ["is", "opgericht"]
+    focusPrompt: "De tekst zegt: 'De grachten zijn gebouwd in de 17e eeuw.' Zet het passief in de verleden tijd: 'De grachten ___ in de 17e eeuw gebouwd.'",
+    focusOutputs: ["werden"],
+    practicePrompt: "Vul in, passief in de verleden tijd: 'Het Rijksmuseum ___ in 1885 ___.' (openen)",
+    practiceOutputs: ["werd", "geopend"],
+    practiceTutorNote: "Past passive: Het Rijksmuseum werd in 1885 geopend (singular werd). 'Is in 1885 geopend' is the perfect passive: correct Dutch, but not the form this step asks for.",
+    grammarPatternIds: ["gp-passive"],
+    hints: { focus: "Verleden tijd van worden: werd (enkelvoud), werden (meervoud).", practice: "Eén museum: werd. Daarna het voltooid deelwoord van openen." }
   },
   "b1-ch-13": {
     passageType: "sign",
@@ -1097,8 +1159,8 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     prompt: "Wat vragen de bewoners aan de gemeente? Noem één ding.",
     outputs: ["zonnepanelen", "fietsinfrastructuur", "groen"],
     comprehensionPrompt: "Hoeveel handtekeningen zijn er al voor de petitie? En wat vraagt de petitie van jou?",
-    comprehensionOutputs: ["287", "287 handtekeningen", "teken mee"],
-    productionPrompt: "Geef één duurzaam idee voor uw buurt en leg uit waarom het zou helpen.",
+    comprehensionOutputs: ["287 handtekeningen, en ik moet meetekenen", "287, teken mee", "287", "287 handtekeningen", "teken mee"],
+    productionPrompt: "Geef één duurzaam idee voor je buurt en leg uit waarom het zou helpen.",
     productionOutputs: ["duurzaam", "idee", "buurt", "voordeel", "milieu", "helpt"],
     productionHint: "Noem het idee en één concreet voordeel.",
     transferPrompt: "Schrijf een korte reactie op de buurtpetitie. Steun je het initiatief? Waarom wel of niet?",
@@ -1107,25 +1169,28 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     transferRequiredTerms: ["ik vind", "want", "duurzaam"],
     retrievalPrompt: "Wat betekent 'duurzaam'? Geef een voorbeeld van iets duurzaams dat je kent.",
     retrievalOutputs: ["duurzaam", "zonnepanelen", "fietsen", "hernieuwbaar"],
-    noticingPrompt: "Kijk opnieuw naar de petitie. Met welke zin en structuur formuleren de bewoners hun eisen aan de gemeente?",
-    noticingOutputs: ["wij vragen de gemeente om", "wij vragen", "meer zonnepanelen", "betere fietsinfrastructuur"],
+    noticingPrompt: "Kijk opnieuw naar de petitie. Met welke woorden beginnen de bewoners hun verzoek aan de gemeente?",
+    noticingOutputs: ["wij vragen de gemeente om", "wij vragen de gemeente", "wij vragen"],
     focusPrompt: "Gebruik de vergrotende trap met 'dan': schrijf een vergelijkende zin over duurzaamheid (bijv. '... is duurzamer dan ...').",
     focusOutputs: ["duurzamer", "dan", "duurzamer dan"],
-    practicePrompt: "Vul in: 'Een ___ wijk is beter voor het milieu en voor iedereen.' (duurzaam, juiste vorm)",
-    practiceOutputs: ["duurzame"]
+    practicePrompt: "Vul in met duurzaam, in de juiste vorm: 'Overvecht wordt een ___ wijk en het centrum een ___ gebied.'",
+    practiceOutputs: ["duurzame", "duurzaam"],
+    practiceTutorNote: "De wijk (de-word) after een: duurzame. Het gebied (het-word) after een: duurzaam, no -e. Answer: een duurzame wijk, een duurzaam gebied.",
+    grammarPatternIds: ["gp-adjective-endings"],
+    hints: { practice: "Wijk is een de-woord, gebied een het-woord. Na 'een' + het-woord krijgt het bijvoeglijk naamwoord geen -e." }
   },
   "b1-ch-14": {
     passageType: "article",
     passageMeta: { title: "Oefening: Schrijf een samenvatting" },
     passageText: "Situatie: Uw buurvrouw maakt elke avond na 22.00 uur veel lawaai. U heeft al twee keer aangebeld, maar er is niets veranderd.\n\nUw mening: U vindt dit niet respectvol naar andere bewoners.\n\nActie: U wilt een brief schrijven aan de verhuurder.",
     prompt: "Wat is het probleem in deze situatie? Beschrijf het kort.",
-    outputs: ["lawaai", "buurvrouw", "na 22 uur"],
+    outputs: ["lawaai", "veel lawaai", "geluidsoverlast", "de buurvrouw maakt lawaai"],
     comprehensionPrompt: "Hoe vaak heeft de bewoner al geprobeerd het probleem direct op te lossen?",
     comprehensionOutputs: ["twee keer", "twee maal", "al twee keer", "2 keer"],
     productionPrompt: "Schrijf een korte samenvatting van het probleem, jouw mening en een voorgestelde actie.",
     productionOutputs: ["probleem", "mening", "actie", "samenvatting", "lawaai", "oplossing"],
     productionHint: "Combineer informatie, mening en actie in 3-4 zinnen.",
-    transferPrompt: "Schrijf nu de brief aan de verhuurder vanuit de situatie in het artikel.",
+    transferPrompt: "Schrijf nu de brief aan de verhuurder over deze situatie.",
     transferOutputs: ["geachte", "verhuurder", "probleem", "lawaai", "vriendelijke groet", "actie"],
     transferHint: "Gebruik een formele aanhef, beschrijf het probleem en vraag om actie.",
     transferRequiredTerms: ["geachte", "lawaai", "met vriendelijke groet"],
@@ -1136,7 +1201,10 @@ const b1PassageMap: Record<string, B1PassageEntry> = {
     focusPrompt: "Gebruik 'bovendien' of 'daarom' om twee zinnen te verbinden. Schrijf een voorbeeld.",
     focusOutputs: ["bovendien", "daarom"],
     practicePrompt: "Schrijf één zin met 'ik vind dit niet acceptabel omdat...' (maak de zin af)",
-    practiceOutputs: ["ik vind dit niet acceptabel omdat", "niet acceptabel"]
+    practiceOutputs: ["ik vind dit niet acceptabel omdat", "niet acceptabel"],
+    practiceTutorNote: "After omdat the verb goes to the end: ... omdat ik niet kan slapen. 'omdat ik kan niet slapen' has the wrong word order.",
+    grammarPatternIds: ["gp-connectors", "gp-inversion"],
+    hints: { focus: "Na 'daarom' en 'bovendien' komt eerst het werkwoord: Daarom schrijf ik een brief.", practice: "Na 'omdat' staat het werkwoord aan het einde." }
   }
 };
 
@@ -1156,6 +1224,22 @@ const b1ChapterLessons = [
   ["lesson-b1-integration", "b1-ch-14", "B1 Chapter 14", "B1 integration projects", "item-samenvatting"]
 ] as const;
 
+// An A1/A2 anchor per chapter, taken from the chapter's own text (validator rule b1_isolated_vocabulary).
+const b1ChapterAnchors: Record<string, string> = {
+  "b1-ch-3": "item-heeft-u-afspraak",
+  "b1-ch-4": "item-kan-dat",
+  "b1-ch-5": "item-uitstappen",
+  "b1-ch-6": "item-diploma-gehaald",
+  "b1-ch-7": "item-artikel",
+  "b1-ch-8": "item-even-bellen",
+  "b1-ch-9": "item-wat-denken-jullie",
+  "b1-ch-10": "item-paspoort",
+  "b1-ch-11": "item-per-week",
+  "b1-ch-12": "item-elk-jaar",
+  "b1-ch-13": "item-beter-voor-iedereen",
+  "b1-ch-14": "item-elke-avond",
+};
+
 const generatedB1Lessons: LessonSeed[] = b1ChapterLessons.map(([id, sectionId, chapterLabel, title, itemId]) => {
   const passage = b1PassageMap[sectionId];
   return {
@@ -1166,11 +1250,12 @@ const generatedB1Lessons: LessonSeed[] = b1ChapterLessons.map(([id, sectionId, c
     chapterLabel,
     targetSkills: ["writing", "reading", "speaking"],
     prerequisiteTags: ["identity", "past-events"],
-    itemIds: ["item-ik-woon", "item-gegaan", itemId],
-    grammarPatternIds: ["gp-register-opinion"],
+    itemIds: passage.itemIds ?? [itemId, ...(b1ChapterAnchors[sectionId] ? [b1ChapterAnchors[sectionId]] : [])],
+    // Only tag grammar a chapter actually practises: the grader enforces it.
+    grammarPatternIds: passage.grammarPatternIds ?? [],
     stretchPreview: true,
     prompts: {
-      retrieval: { prompt: passage.retrievalPrompt, outputs: passage.retrievalOutputs, hint: "Gebruik de tekst en uw eigen kennis.", promptParts: passage.retrievalPromptParts },
+      retrieval: { prompt: passage.retrievalPrompt, outputs: passage.retrievalOutputs, hint: passage.hints?.retrieval ?? "Denk aan wat je al kunt zeggen over dit onderwerp.", promptParts: passage.retrievalPromptParts },
       input: {
         prompt: passage.prompt,
         outputs: passage.outputs,
@@ -1181,18 +1266,19 @@ const generatedB1Lessons: LessonSeed[] = b1ChapterLessons.map(([id, sectionId, c
       comprehension_task: {
         prompt: passage.comprehensionPrompt,
         outputs: passage.comprehensionOutputs,
-        hint: "Denk terug aan de details uit de tekst — wat weet je nog?"
+        hint: passage.hints?.comprehension ?? "Denk terug aan de details uit de tekst — wat weet je nog?"
       },
-      noticing: { prompt: passage.noticingPrompt, outputs: passage.noticingOutputs, hint: "Zoek het antwoord in de tekst of dialoog." },
+      noticing: { prompt: passage.noticingPrompt, outputs: passage.noticingOutputs, hint: passage.hints?.noticing ?? "Lees de tekst nog eens: het antwoord staat erin." },
       focus_on_form: {
         prompt: passage.focusPrompt,
         outputs: passage.focusOutputs,
-        hint: "Gebruik het gemarkeerde B1-woord of de constructie uit de tekst."
+        hint: passage.hints?.focus ?? "Kijk hoe de tekst deze woorden gebruikt."
       },
       controlled_practice: {
         prompt: passage.practicePrompt,
         outputs: passage.practiceOutputs,
-        hint: "Schrijf een complete zin. Gebruik de structuur uit de tekst als model."
+        hint: passage.hints?.practice ?? "Lees de opdracht goed: welke vorm vraagt deze zin?",
+        tutorNote: passage.practiceTutorNote
       },
       production: { prompt: passage.productionPrompt, outputs: passage.productionOutputs, hint: passage.productionHint },
       transfer: { prompt: passage.transferPrompt, outputs: passage.transferOutputs, hint: passage.transferHint, requiredTerms: passage.transferRequiredTerms ?? [] },
@@ -1225,7 +1311,7 @@ const pronunciationTestLesson: LessonSeed = {
       prompt: "Read the conversation. Which words contain the repeated Dutch 'g' sound?",
       passageType: "chat",
       passageText: "Thomas: Goedemorgen! Hoe gaat het met u?\nFatima: Goedemorgen! Met mij gaat het heel goed, dank u.",
-      outputs: ["goedemorgen", "gaat"],
+      outputs: ["goedemorgen", "gaat", "goed"],
     },
     comprehension_task: {
       prompt: "How does Fatima say she is doing? Write her exact words.",
@@ -1525,17 +1611,17 @@ const authoredLessonIntros: Record<string, LessonIntro> = {
     ]
   },
   "lesson-b1-ipa": {
-    overview: "This pronunciation unit links spelling, sound, and intelligibility for key Dutch contrasts.",
-    revises: ["Listening carefully to short words and chunks", "Self-monitoring spoken output"],
-    practices: ["Noticing sounds that affect meaning", "Producing short spoken or written responses with sound awareness"],
-    introduces: ["A light IPA-style way to discuss pronunciation", "Using pronunciation notes as feedback, not as theory for its own sake"],
-    connection: "It supports all previous speaking and listening tasks by making sound contrasts explicit.",
-    preparesFor: "This prepares you for clearer spoken answers and future conversation-heavy units.",
-    languageNote: "Pronunciation tasks may use Dutch labels for sounds and listening. The support terms explain the task words rather than the full phonetics.",
+    overview: "This end-of-chapter task brings the chapter together: you read a full self-introduction, respond to it, and then present yourself.",
+    revises: ["Background and current life (opgegroeid, woon, werk als)", "Plans and dreams (van plan om te, mijn droom is om te)"],
+    practices: ["Reading a complete personal profile", "Replying to someone with real questions", "Writing a structured 5–6 sentence introduction"],
+    introduces: ["Dol op zijn and oorspronkelijk uit as natural self-description chunks", "Structuring a text: origins → work/study → hobbies → dream"],
+    connection: "It combines every lesson in this chapter in one realistic task.",
+    preparesFor: "This prepares you for introducing yourself at work, in a class or in an interview.",
+    languageNote: "Instructions are in Dutch, as in the real tasks this chapter prepares you for. The support terms explain the task words.",
     supportTerms: [
-      { term: "uitspraak", meaning: "pronunciation" },
-      { term: "klank", meaning: "sound" },
-      { term: "luister", meaning: "listen" }
+      { term: "herkomst", meaning: "origin" },
+      { term: "reactie", meaning: "reply" },
+      { term: "introductie", meaning: "introduction" }
     ]
   }
 };
@@ -1788,6 +1874,7 @@ const _exercisesRaw = lessonSeed.flatMap((lesson) => [
     scoringMode: "variant",
     targetItemIds: [...lesson.itemIds],
     hint: lesson.prompts.controlled_practice.hint,
+    tutorNote: lesson.prompts.controlled_practice.tutorNote,
     transcript: lesson.prompts.controlled_practice.transcript,
     ttsText: lesson.prompts.controlled_practice.transcript,
   },
@@ -2001,7 +2088,7 @@ const b1Ch1ConversationExercises: Exercise[] = [
     lessonId: "lesson-b1-professional",
     stepType: "conversation",
     interactionMode: "speak_response",
-    prompt: "Stel jezelf voor aan een mogelijke werkgever: beroep, ervaring, en één ambitie. Gebruik 'werkzaam als' en de perfectum.",
+    prompt: "Stel jezelf voor aan een mogelijke werkgever: beroep, ervaring, en één ambitie. Gebruik 'werkzaam als' en het perfectum.",
     expectedOutputs: ["werkzaam als", "heb", "ben", "afgestudeerd", "gewerkt"],
     allowedVariants: ["werkzaam als", "heb gewerkt", "ben afgestudeerd", "op dit moment", "daarvoor"],
     scoringMode: "rubric",
@@ -2013,7 +2100,7 @@ const b1Ch1ConversationExercises: Exercise[] = [
       openingInstruction: "Open with a friendly professional greeting and one question, e.g. 'Hallo! Leuk je te ontmoeten. Wat doe je voor werk?' or 'Goedenavond! Ben jij ook op zoek naar iets nieuws?'",
       scenario: "You are a friendly Dutch recruiter at a networking event in Utrecht. You're interested in the learner's professional background. Ask follow-up questions about where they studied and what they want to do next. Be encouraging but professional.",
       suggestedResponses: [
-        "Introduce your current role and give some background, e.g. 'Ik ben werkzaam als [functie]. Ik heb in 2020 afgestudeerd aan de universiteit en daarvoor heb ik een jaar stage gelopen.'",
+        "Introduce your current role and give some background, e.g. 'Ik ben werkzaam als [functie]. Ik ben in 2020 afgestudeerd aan de universiteit en daarvoor heb ik een jaar stage gelopen.'",
         "Respond to their question and mention an ambition, e.g. 'Op dit moment wil ik mijn ervaring uitbreiden in [sector].'",
       ],
       targetGrammarNote: "Learner should use 'werkzaam als' for their current role, at least one perfectum sentence (heb/ben + past participle), and at least one chronological expression (daarvoor / op dit moment / in [year]).",
@@ -2285,7 +2372,7 @@ const lessonConversationExercises: Exercise[] = [
     allowedVariants: ["is afkomstig", "afkomstig uit", "voelt zich", "ze voelt zich", "heeft", "woont", "ze woont", "haar"],
     scoringMode: "rubric",
     targetItemIds: ["item-gegaan", "item-gekocht"],
-    hint: "Relay in derde persoon met de perfectum: ze is afkomstig uit..., ze is naar Nederland gegaan, ze heeft een appartement gekocht, ze voelt zich thuis.",
+    hint: "Relay in derde persoon met het perfectum: ze is afkomstig uit..., ze is naar Nederland gegaan, ze heeft een appartement gekocht, ze voelt zich thuis.",
     requiredTerms: ["is afkomstig", "voelt zich"],
     conversationConfig: {
       turns: 2,

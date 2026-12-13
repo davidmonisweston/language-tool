@@ -3380,3 +3380,37 @@ describe("fill-in feedback tells an ending error from a spelling slip (chapters 
     expect(buildFeedback(e, r, answer).explanation).toMatch(/“bedraagd”/);
   });
 });
+
+describe("multi-blank fill-ins (hotfix 2026-12-13: correct 'mijn broer, mijn moeder, mijn vader' was rejected)", async () => {
+  const { extractClozeTemplate } = await import("@/lib/markdown");
+  const multi = initialState.exercises
+    .map((e) => ({ e, parts: extractClozeTemplate(e.prompt) }))
+    .filter(({ parts }) => parts.length >= 3);
+
+  it("finds the multi-blank exercises", () => {
+    expect(multi.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it.each(multi.map(({ e, parts }) => [e.id, e, parts] as const))("%s declares one answer list per blank", (_id, e, parts) => {
+    expect(e.gapAnswers?.length).toBe(parts.length - 1);
+  });
+
+  it.each(multi.map(({ e, parts }) => [e.id, e, parts] as const))("%s accepts its correct completion and rejects each wrong blank", (_id, e, parts) => {
+    const right = e.gapAnswers!.map((alts) => alts[0]);
+    // What a learner would type: the quoted sentence with the blanks filled.
+    const sentence = (values: string[]) => parts
+      .map((p, i) => (i === 0 ? p.split(/[‘'"*:]\s*/).pop()! : p.replace(/[’'"*]+$/, "")) + (values[i] ?? ""))
+      .join("");
+    for (const input of [sentence(right), right.join(" ")]) {
+      const ev = evaluateExerciseDeterministically(input, e);
+      expect(ev.correctnessScore, input).toBe(1);
+      expect(buildFeedback(e, ev, input).retryRequested, input).toBe(false);
+    }
+    right.forEach((_, i) => {
+      const wrong = right.map((v, j) => (j === i ? "xyzzy" : v));
+      const ev = evaluateExerciseDeterministically(sentence(wrong), e);
+      expect(ev.correctnessScore, `blank ${i + 1} wrong`).toBeLessThan(1);
+      expect(buildFeedback(e, ev, sentence(wrong)).retryRequested, `blank ${i + 1} wrong`).toBe(true);
+    });
+  });
+});

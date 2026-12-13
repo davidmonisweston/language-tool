@@ -1,4 +1,5 @@
 import { CEFRBand, CanDoStatement, CourseSection, ErrorProfile, Exercise, GrammarPattern, LanguageItem, Lesson, LessonGenre, LessonIntro, PassageType, PlacementTask, UserProfile, DEFAULT_LANGUAGE_ID, deriveTargetItemIds } from "@/lib/types";
+import { gapAnswers } from "./gap-answers";
 import { skills } from "./skills";
 import { scenarios, scenarioChunks } from "./scenarios";
 
@@ -1935,6 +1936,7 @@ export const exercises: Exercise[] = (_exercisesRaw as Exercise[]).map(e => ({
   // the recall label and the SRS update reflect what was tested (not the whole lesson).
   // See deriveTargetItemIds in lib/types.ts for the why.
   targetItemIds: deriveTargetItemIds(e.targetItemIds, languageItems, [e.prompt, ...(e.expectedOutputs ?? [])]),
+  ...(gapAnswers[e.id] ? { gapAnswers: gapAnswers[e.id] } : {}),
   contentVersion: 1 as const,
   languageId: 'nl' as const,
 }));

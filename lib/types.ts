@@ -270,6 +270,8 @@ export interface Exercise {
   prompt: string;
   expectedOutputs: string[];
   allowedVariants: string[];
+  /** Fill-ins with several blanks: accepted answers for each blank, in order. */
+  gapAnswers?: string[][];
   scoringMode: "exact" | "variant" | "rubric";
   targetItemIds: string[];
   audioUrl?: string;

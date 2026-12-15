@@ -219,8 +219,8 @@ describe("runDeterministicDiagnostics", () => {
 // ---------------------------------------------------------------------------
 
 describe("misconceptions data integrity", () => {
-  it("has exactly 28 misconceptions", () => {
-    expect(misconceptions).toHaveLength(28);
+  it("has exactly 23 misconceptions", () => {
+    expect(misconceptions).toHaveLength(23);
   });
 
   it("all misconceptions have unique IDs", () => {

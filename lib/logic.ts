@@ -1,7 +1,7 @@
 import { gradeWithRubric as evaluateRubricWithAnthropic, respondToReflection, RubricEvaluation } from "@/lib/providers/grading";
 import { initialState } from "@/lib/data";
 import { DEFAULT_FEATURES } from "@/lib/config/features";
-import { diagnoseAttempt } from "@/lib/diagnostics/attempt-diagnosis";
+import { diagnoseAttempt, lessonSkillIds } from "@/lib/diagnostics/attempt-diagnosis";
 import type { DetectedIssue } from "@/lib/diagnostics/types";
 import { getAppStateForUser, saveLessonSession, recordStepAttempt, upsertUserPreferences } from "@/lib/store";
 import { assessPronunciation, PronunciationOutcome } from "@/lib/providers/pronunciation";
@@ -2410,13 +2410,13 @@ export async function submitLessonAttempt(
   if (DEFAULT_FEATURES.misconceptionEngine) {
     const lesson = state.lessons.find((l) => l.id === exercise.lessonId);
     const diagnosis = diagnoseAttempt({
-      text: payload.inputText,
+      text: inputTextForGrading,
       stepType: exercise.stepType,
       userId,
       cefrBand: lesson?.cefrBand ?? "A2 Consolidation",
       misconceptions: initialState.misconceptions,
       priorAttempts: state.attempts,
-      scenarioRequiredSkills: lesson?.targetSkills ?? [],
+      scenarioRequiredSkills: lesson ? lessonSkillIds(lesson, initialState.grammarPatterns) : [],
       formal: lesson?.grammarPatternIds.includes("gp-u-register") ?? false,
       skillLabels: Object.fromEntries(initialState.skills.map((sk) => [sk.id, sk.label])),
     });
@@ -2424,7 +2424,7 @@ export async function submitLessonAttempt(
     diagnosticFocus = diagnosis.focus;
   }
 
-  const feedbackPayload = buildFeedback(exercise, result, payload.inputText);
+  const feedbackPayload = buildFeedback(exercise, result, inputTextForGrading);
   const feedback: FeedbackEvent = {
     id: `feedback-${Date.now()}`,
     attemptId: attempt.id,

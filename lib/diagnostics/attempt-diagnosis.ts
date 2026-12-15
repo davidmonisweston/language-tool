@@ -1,4 +1,4 @@
-import type { Misconception } from "@/lib/types";
+import type { GrammarPattern, Lesson, Misconception } from "@/lib/types";
 import type { DetectedIssue, SkillHistory } from "./types";
 import { runDeterministicChecks } from "./deterministic";
 import { prioritiseIssues } from "./prioritise";
@@ -67,4 +67,9 @@ export function diagnoseAttempt(input: {
     maxFocus: input.maxFocus ?? 2,
   });
   return { errorTags: issues.map((i) => i.misconceptionId!).filter(Boolean), focus };
+}
+
+/** The library skills a lesson targets, through its grammar patterns. */
+export function lessonSkillIds(lesson: Pick<Lesson, "grammarPatternIds">, patterns: GrammarPattern[]): string[] {
+  return [...new Set(lesson.grammarPatternIds.flatMap((id) => patterns.find((p) => p.id === id)?.skillIds ?? []))];
 }

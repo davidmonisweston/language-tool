@@ -16,9 +16,6 @@ describe("mistake library", () => {
   });
 
   it.each([
-    ["ik woon hier al 18 jaren", "plural_after_number"],
-    ["ik ging naar universiteit in Leiden", "missing_article_institution"],
-    ["in 2019 woonde ik naar Utrecht", "woonde_for_move"],
     ["ik heb naar Nederland gegaan voor mijn werk", "hebben_motion_verb"],
     ["ik heb gisteren naar mijn werk gefietst", "hebben_motion_verb"],
     ["Volgend jaar ik wil verhuizen", "no_inversion_after_adverb"],
@@ -48,6 +45,20 @@ describe("mistake library", () => {
     "Dit is een goed idee",
     "Kunt u mij de informatie sturen?",
     "ik moet naar huis gaan",
+    "een grote stad",
+    "de nieuwe baan",
+    "een goede vraag",
+    "Ik mis je",
+    "al je vrienden",
+    "Ik ga voor twee weken naar Spanje",
+    "Ik ben voor twee weken op vakantie",
+    "Het boek is geschreven door Jan.",
+    "Het huis is gemaakt van hout.",
+    "Is een afspraak nodig?",
+    "Ik weet dat hij morgen afspreekt.",
+    "Ik blijf thuis omdat ik moet werken.",
+    "ik heb pijn in mijn buik",
+    "ik woon hier al 18 jaar",
     "ik heb gisteren een uur gefietst",
     "ik heb in het park gelopen",
     "nu ik hier woon, fiets ik elke dag",
@@ -55,8 +66,8 @@ describe("mistake library", () => {
     "hij is groter dan ik dacht",
     "ik wil morgen komen",
   ])("leaves correct B1 sentences alone: %s", (text) => {
-    const tags = runDeterministicChecks(text, misconceptions).map((i) => i.errorTag);
-    expect(tags.filter((t) => ["plural_after_number", "missing_article_institution", "woonde_for_move", "separable_verb_not_split", "omdat_main_clause_order", "want_verb_final", "wrong_participle_prefix", "er_omission_existential", "can_you_for_polite_request", "modal_infinitive_wrong_position", "hebben_motion_verb", "no_inversion_after_adverb"].includes(t))).toEqual([]);
+    const tags = runDeterministicChecks(text, misconceptions.filter((m) => !m.context)).map((i) => i.errorTag);
+    expect(tags).toEqual([]);
   });
 });
 
@@ -76,7 +87,7 @@ describe("diagnoseAttempt", () => {
 
   it("diagnoses free writing steps only", () => {
     expect(DIAGNOSED_STEP_TYPES).toEqual(expect.arrayContaining(["production", "transfer"]));
-    expect(diagnoseAttempt({ ...base, text: "ik woon hier al 18 jaren", stepType: "comprehension_task", userId: "u1", priorAttempts: [] })).toEqual({ errorTags: [], focus: [] });
+    expect(diagnoseAttempt({ ...base, text: "ik woon hier voor twee jaar", stepType: "comprehension_task", userId: "u1", priorAttempts: [] })).toEqual({ errorTags: [], focus: [] });
   });
 
   it("treats je/jij as a mistake only where the step asks for u", () => {
@@ -87,32 +98,58 @@ describe("diagnoseAttempt", () => {
   });
 
   it("names each mistake in words, not by its internal tag", () => {
-    const r = diagnoseAttempt({ ...base, text: "ik woon hier al 18 jaren", stepType: "production", userId: "u1", priorAttempts: [],
-      skillLabels: { "nl.function.express_duration": "Saying how long" } });
+    const r = diagnoseAttempt({ ...base, text: "ik woon hier voor twee jaar", stepType: "production", userId: "u1", priorAttempts: [],
+      skillLabels: { "nl.lexis.chunks.al_duration": "Saying how long" } });
     expect(r.focus[0].label).toBe("Saying how long");
   });
 
   it("returns the detected mistake ids to store on the attempt", () => {
-    const r = diagnoseAttempt({ ...base, text: "ik woon hier al 18 jaren", stepType: "production", userId: "u1", priorAttempts: [] });
-    expect(r.errorTags).toContain("nl.transfer.en.plural_after_number");
+    const r = diagnoseAttempt({ ...base, text: "ik woon hier voor twee jaar", stepType: "production", userId: "u1", priorAttempts: [] });
+    expect(r.errorTags).toContain("nl.transfer.en.voor_duration");
     expect(r.focus[0].timesSeenBefore).toBe(0);
   });
 
   it("counts how often this learner made the same mistake before, ignoring other learners", () => {
-    const id = "nl.transfer.en.plural_after_number";
+    const id = "nl.transfer.en.voor_duration";
     const r = diagnoseAttempt({
-      ...base, text: "al 3 jaren", stepType: "transfer", userId: "u1",
+      ...base, text: "ik werk hier voor drie jaar", stepType: "transfer", userId: "u1",
       priorAttempts: [prior([id]), prior([id]), prior([id], "u2"), prior([])],
     });
     expect(r.focus.find((i) => i.misconceptionId === id)?.timesSeenBefore).toBe(2);
   });
 
-  it("ranks a mistake the learner keeps making above a one-off of equal weight", () => {
-    const a = "nl.transfer.en.plural_after_number";
-    const r = diagnoseAttempt({
-      ...base, text: "ik ging naar universiteit, al 3 jaren", stepType: "production", userId: "u1",
-      priorAttempts: Array.from({ length: 5 }, () => prior([a])),
+  it.each(["nl.transfer.en.voor_duration", "nl.transfer.en.hebben_motion_verb"])(
+    "ranks a mistake the learner keeps making (%s) above a one-off of equal weight", (repeated) => {
+      const r = diagnoseAttempt({
+        ...base, text: "ik woon hier voor twee jaar en ik heb naar huis gegaan", stepType: "production", userId: "u1",
+        priorAttempts: Array.from({ length: 5 }, () => prior([repeated])),
+      });
+      expect(r.focus[0].misconceptionId).toBe(repeated);
     });
-    expect(r.focus[0].misconceptionId).toBe(a);
+});
+
+describe("lesson relevance (review 2026-12-13: no lesson skill matched any library skill)", async () => {
+  const { initialState } = await import("@/lib/data");
+  const { lessonSkillIds } = await import("./attempt-diagnosis");
+  const librarySkills = new Set(misconceptions.map((m) => m.targetSkillId));
+
+  it("most lessons with a grammar target link to at least one library skill", () => {
+    const withGrammar = initialState.lessons.filter((l) => l.grammarPatternIds.length > 0);
+    const linked = withGrammar.filter((l) => lessonSkillIds(l, initialState.grammarPatterns).some((s) => librarySkills.has(s)));
+    expect(linked.length / withGrammar.length).toBeGreaterThan(0.5);
+  });
+
+  it("every mapped skill is one the library can detect", () => {
+    for (const p of initialState.grammarPatterns) for (const s of p.skillIds ?? []) expect(librarySkills, `${p.id}: ${s}`).toContain(s);
+  });
+
+  it("a mistake in the lesson's target grammar outranks an incidental one of equal weight", () => {
+    const lesson = initialState.lessons.find((l) => l.id === "lesson-b1-identity")!;
+    const r = diagnoseAttempt({
+      text: "ik woon hier voor twee jaar. Gisteren ik ben naar huis gefietst",
+      stepType: "production", userId: "u1", cefrBand: "B1 Bridge", misconceptions, priorAttempts: [],
+      scenarioRequiredSkills: lessonSkillIds(lesson, initialState.grammarPatterns),
+    });
+    expect(r.focus[0].misconceptionId).toBe("nl.transfer.en.no_inversion_after_adverb");
   });
 });

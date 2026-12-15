@@ -36,9 +36,9 @@ function priorityScore(issue: DetectedIssue, ctx: PrioritisationContext): number
     0.30 * communicativeImpactWeight(issue) +
     0.25 * scenarioRelevanceWeight(issue, ctx) +
     0.15 * recurrenceWeight(issue, ctx) +
-    0.10 * issue.confidence +   // prerequisiteWeight proxy
-    0.10 * issue.confidence +   // srsDueWeight proxy (no SRS state in pure fn)
     0.10 * teachabilityWeight(issue, ctx)
+    // Prerequisite and due-for-review signals belong here once they exist;
+    // they are left out rather than faked.
   );
 }
 

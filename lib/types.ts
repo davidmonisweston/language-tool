@@ -256,6 +256,8 @@ export interface GrammarPattern {
   pattern: string;
   explanation: string;
   prerequisiteIds: string[];
+  /** Skill ids (content/nl/skills.ts) this grammar practises, for ranking mistakes. */
+  skillIds?: string[];
   contentVersion?: number;
   languageId?: LanguageId;
 }

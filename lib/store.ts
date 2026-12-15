@@ -169,7 +169,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
         .from("step_attempts")
         .select("id,lesson_attempt_id,user_id,step_id,attempt_number,user_response,deterministic_score,is_correct,created_at,error_tags")
         .eq("user_id", userId)
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: true }),
       db
         .from("profiles")
         .select("id,email,display_name,preferences")

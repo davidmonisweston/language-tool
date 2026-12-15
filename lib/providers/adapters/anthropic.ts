@@ -21,6 +21,8 @@ type RubricEvaluation = {
   correctionNote?: string;
   errors?: Array<{ error: string; correction: string }>;
   confirmedTerms?: string[];
+  /** True when the grade was raised because the model failed the form but named no mistake. */
+  unnamedErrorPassed?: boolean;
   /** The model that graded and its reported token usage, for billing. */
   model?: string;
   usage?: { inputTokens: number; outputTokens: number };
@@ -93,7 +95,12 @@ export function hasAnthropicRubricSupport() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
-export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInput: string): Promise<RubricEvaluation | null> {
+export async function evaluateRubricWithAnthropic(
+  exercise: Exercise,
+  learnerInput: string,
+  /** Grade with another model (evaluation scripts). */
+  opts?: { model?: string },
+): Promise<RubricEvaluation | null> {
   const config = getAnthropicConfig();
   if (!config) {
     return null;
@@ -124,7 +131,9 @@ export async function evaluateRubricWithAnthropic(exercise: Exercise, learnerInp
     const result = await requestRubric(config.apiKey, MODELS.anthropicFeedback, system, user, true, learnerInput).catch(() => null);
     if (result) return result;
   }
-  return (await requestRubric(config.apiKey, config.model, system, user, false, learnerInput))!;
+  const model = opts?.model ?? config.model;
+  // A deployment can grade everything with the feedback model (ANTHROPIC_MODEL).
+  return (await requestRubric(config.apiKey, model, system, user, model === MODELS.anthropicFeedback, learnerInput))!;
 }
 
 async function requestRubric(apiKey: string, model: string, system: string, user: string, feedbackModel: boolean, learnerInput: string): Promise<RubricEvaluation | null> {
@@ -238,6 +247,8 @@ export function parseRubricToolResponse(input: Record<string, unknown>, learnerI
     : undefined;
 
   const score = clampScore(typeof input.correctnessScore === "number" ? input.correctnessScore : 0.2);
+  const explanation = typeof input.explanation === "string" ? stripGradingMetaCommentary(input.explanation.trim().replace(/["'>]+$/, "").trimEnd()) || undefined : undefined;
+
   // A fail with a high score, no error type and no correction contradicts the
   // model's own grading (seen live: "fully correct … Well done" marked as a fail).
   const nothingWrong = score >= 0.9 && targetError === "none" && errors.length === 0;
@@ -261,9 +272,10 @@ export function parseRubricToolResponse(input: Record<string, unknown>, learnerI
     targetError: unnamedFormError ? "none" : targetError,
     gradingSource: "anthropic",
     hint,
-    explanation: typeof input.explanation === "string" ? stripGradingMetaCommentary(input.explanation.trim().replace(/["'>]+$/, "").trimEnd()) || undefined : undefined,
+    explanation,
     errors: errors.length > 0 ? errors : undefined,
     confirmedTerms,
+    ...(unnamedFormError ? { unnamedErrorPassed: true } : {}),
   };
 }
 
@@ -320,10 +332,13 @@ export async function respondToReflectionWithAnthropic(exercise: Exercise, learn
   }
   const payload = (await response.json()) as AnthropicResponse;
   const toolUse = payload.content?.find((entry) => entry.type === "tool_use" && entry.name === REFLECTION_TOOL.name);
-  if (toolUse?.input) return parseReflectionToolResponse(toolUse.input, learnerInput);
+  // The model and its reported tokens, for billing (the thinking makes estimates unreliable).
+  const usage = payload.usage ? { inputTokens: payload.usage.input_tokens, outputTokens: payload.usage.output_tokens } : undefined;
+  const meta = { model: MODELS.anthropicFeedback, usage };
+  if (toolUse?.input) return { ...parseReflectionToolResponse(toolUse.input, learnerInput), ...meta };
   // Plain-text answer instead of the tool: use it as the acknowledgement.
   const text = payload.content?.filter((e) => e.type === "text").map((e) => e.text ?? "").join(" ").trim() ?? "";
-  return parseReflectionToolResponse({ acknowledgement: text }, learnerInput);
+  return { ...parseReflectionToolResponse({ acknowledgement: text }, learnerInput), ...meta };
 }
 
 /**

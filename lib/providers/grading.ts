@@ -96,9 +96,10 @@ export async function respondToReflection(
   if (opts?.userId) {
     const language = exercise.languageId ?? DEFAULT_LANGUAGE_ID;
     const system = getPrompt(REFLECTION_PROMPT_NAME, language, REFLECTION_PROMPT_VERSION).template;
-    const inputTokens = estimateTokens(system + JSON.stringify({ prompt: exercise.prompt, learnerInput }));
-    const outputTokens = 600; // estimate incl. thinking; max_tokens is 1536
-    const model = MODELS.anthropicFeedback;
+    // Reported token counts when the response carried them; estimates otherwise.
+    const inputTokens = result?.usage?.inputTokens ?? estimateTokens(system + JSON.stringify({ prompt: exercise.prompt, learnerInput }));
+    const outputTokens = result?.usage?.outputTokens ?? 600; // estimate incl. thinking; max_tokens is 1536
+    const model = result?.model ?? MODELS.anthropicFeedback;
     await writeBillableUsage({
       userId: opts.userId,
       organisationId: opts.organisationId,

@@ -1,0 +1,1191 @@
+[
+ {
+  "id": "c001",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c002",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c003",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Ik wonen",
+    "correction": "Ik woon",
+    "rule": "verb conjugation: ik + stem",
+    "required": true
+   },
+   {
+    "quote": "Mijn zus woon",
+    "correction": "Mijn zus woont",
+    "rule": "verb conjugation: hij/zij + stem + t",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c004",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "woont in Amsterdam ook",
+    "correction": "woont ook in Amsterdam",
+    "rule": "position of 'ook' before the place phrase",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c005",
+  "acceptable": true,
+  "errors": [
+   {
+    "quote": "woont in Londen met haar man",
+    "correction": "woont met haar man in Londen",
+    "rule": "word order: 'met' phrase before place (more natural)",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c006",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Haar vrouw heet Sara",
+    "correction": "Zijn vrouw heet Sara",
+    "rule": "possessive: zijn for a male owner",
+    "required": true
+   },
+   {
+    "quote": "met zijn man",
+    "correction": "met haar man",
+    "rule": "possessive: haar for a female owner",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c007",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "twee broer",
+    "correction": "twee broers",
+    "rule": "plural noun after a number",
+    "required": true
+   },
+   {
+    "quote": "hun naam is Poes",
+    "correction": "die heet Poes",
+    "rule": "possessive/pronoun: 'hun' is plural; use 'die heet' or 'haar/zijn naam'",
+    "required": true
+   },
+   {
+    "quote": "Mijn vader werk",
+    "correction": "Mijn vader werkt",
+    "rule": "verb conjugation: hij + stem + t",
+    "required": true
+   },
+   {
+    "quote": "in een school",
+    "correction": "op een school",
+    "rule": "preposition: werken op een school",
+    "required": true
+   },
+   {
+    "quote": "",
+    "correction": "Use zijn and haar",
+    "rule": "task requirement: use mijn, zijn, haar",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c008",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "",
+    "correction": "Write 3–4 sentences",
+    "rule": "task requirement: 3–4 sentences",
+    "required": true
+   },
+   {
+    "quote": "",
+    "correction": "Use zijn",
+    "rule": "task requirement: use mijn, zijn, haar",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c009",
+  "acceptable": true,
+  "errors": [
+   {
+    "quote": "In mijn kamer is er een bed en een bureau.",
+    "correction": "In mijn kamer staan een bed en een bureau.",
+    "rule": "positional verb / plural agreement with two nouns (more natural)",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c010",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Het zijn twee ramen",
+    "correction": "Er zijn twee ramen",
+    "rule": "existential 'er zijn', not 'het zijn'",
+    "required": true
+   },
+   {
+    "quote": "Er is niet een kast",
+    "correction": "Er is geen kast",
+    "rule": "negation of an indefinite noun: geen",
+    "required": true
+   },
+   {
+    "quote": "In mijn kamer is een bed",
+    "correction": "Er is een bed in mijn kamer",
+    "rule": "task requirement: use 'er is'",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c011",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "",
+    "correction": "Use 'er zijn' (e.g. Er zijn twee schilderijen.)",
+    "rule": "task requirement: use er is, er zijn, er is geen",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c012",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "drie stoel",
+    "correction": "drie stoelen",
+    "rule": "plural noun after a number",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c013",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c014",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Deze week ik moet werken veel",
+    "correction": "Deze week moet ik veel werken",
+    "rule": "inversion after a fronted time phrase; infinitive at the end",
+    "required": true
+   },
+   {
+    "quote": "Ik wil gaan naar de bioscoop",
+    "correction": "Ik wil naar de bioscoop gaan",
+    "rule": "infinitive at the end of the clause",
+    "required": true
+   },
+   {
+    "quote": "Ik kan uitslapen op zaterdag",
+    "correction": "Ik kan op zaterdag uitslapen",
+    "rule": "time phrase before the infinitive (more natural)",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c015",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "",
+    "correction": "Write 3–4 sentences, including one about what you can (kan) do",
+    "rule": "task requirement: 3–4 sentences with kan, moet, wil",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c016",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "en slapen veel",
+    "correction": "en veel slapen",
+    "rule": "infinitive at the end of the clause",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c017",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c018",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Om zeven uur ik sta op",
+    "correction": "Om zeven uur sta ik op",
+    "rule": "inversion: verb second after a fronted time phrase",
+    "required": true
+   },
+   {
+    "quote": "Daarna ik drink koffie",
+    "correction": "Daarna drink ik koffie",
+    "rule": "inversion: verb second after a fronted time word",
+    "required": true
+   },
+   {
+    "quote": "'s Avonds ik kijk tv",
+    "correction": "'s Avonds kijk ik tv",
+    "rule": "inversion: verb second after a fronted time word",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c019",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Daarna ik ga",
+    "correction": "Daarna ga ik",
+    "rule": "inversion: verb second after a fronted time word",
+    "required": true
+   },
+   {
+    "quote": "naar mijn werk met de fiets",
+    "correction": "met de fiets naar mijn werk",
+    "rule": "word order: manner before place (more natural)",
+    "required": false
+   },
+   {
+    "quote": "",
+    "correction": "Write 3–4 sentences",
+    "rule": "task requirement: 3–4 sentences",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c020",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "",
+    "correction": "Write 3–4 sentences",
+    "rule": "task requirement: 3–4 sentences",
+    "required": true
+   },
+   {
+    "quote": "",
+    "correction": "Begin at least two sentences with a time word (e.g. Meestal sta ik om half acht op.)",
+    "rule": "task requirement: two sentences starting with a time word",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c021",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c022",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "heb ik naar de markt gefietst",
+    "correction": "ben ik naar de markt gefietst",
+    "rule": "auxiliary 'zijn' for movement to a destination",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c023",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Gisteren ik ben",
+    "correction": "Gisteren ben ik",
+    "rule": "inversion: verb second after a fronted time word",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c024",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c025",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c026",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "ben ik veel gewerkt",
+    "correction": "heb ik veel gewerkt",
+    "rule": "werken takes hebben",
+    "required": true
+   },
+   {
+    "quote": "een film gekijkt",
+    "correction": "een film gekeken",
+    "rule": "irregular past participle of kijken",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c027",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c028",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Ik heb naar huis gefietst",
+    "correction": "Ik ben naar huis gefietst",
+    "rule": "zijn with movement verb + destination",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c029",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c030",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Met een vrije week ik zou gaan naar Italië",
+    "correction": "Met een vrije week zou ik naar Italië gaan",
+    "rule": "inversion after fronted element; infinitive at end",
+    "required": true
+   },
+   {
+    "quote": "Ik zou graag eten veel pasta",
+    "correction": "Ik zou graag veel pasta eten",
+    "rule": "infinitive at end of clause",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c031",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c032",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "ik zal elke dag zwemmen",
+    "correction": "ik zou elke dag zwemmen",
+    "rule": "hypothetical needs zou, not zal",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c033",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c034",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "omdat je beweegt veel",
+    "correction": "omdat je veel beweegt",
+    "rule": "verb at end of subordinate clause",
+    "required": true
+   },
+   {
+    "quote": "als het regent het is niet leuk",
+    "correction": "als het regent, is het niet leuk",
+    "rule": "inversion after subordinate clause",
+    "required": true
+   },
+   {
+    "quote": "Daarom ik neem de bus",
+    "correction": "Daarom neem ik de bus",
+    "rule": "inversion after daarom",
+    "required": true
+   },
+   {
+    "quote": "goedkoop maar",
+    "correction": "goedkoop, maar",
+    "rule": "comma before maar",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c035",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c036",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c037",
+  "acceptable": true,
+  "errors": [
+   {
+    "quote": "Geachte heer, mevrouw,",
+    "correction": "Geachte heer/mevrouw,",
+    "rule": "conventional salutation form",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c038",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Hoi",
+    "correction": "Geachte heer/mevrouw",
+    "rule": "formal salutation with geachte",
+    "required": true
+   },
+   {
+    "quote": "Kun je mij vertellen",
+    "correction": "Kunt u mij vertellen",
+    "rule": "formal u-form",
+    "required": true
+   },
+   {
+    "quote": "Groetjes, Sam",
+    "correction": "Met vriendelijke groet, Sam",
+    "rule": "formal closing",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c039",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Kan jij mij helpen?",
+    "correction": "Kunt u mij helpen?",
+    "rule": "formal u-form",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c040",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c041",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c042",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "de stad moet meer fietspaden aanleggen",
+    "correction": "de stad meer fietspaden moet aanleggen",
+    "rule": "verbs at end of dat-clause",
+    "required": true
+   },
+   {
+    "quote": "Volgens mij het verkeer wordt veiliger",
+    "correction": "Volgens mij wordt het verkeer veiliger",
+    "rule": "inversion after volgens mij",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c043",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c044",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "volgens mij het is soms eenzaam",
+    "correction": "volgens mij is het soms eenzaam",
+    "rule": "inversion after volgens mij",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c045",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c046",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "18 jaren",
+    "correction": "18 jaar",
+    "rule": "jaar stays singular after a number",
+    "required": true
+   },
+   {
+    "quote": "Ik woonde 18 jaren in Manchester",
+    "correction": "Ik heb 18 jaar in Manchester gewoond",
+    "rule": "perfect for completed period",
+    "required": false
+   },
+   {
+    "quote": "In 2019 woonde ik naar Utrecht",
+    "correction": "In 2019 ben ik naar Utrecht verhuisd",
+    "rule": "wrong verb: verhuizen for moving",
+    "required": true
+   },
+   {
+    "quote": "omdat mijn vriendin is Nederlands",
+    "correction": "omdat mijn vriendin Nederlands is",
+    "rule": "verb at end of subordinate clause",
+    "required": true
+   },
+   {
+    "quote": "Ik heb naar Nederland gegaan",
+    "correction": "Ik ben naar Nederland gegaan",
+    "rule": "gaan takes zijn",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c047",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c048",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Nu ik woon in Utrecht",
+    "correction": "Nu woon ik in Utrecht",
+    "rule": "inversion after fronted adverb",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c049",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c050",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "ik woon hier voor vijf jaar",
+    "correction": "ik woon hier al vijf jaar",
+    "rule": "al for ongoing duration, not voor",
+    "required": true
+   },
+   {
+    "quote": "Gisteren ik ben naar de bibliotheek gefietst",
+    "correction": "Gisteren ben ik naar de bibliotheek gefietst",
+    "rule": "inversion after fronted adverb",
+    "required": true
+   },
+   {
+    "quote": "Ik opbel mijn moeder elke week",
+    "correction": "Ik bel mijn moeder elke week op",
+    "rule": "separable verb splits in main clause",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c051",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c052",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Eerst ik woonde",
+    "correction": "Eerst woonde ik",
+    "rule": "inversion after fronted adverb (V2)",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c053",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c054",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "heb ik afgestudeerd",
+    "correction": "ben ik afgestudeerd",
+    "rule": "afstuderen takes zijn in perfectum",
+    "required": true
+   },
+   {
+    "quote": "Daarna ik heb gewerkt",
+    "correction": "Daarna heb ik gewerkt",
+    "rule": "inversion after fronted adverb (V2)",
+    "required": true
+   },
+   {
+    "quote": "gewerkt als docent voor vijf jaar",
+    "correction": "vijf jaar als docent gewerkt",
+    "rule": "duration without 'voor'; participle at end",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c055",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c056",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Daarna ik ben gaan werken",
+    "correction": "Daarna ben ik gaan werken",
+    "rule": "inversion after fronted adverb (V2)",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c057",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c058",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Ik heb in Glasgow opgegroeid",
+    "correction": "Ik ben in Glasgow opgegroeid",
+    "rule": "opgroeien takes zijn in perfectum",
+    "required": true
+   },
+   {
+    "quote": "Ik voel thuis",
+    "correction": "Ik voel me thuis",
+    "rule": "reflexive verb zich thuis voelen",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c059",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c060",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "omdat ik heb hier veel vrienden",
+    "correction": "omdat ik hier veel vrienden heb",
+    "rule": "verb-final in subordinate clause",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c061",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c062",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Volgend jaar ik wil verhuizen",
+    "correction": "Volgend jaar wil ik verhuizen",
+    "rule": "inversion after fronted time expression (V2)",
+    "required": true
+   },
+   {
+    "quote": "omdat wij hebben een baby",
+    "correction": "omdat wij een baby hebben",
+    "rule": "verb-final in subordinate clause",
+    "required": true
+   },
+   {
+    "quote": "Ik hoop om mijn examen",
+    "correction": "Ik hoop mijn examen",
+    "rule": "'om' usually omitted after hopen",
+    "required": false
+   },
+   {
+    "quote": "in twee jaren",
+    "correction": "over twee jaar",
+    "rule": "'over' for future time; 'jaar' after a number",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c063",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c064",
+  "acceptable": true,
+  "errors": [
+   {
+    "quote": "Ik hoop om een tuin te hebben",
+    "correction": "Ik hoop een tuin te hebben",
+    "rule": "'om' usually omitted after hopen",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c065",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c066",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "volgende week ik werk",
+    "correction": "volgende week werk ik",
+    "rule": "inversion after fronted time expression (V2)",
+    "required": true
+   },
+   {
+    "quote": "Woensdag ik werk thuis",
+    "correction": "Woensdag werk ik thuis",
+    "rule": "inversion after fronted time expression (V2)",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c067",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c068",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "dinsdag ik werk thuis",
+    "correction": "dinsdag werk ik thuis",
+    "rule": "inversion after fronted time expression (V2)",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c069",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c070",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Hoi dokter, kan jij",
+    "correction": "Beste dokter, kunt u",
+    "rule": "formal register (u) for a GP",
+    "required": true
+   },
+   {
+    "quote": "Ik moet werken donderdag",
+    "correction": "Ik moet donderdag werken",
+    "rule": "infinitive at end; time before verb cluster",
+    "required": true
+   },
+   {
+    "quote": "Doei, Sam",
+    "correction": "Met vriendelijke groet, Sam",
+    "rule": "formal closing for a GP",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c071",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c072",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Ik ben ziek donderdag",
+    "correction": "Ik ben donderdag ziek",
+    "rule": "time expression before predicate",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c073",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "naar het Zuid",
+    "correction": "naar Amsterdam Zuid",
+    "rule": "station names take no article",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c074",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Eerst ik neem",
+    "correction": "Eerst neem ik",
+    "rule": "inversion after fronted adverb (V2)",
+    "required": true
+   },
+   {
+    "quote": "Daar ik stap over",
+    "correction": "Daar stap ik over",
+    "rule": "inversion after fronted adverb (V2)",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c075",
+  "acceptable": true,
+  "errors": [
+   {
+    "quote": "Vanaf daar",
+    "correction": "Vandaar",
+    "rule": "standard written form",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c076",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "daar ik stap over",
+    "correction": "daar stap ik over",
+    "rule": "inversion after adverb (verb second)",
+    "required": true
+   },
+   {
+    "quote": "naar de bus 8",
+    "correction": "op bus 8",
+    "rule": "overstappen op + vehicle; no article before line number",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c077",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c078",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "omdat ik wil beginnen mijn eigen bedrijf",
+    "correction": "omdat ik mijn eigen bedrijf wil beginnen",
+    "rule": "verb-final word order in subordinate clause",
+    "required": true
+   },
+   {
+    "quote": "mij toekomst",
+    "correction": "mijn toekomst",
+    "rule": "possessive pronoun mijn",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c079",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c080",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "B2 niveau",
+    "correction": "B2-niveau",
+    "rule": "hyphen in compound with letter/digit",
+    "required": true
+   },
+   {
+    "quote": "omdat ik wil werken in een ziekenhuis",
+    "correction": "omdat ik in een ziekenhuis wil werken",
+    "rule": "verb cluster at end of subordinate clause (more natural)",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c081",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c082",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "omdat de journalist noemt zijn bronnen",
+    "correction": "omdat de journalist zijn bronnen noemt",
+    "rule": "verb-final word order in subordinate clause",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c083",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c084",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "er is geen datum en geen naam van de schrijver staat erbij",
+    "correction": "er staat geen datum en geen naam van de schrijver bij",
+    "rule": "clause structure / coordinated clauses with er",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c085",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c086",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "waren niet eens",
+    "correction": "waren het niet eens",
+    "rule": "fixed expression het eens zijn",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c087",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c088",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Misschien wij kunnen",
+    "correction": "Misschien kunnen wij",
+    "rule": "inversion after adverb (verb second)",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c089",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c090",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "dat er moet meer groen komen in de stad",
+    "correction": "dat er meer groen in de stad moet komen",
+    "rule": "verb-final word order in subordinate clause",
+    "required": true
+   },
+   {
+    "quote": "Bovendien bomen zijn",
+    "correction": "Bovendien zijn bomen",
+    "rule": "inversion after adverb (verb second)",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c091",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "",
+    "correction": "een tweede opiniezin",
+    "rule": "task requires two sentences",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c092",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "dat de supermarkt moet langer open zijn",
+    "correction": "dat de supermarkt langer open moet zijn",
+    "rule": "verb-final word order in subordinate clause",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c093",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c094",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Ik meeneem mijn paspoort",
+    "correction": "Ik neem mijn paspoort mee",
+    "rule": "separable verb meenemen",
+    "required": true
+   },
+   {
+    "quote": "Groeten, Sam",
+    "correction": "Met vriendelijke groet, Sam",
+    "rule": "formal closing to match formal opening",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c095",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c096",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "Ik neem mee mijn paspoort",
+    "correction": "Ik neem mijn paspoort mee",
+    "rule": "separable verb particle at end",
+    "required": true
+   }
+  ]
+ },
+ {
+  "id": "c097",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c098",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "hoeveel dagen ik heb nog?",
+    "correction": "hoeveel dagen heb ik nog?",
+    "rule": "inversion in direct question",
+    "required": true
+   },
+   {
+    "quote": "Groetjes Sam",
+    "correction": "Met vriendelijke groet, Sam",
+    "rule": "register: closing to HR",
+    "required": false
+   }
+  ]
+ },
+ {
+  "id": "c099",
+  "acceptable": true,
+  "errors": []
+ },
+ {
+  "id": "c100",
+  "acceptable": false,
+  "errors": [
+   {
+    "quote": "of ik heb recht op extra vakantiedagen",
+    "correction": "of ik recht heb op extra vakantiedagen",
+    "rule": "verb-final word order in subordinate clause",
+    "required": true
+   }
+  ]
+ }
+]

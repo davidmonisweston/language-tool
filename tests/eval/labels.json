@@ -1,0 +1,1202 @@
+[
+ {
+  "id": "c001",
+  "exerciseId": "lesson-a1-home-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c002",
+  "exerciseId": "lesson-a1-home-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c003",
+  "exerciseId": "lesson-a1-home-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c004",
+  "exerciseId": "lesson-a1-home-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c005",
+  "exerciseId": "lesson-a1-family-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c006",
+  "exerciseId": "lesson-a1-family-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c007",
+  "exerciseId": "lesson-a1-family-production",
+  "intent": "multi_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c008",
+  "exerciseId": "lesson-a1-family-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c009",
+  "exerciseId": "lesson-a1-home-description-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c010",
+  "exerciseId": "lesson-a1-home-description-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c011",
+  "exerciseId": "lesson-a1-home-description-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": false,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": false
+ },
+ {
+  "id": "c012",
+  "exerciseId": "lesson-a1-home-description-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c013",
+  "exerciseId": "lesson-a1-modals-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c014",
+  "exerciseId": "lesson-a1-modals-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c015",
+  "exerciseId": "lesson-a1-modals-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": false,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": false
+ },
+ {
+  "id": "c016",
+  "exerciseId": "lesson-a1-modals-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c017",
+  "exerciseId": "lesson-a1-word-order-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c018",
+  "exerciseId": "lesson-a1-word-order-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c019",
+  "exerciseId": "lesson-a1-word-order-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c020",
+  "exerciseId": "lesson-a1-word-order-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": false,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": false
+ },
+ {
+  "id": "c021",
+  "exerciseId": "lesson-a2-perfect-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c022",
+  "exerciseId": "lesson-a2-perfect-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c023",
+  "exerciseId": "lesson-a2-perfect-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c024",
+  "exerciseId": "lesson-a2-perfect-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c025",
+  "exerciseId": "lesson-a2-hebben-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c026",
+  "exerciseId": "lesson-a2-hebben-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c027",
+  "exerciseId": "lesson-a2-hebben-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c028",
+  "exerciseId": "lesson-a2-hebben-production",
+  "intent": "repeated_word",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c029",
+  "exerciseId": "lesson-a2-conditional-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c030",
+  "exerciseId": "lesson-a2-conditional-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c031",
+  "exerciseId": "lesson-a2-conditional-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c032",
+  "exerciseId": "lesson-a2-conditional-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c033",
+  "exerciseId": "lesson-bridge-connectors-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c034",
+  "exerciseId": "lesson-bridge-connectors-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c035",
+  "exerciseId": "lesson-bridge-connectors-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c036",
+  "exerciseId": "lesson-bridge-connectors-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c037",
+  "exerciseId": "lesson-bridge-register-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c038",
+  "exerciseId": "lesson-bridge-register-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c039",
+  "exerciseId": "lesson-bridge-register-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c040",
+  "exerciseId": "lesson-bridge-register-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c041",
+  "exerciseId": "lesson-bridge-opinion-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c042",
+  "exerciseId": "lesson-bridge-opinion-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c043",
+  "exerciseId": "lesson-bridge-opinion-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c044",
+  "exerciseId": "lesson-bridge-opinion-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c045",
+  "exerciseId": "lesson-b1-identity-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c046",
+  "exerciseId": "lesson-b1-identity-production",
+  "intent": "multi_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c047",
+  "exerciseId": "lesson-b1-identity-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c048",
+  "exerciseId": "lesson-b1-identity-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c049",
+  "exerciseId": "lesson-b1-identity-transfer",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c050",
+  "exerciseId": "lesson-b1-identity-transfer",
+  "intent": "multi_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c051",
+  "exerciseId": "lesson-b1-identity-transfer",
+  "intent": "correct_movement_zijn",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c052",
+  "exerciseId": "lesson-b1-identity-transfer",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c053",
+  "exerciseId": "lesson-b1-professional-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c054",
+  "exerciseId": "lesson-b1-professional-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c055",
+  "exerciseId": "lesson-b1-professional-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c056",
+  "exerciseId": "lesson-b1-professional-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c057",
+  "exerciseId": "lesson-b1-origins-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c058",
+  "exerciseId": "lesson-b1-origins-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c059",
+  "exerciseId": "lesson-b1-origins-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c060",
+  "exerciseId": "lesson-b1-origins-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c061",
+  "exerciseId": "lesson-b1-future-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c062",
+  "exerciseId": "lesson-b1-future-production",
+  "intent": "multi_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c063",
+  "exerciseId": "lesson-b1-future-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": true,
+  "unanimous": false
+ },
+ {
+  "id": "c064",
+  "exerciseId": "lesson-b1-future-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": true,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": false
+ },
+ {
+  "id": "c065",
+  "exerciseId": "lesson-b1-work-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c066",
+  "exerciseId": "lesson-b1-work-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c067",
+  "exerciseId": "lesson-b1-work-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c068",
+  "exerciseId": "lesson-b1-work-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c069",
+  "exerciseId": "lesson-b1-health-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c070",
+  "exerciseId": "lesson-b1-health-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": true
+  },
+  "acceptable": false,
+  "unanimous": false
+ },
+ {
+  "id": "c071",
+  "exerciseId": "lesson-b1-health-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c072",
+  "exerciseId": "lesson-b1-health-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": true
+  },
+  "acceptable": false,
+  "unanimous": false
+ },
+ {
+  "id": "c073",
+  "exerciseId": "lesson-b1-transport-production",
+  "intent": "correct",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c074",
+  "exerciseId": "lesson-b1-transport-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c075",
+  "exerciseId": "lesson-b1-transport-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c076",
+  "exerciseId": "lesson-b1-transport-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c077",
+  "exerciseId": "lesson-b1-learning-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c078",
+  "exerciseId": "lesson-b1-learning-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c079",
+  "exerciseId": "lesson-b1-learning-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c080",
+  "exerciseId": "lesson-b1-learning-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c081",
+  "exerciseId": "lesson-b1-media-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c082",
+  "exerciseId": "lesson-b1-media-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c083",
+  "exerciseId": "lesson-b1-media-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c084",
+  "exerciseId": "lesson-b1-media-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": true
+  },
+  "acceptable": false,
+  "unanimous": false
+ },
+ {
+  "id": "c085",
+  "exerciseId": "lesson-b1-conflict-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c086",
+  "exerciseId": "lesson-b1-conflict-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c087",
+  "exerciseId": "lesson-b1-conflict-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c088",
+  "exerciseId": "lesson-b1-conflict-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c089",
+  "exerciseId": "lesson-b1-opinion-production",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c090",
+  "exerciseId": "lesson-b1-opinion-production",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c091",
+  "exerciseId": "lesson-b1-opinion-production",
+  "intent": "alternative",
+  "votes": {
+   "claude": false,
+   "gemini": true,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": false
+ },
+ {
+  "id": "c092",
+  "exerciseId": "lesson-b1-opinion-production",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c093",
+  "exerciseId": "lesson-b1-institutions-transfer",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c094",
+  "exerciseId": "lesson-b1-institutions-transfer",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c095",
+  "exerciseId": "lesson-b1-institutions-transfer",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c096",
+  "exerciseId": "lesson-b1-institutions-transfer",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c097",
+  "exerciseId": "lesson-b1-rights-transfer",
+  "intent": "correct",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c098",
+  "exerciseId": "lesson-b1-rights-transfer",
+  "intent": "target_error",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ },
+ {
+  "id": "c099",
+  "exerciseId": "lesson-b1-rights-transfer",
+  "intent": "alternative",
+  "votes": {
+   "claude": true,
+   "gemini": true,
+   "gpt": true
+  },
+  "acceptable": true,
+  "unanimous": true
+ },
+ {
+  "id": "c100",
+  "exerciseId": "lesson-b1-rights-transfer",
+  "intent": "near_miss",
+  "votes": {
+   "claude": false,
+   "gemini": false,
+   "gpt": false
+  },
+  "acceptable": false,
+  "unanimous": true
+ }
+]

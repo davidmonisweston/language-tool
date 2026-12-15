@@ -66,7 +66,7 @@ export const POST = withApiAuth<{ sessionId: string }>(async (request, { params,
         if (wsId) {
           await recordAiFeedback({
             writingSubmissionId: wsId,
-            model: MODELS.anthropicGrading,
+            model: result.gradingModel ?? MODELS.anthropicGrading,
             score: result.attempt.correctnessScore,
             feedbackJson: {
               hint: result.feedback.hint,

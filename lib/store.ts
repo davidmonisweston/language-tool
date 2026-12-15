@@ -169,7 +169,7 @@ export async function getAppStateForUser(userId: string): Promise<AppState> {
         .from("step_attempts")
         .select("id,lesson_attempt_id,user_id,step_id,attempt_number,user_response,deterministic_score,is_correct,created_at,error_tags")
         .eq("user_id", userId)
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: true }),
       db
         .from("profiles")
         .select("id,email,display_name,preferences")
@@ -591,12 +591,12 @@ export type ConsentRow = {
   granted: boolean;
 };
 
-/** Upsert consent rows for a user (one row per consent_type). Best-effort — never throws. */
-export async function writeUserConsents(userId: string, consents: ConsentRow[]): Promise<void> {
+/** Upsert consent rows for a user (one row per consent_type). Returns false if they did not save. */
+export async function writeUserConsents(userId: string, consents: ConsentRow[]): Promise<boolean> {
   try {
     const db = serviceClient();
     const now = new Date().toISOString();
-    await db.from("user_consents").upsert(
+    const { error } = await db.from("user_consents").upsert(
       consents.map((c) => ({
         user_id: userId,
         consent_type: c.type,
@@ -606,8 +606,11 @@ export async function writeUserConsents(userId: string, consents: ConsentRow[]):
       })),
       { onConflict: "user_id,consent_type" }
     );
-  } catch {
-    // Intentionally swallowed.
+    if (error) console.error(`[writeUserConsents] ${error.message}`);
+    return !error;
+  } catch (err) {
+    console.error("[writeUserConsents] failed:", err);
+    return false;
   }
 }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { submitLessonAttempt, computeMasteryUpdates } from "@/lib/logic";
+import { speechAudioIfConsented } from "@/lib/auth/consent";
 import {
   recordWritingSubmission,
   recordAiFeedback,
@@ -31,11 +32,15 @@ export const POST = withApiAuth<{ sessionId: string }>(async (request, { params,
       return badRequest("audio_too_large", "Audio submission is too long. Please record a shorter clip.");
     }
 
+    const speech = await speechAudioIfConsented(userId, audioBase64);
     const result = await submitLessonAttempt(
       sessionId,
-      { exerciseId, inputText, inputAudioUrl, audioBase64, latencyMs },
+      { exerciseId, inputText, inputAudioUrl, audioBase64: speech.audioBase64, latencyMs },
       { userId }
     );
+    if (speech.consentRequired) {
+      result.pronunciationError = "Pronunciation scoring needs your consent to process audio. You can turn on speech processing in Settings.";
+    }
 
     const exercise = initialState.exercises.find((e) => e.id === exerciseId);
 

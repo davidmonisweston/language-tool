@@ -59,6 +59,7 @@ export const conversation = {
   error: {
     realtimeError: "Realtime error",
     failedToStart: "Failed to start conversation",
+    consentRequired: "Conversation practice needs your consent to process audio. You can turn on speech processing in Settings, or skip this step.",
     gradingFailed: "Grading failed",
   },
 } as const;

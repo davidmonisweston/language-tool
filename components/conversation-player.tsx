@@ -280,6 +280,17 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
     setError("");
     setStatus("connecting");
     resetConversationRuntime();
+    // Check speech consent before asking for the microphone. If the check
+    // itself fails, carry on: the session route enforces consent anyway.
+    const consent = await fetch("/api/consent/speech")
+      .then((r) => (r.ok ? (r.json() as Promise<{ granted?: boolean }>) : null))
+      .catch(() => null);
+    if (consent && consent.granted === false) {
+      setConsentBlocked(true);
+      setError(t("error.consentRequired"));
+      setStatus("idle");
+      return;
+    }
     // navigator.mediaDevices is only defined in a secure context (HTTPS or
     // localhost). On a LAN IP, in an iframe without permission, or on older /
     // restrictive browsers (notably iOS Safari served over HTTP), it is
@@ -530,10 +541,17 @@ export function ConversationPlayer({ exercise, session, onFeedback, onSkip }: Pr
         </div>
       )}
 
-      {status === "idle" && (
-        <button className="button" type="button" onClick={startConversation}>
-          {t("button.start")}
-        </button>
+      {status === "idle" && !consentBlocked && (
+        <div className="row wrap">
+          <button className="button" type="button" onClick={startConversation}>
+            {t("button.start")}
+          </button>
+          {onSkip ? (
+            <button type="button" className="button secondary sm" onClick={onSkip}>
+              {t("button.skip")}
+            </button>
+          ) : null}
+        </div>
       )}
 
       {isDone && !grading && !feedbackReady && (

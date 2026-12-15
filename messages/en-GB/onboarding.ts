@@ -9,7 +9,7 @@ export const onboarding = {
   privacyLink: "Privacy Policy",
   aiProcessingLabel: "I consent to AI processing my written Dutch exercises to generate personalised feedback.",
   aiProcessingLink: "Learn more",
-  speechProcessingLabel: "I consent to pronunciation audio recordings being stored temporarily (30 days) for assessment.",
+  speechProcessingLabel: "I consent to my voice recordings being processed for speaking practice: OpenAI transcribes speech and runs conversation practice, and Microsoft Azure scores pronunciation. Recordings are kept for up to 30 days, then deleted.",
   researchLabel: "I consent to my anonymised learning data being used to improve Dutch language education research.",
   marketingLabel: "I’d like to receive occasional product updates and tips by email.",
   submitIdle: "Continue to {productName}",

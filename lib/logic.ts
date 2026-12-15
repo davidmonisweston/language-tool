@@ -1447,6 +1447,29 @@ function lessonReadiness(userBand: CEFRBand, lesson: Lesson, userOverride: boole
   return userBand === "B1 Bridge" || userBand === "A2 Consolidation" || userOverride;
 }
 
+/** Whether an attempt counts as right: the same rule for every label, colour and symbol. */
+export function attemptPassed(attempt: Pick<Attempt, "communicativeSuccess" | "correctnessScore">): boolean {
+  return attempt.communicativeSuccess && attempt.correctnessScore >= 0.8;
+}
+
+const byTime = (a: Attempt, b: Attempt) => a.createdAt.localeCompare(b.createdAt);
+
+/** The learner's latest attempt at a step in one session, whatever order attempts were loaded in. */
+export function latestAttemptFor(
+  attempts: Attempt[],
+  key: { userId: string; sessionId: string; exerciseId: string }
+): Attempt | undefined {
+  return attempts
+    .filter((a) => a.userId === key.userId && a.sessionId === key.sessionId && a.exerciseId === key.exerciseId)
+    .sort(byTime)
+    .at(-1);
+}
+
+/** The learner's five newest attempts, newest first. */
+export function recentAttemptsFor(attempts: Attempt[], userId: string): Attempt[] {
+  return attempts.filter((a) => a.userId === userId).sort(byTime).reverse().slice(0, 5);
+}
+
 export function computeDashboard(state: AppState, userId: string): DashboardData {
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error("User not found.");
@@ -1464,7 +1487,7 @@ export function computeDashboard(state: AppState, userId: string): DashboardData
     )
     .filter((text): text is string => text !== null)
     .slice(0, 3);
-  const recentAttempts = state.attempts.slice(-5);
+  const recentAttempts = recentAttemptsFor(state.attempts, userId);
   const completedLessons = state.lessonSessions.filter((session) => session.state === "completed").length;
   const skillBalance = {
     reading: state.lessons.filter((lesson) => lesson.targetSkills.includes("reading")).length,
@@ -2459,14 +2482,17 @@ export function computeAdvance(
   // retrieving from memory. On reading/comprehension steps the user rates reading
   // ease, not vocabulary recall, so we use autoGrade from attempt correctness instead.
   if (currentExercise && currentExercise.stepType !== "feedback" && currentExercise.stepType !== "instruct" && currentExercise.targetItemIds.length > 0) {
-    const lastAttempt = state.attempts.filter((a) => a.exerciseId === currentExercise.id).slice(-1)[0];
-    const autoGradeValue: FSRSGrade = lastAttempt
-      ? autoGrade(lastAttempt.communicativeSuccess, lastAttempt.correctnessScore)
-      : 3;
-    const effectiveGrade: FSRSGrade = (grade !== undefined && SELF_RATING_STEP_TYPES.has(currentExercise.stepType))
+    const lastAttempt = latestAttemptFor(state.attempts, { userId, sessionId, exerciseId: currentExercise.id });
+    const selfRated = grade !== undefined && SELF_RATING_STEP_TYPES.has(currentExercise.stepType);
+    // No attempt in this session (a skipped step) and no self-rating: no evidence, no review update.
+    const effectiveGrade: FSRSGrade | undefined = selfRated
       ? grade
-      : autoGradeValue;
-    currentExercise.targetItemIds.forEach((itemId) => updateReviewForItem(state, itemId, effectiveGrade, userId));
+      : lastAttempt
+        ? autoGrade(lastAttempt.communicativeSuccess, lastAttempt.correctnessScore)
+        : undefined;
+    if (effectiveGrade !== undefined) {
+      currentExercise.targetItemIds.forEach((itemId) => updateReviewForItem(state, itemId, effectiveGrade, userId));
+    }
   }
 
   if (

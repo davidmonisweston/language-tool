@@ -100,6 +100,13 @@ describe("diagnoseAttempt", () => {
   it("names each mistake in words, not by its internal tag", () => {
     const r = diagnoseAttempt({ ...base, text: "ik woon hier voor twee jaar", stepType: "production", userId: "u1", priorAttempts: [],
       skillLabels: { "nl.lexis.chunks.al_duration": "Saying how long" } });
+    expect(r.focus[0].label).toBe("al … jaar for how long");
+  });
+
+  it("falls back to the skill's name for an entry without a rule name", () => {
+    const entry = { ...misconceptions.find((m) => m.id === "nl.transfer.en.voor_duration")!, rule: undefined };
+    const r = diagnoseAttempt({ ...base, misconceptions: [entry], text: "ik woon hier voor twee jaar", stepType: "production", userId: "u1", priorAttempts: [],
+      skillLabels: { "nl.lexis.chunks.al_duration": "Saying how long" } });
     expect(r.focus[0].label).toBe("Saying how long");
   });
 
@@ -151,5 +158,41 @@ describe("lesson relevance (review 2026-12-13: no lesson skill matched any libra
       scenarioRequiredSkills: lessonSkillIds(lesson, initialState.grammarPatterns),
     });
     expect(r.focus[0].misconceptionId).toBe("nl.transfer.en.no_inversion_after_adverb");
+  });
+});
+
+describe("repeat counting (review 2026-12-13: retries inflated the count)", () => {
+  it("counts retries of the same step once, and the current step not at all", () => {
+    const id = "nl.transfer.en.voor_duration";
+    const r = diagnoseAttempt({
+      text: "ik werk hier voor drie jaar", stepType: "production", userId: "u1", cefrBand: "B1 Bridge",
+      misconceptions, scenarioRequiredSkills: [], sessionId: "s2", exerciseId: "ex1",
+      priorAttempts: [
+        { userId: "u1", errorTags: [id], sessionId: "s1", exerciseId: "ex1" },
+        { userId: "u1", errorTags: [id], sessionId: "s1", exerciseId: "ex1" },
+        { userId: "u1", errorTags: [id], sessionId: "s1", exerciseId: "ex2" },
+        { userId: "u1", errorTags: [id], sessionId: "s2", exerciseId: "ex1" },
+      ],
+    });
+    expect(r.focus[0].timesSeenBefore).toBe(2);
+  });
+});
+
+describe("rule names on the feedback card (walk 2026-12-13: skill names were written for teachers)", () => {
+  it("every library entry has a short learner-facing rule name", () => {
+    for (const m of misconceptions) {
+      expect(m.rule, m.id).toBeTruthy();
+      expect(m.rule!.length, m.id).toBeLessThanOrEqual(45);
+      expect(m.rule, m.id).not.toMatch(/fronted|inflection|construction|existential|chunk|aspect/i);
+    }
+  });
+
+  it("the card names the mistake by its rule, not its skill", () => {
+    const r = diagnoseAttempt({
+      text: "Gisteren ik ben naar huis gefietst", stepType: "production", userId: "u1", cefrBand: "B1 Bridge",
+      misconceptions, priorAttempts: [], scenarioRequiredSkills: [],
+      skillLabels: { "nl.grammar.word_order.inversion": "Subject–verb inversion after fronted element" },
+    });
+    expect(r.focus[0].label).toBe("Verb second after a time word");
   });
 });

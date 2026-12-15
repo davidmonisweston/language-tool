@@ -22,6 +22,8 @@ export interface DetectedIssue {
   label?: string;
   /** How many earlier attempts by this learner showed the same mistake. */
   timesSeenBefore?: number;
+  /** The learner's words that matched (deterministic only). */
+  matchedText?: string;
 }
 
 export interface LLMDiagnosticOutput {

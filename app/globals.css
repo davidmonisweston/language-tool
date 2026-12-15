@@ -605,6 +605,7 @@ img { max-width: 100%; }
 }
 .feedback-edits ins { color: #176443; text-decoration: none; font-weight: 800; }
 .feedback-edits span { color: var(--muted); margin: 0 4px; }
+.feedback-edits .feedback-rule { display: block; margin: 0; font-size: .85rem; }
 .feedback-rating {
   border-top: 1px solid var(--border);
   margin-top: 6px;

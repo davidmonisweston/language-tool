@@ -9,6 +9,8 @@ export const DIAGNOSED_STEP_TYPES: readonly string[] = ["production", "transfer"
 export interface PriorAttempt {
   userId: string;
   errorTags?: string[];
+  sessionId?: string;
+  exerciseId?: string;
 }
 
 export interface AttemptDiagnosis {
@@ -30,6 +32,9 @@ export function diagnoseAttempt(input: {
   misconceptions: Misconception[];
   priorAttempts: PriorAttempt[];
   scenarioRequiredSkills: string[];
+  /** The current step, so its retries aren't counted as repeats. */
+  sessionId?: string;
+  exerciseId?: string;
   /** The step asks for formal register (u), so je/jij counts as a mistake. */
   formal?: boolean;
   /** Skill id → learner-facing name, shown as the mistake's title. */
@@ -43,11 +48,18 @@ export function diagnoseAttempt(input: {
   const issues = runDeterministicChecks(input.text, library);
   if (issues.length === 0) return { errorTags: [], focus: [] };
 
-  const seen = new Map<string, number>();
-  for (const a of input.priorAttempts) {
-    if (a.userId !== input.userId) continue;
-    for (const tag of new Set(a.errorTags ?? [])) seen.set(tag, (seen.get(tag) ?? 0) + 1);
-  }
+  // One count per step attempted (retries of a step count once), and none for
+  // earlier tries at the step being answered now.
+  const stepKey = (a: { sessionId?: string; exerciseId?: string }) => `${a.sessionId ?? ""}|${a.exerciseId ?? ""}`;
+  const current = input.sessionId && input.exerciseId ? stepKey(input) : null;
+  const stepsWith = new Map<string, Set<string>>();
+  input.priorAttempts.forEach((a, i) => {
+    if (a.userId !== input.userId) return;
+    const key = a.sessionId && a.exerciseId ? stepKey(a) : `#${i}`;
+    if (key === current) return;
+    for (const tag of a.errorTags ?? []) stepsWith.set(tag, (stepsWith.get(tag) ?? new Set()).add(key));
+  });
+  const seen = new Map([...stepsWith].map(([tag, steps]) => [tag, steps.size]));
   const bySkill = new Map<string, number>();
   for (const m of input.misconceptions) {
     const n = seen.get(m.id);
@@ -58,7 +70,8 @@ export function diagnoseAttempt(input: {
   const withHistory = issues.map((i) => ({
     ...i,
     timesSeenBefore: seen.get(i.misconceptionId ?? "") ?? 0,
-    ...(input.skillLabels?.[i.skillId] ? { label: input.skillLabels[i.skillId] } : {}),
+    // The entry's own rule name is written for learners; the skill name is the fallback.
+    ...(!i.label && input.skillLabels?.[i.skillId] ? { label: input.skillLabels[i.skillId] } : {}),
   }));
   const focus = prioritiseIssues(withHistory, {
     scenarioRequiredSkills: input.scenarioRequiredSkills,

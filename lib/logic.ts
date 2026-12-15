@@ -2416,6 +2416,8 @@ export async function submitLessonAttempt(
       cefrBand: lesson?.cefrBand ?? "A2 Consolidation",
       misconceptions: initialState.misconceptions,
       priorAttempts: state.attempts,
+      sessionId: attempt.sessionId,
+      exerciseId: attempt.exerciseId,
       scenarioRequiredSkills: lesson ? lessonSkillIds(lesson, initialState.grammarPatterns) : [],
       formal: lesson?.grammarPatternIds.includes("gp-u-register") ?? false,
       skillLabels: Object.fromEntries(initialState.skills.map((sk) => [sk.id, sk.label])),

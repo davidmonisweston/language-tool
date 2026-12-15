@@ -23,7 +23,7 @@ const STEP_DOT_MODIFIER = { done: " done", active: " active", base: "" } as cons
 // language from the loaded lesson and pick the correct profile.
 const VOICE_PROFILE = VOICE_DEFAULTS[DEFAULT_LANGUAGE_ID];
 import { TermChips } from "@/components/term-chips";
-import { RepairSequence } from "@/components/repair-sequence";
+import { buildFeedbackCard } from "@/lib/feedback-card";
 import type { DetectedIssue } from "@/lib/diagnostics/types";
 
 function CorrectedWord({ original, suggestion }: { original: string; suggestion: string }) {
@@ -443,7 +443,6 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       : null;
   const [feedback, setFeedback] = useState<FeedbackEvent | null>(null);
   const [diagnosticFocus, setDiagnosticFocus] = useState<DetectedIssue[]>([]);
-  const [repairHasRetried, setRepairHasRetried] = useState(false);
   const [pronunciationResult, setPronunciationResult] = useState<PronunciationResult | null>(null);
   const [pronunciationError, setPronunciationError] = useState<string | null>(null);
   const [audioTranscript, setAudioTranscript] = useState<string | null>(null);
@@ -578,7 +577,6 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     setPronunciationError(null);
     setAudioTranscript(null);
     setDiagnosticFocus([]);
-    setRepairHasRetried(false);
     if (sliceAudioRef.current) {
       sliceAudioRef.current.pause();
       sliceAudioRef.current = null;
@@ -893,7 +891,6 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
       setLastSubmittedInput(finalInputText);
       setAudioTranscript(answerMode === "audio" ? finalInputText : null);
       setDiagnosticFocus(Array.isArray(data.diagnosticFocus) ? data.diagnosticFocus : []);
-      setRepairHasRetried(false);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       setClientError(message === "Failed to fetch"
@@ -967,12 +964,6 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     clearAudioState();
     setClientError("");
     setDiagnosticFocus([]);
-    setRepairHasRetried(false);
-  }
-
-  function handleRepairRetry() {
-    setRepairHasRetried(true);
-    handleRetry();
   }
 
   async function handleExplainFeedback(question?: string) {
@@ -1290,22 +1281,34 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
     );
   }
 
-  function renderAnnotatedFeedback(feedbackEvent: FeedbackEvent) {
-    const ann = feedbackEvent.annotatedAnswer;
-    if (!ann) return null;
-    const hasIssues = ann.spans.some((s) => s.status === "issue");
-    if (!hasIssues) return null;
-
+  // One card for every fix: the AI's corrections, with the mistake library's
+  // rule name and repeat count where it recognises the same mistake.
+  function renderFeedbackFixes(feedbackEvent: FeedbackEvent) {
+    const edits = (feedbackEvent.annotatedAnswer?.spans ?? [])
+      .filter((s) => s.status === "issue" && s.suggestion)
+      .map((s) => ({ said: s.text, better: s.suggestion! }));
+    const diagnosed = currentExercise.stepType === "production" || currentExercise.stepType === "transfer";
+    const card = buildFeedbackCard({ retryRequested: feedbackEvent.retryRequested, edits, focus: diagnosed ? diagnosticFocus : [] });
+    if (card.fixes.length === 0) return null;
     return (
-      <ul className="feedback-edits" aria-label={t("feedback.answerWithCorrections")}>
-        {ann.spans.map((span, i) => span.status === "issue" && span.suggestion ? (
-          <li key={i} aria-label={t("feedback.correction", { from: span.text, to: span.suggestion })}>
-            <del lang="nl">{span.text}</del>
-            <span aria-hidden="true"> → </span>
-            <CorrectedWord original={span.text} suggestion={span.suggestion} />
-          </li>
-        ) : null)}
-      </ul>
+      <>
+        {!card.fixes[0].required && <p className="small muted" style={{ margin: 0 }}>{t("feedback.optionalFixes")}</p>}
+        <ul className="feedback-edits" aria-label={t("feedback.answerWithCorrections")}>
+          {card.fixes.map((fix, i) => (
+            <li key={i} aria-label={fix.better ? t("feedback.correction", { from: fix.said, to: fix.better }) : undefined}>
+              <del lang="nl">{fix.said}</del>
+              {fix.better ? <><span aria-hidden="true"> → </span><CorrectedWord original={fix.said} suggestion={fix.better} /></> : null}
+              {fix.rule || fix.tip || fix.seenBefore ? (
+                <span className="feedback-rule small muted">
+                  {[fix.rule, fix.tip].filter(Boolean).join(": ")}
+                  {fix.seenBefore ? <> · {t("feedback.seenBefore", { count: fix.seenBefore })}</> : null}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {card.moreCount > 0 && <p className="small muted" style={{ margin: 0 }}>{t("feedback.moreFixes", { count: card.moreCount })}</p>}
+      </>
     );
   }
 
@@ -1792,7 +1795,7 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               <p style={{ margin: 0 }}>{audioTranscript}</p>
             </div>
           ) : null}
-          {renderAnnotatedFeedback(feedback)}
+          {renderFeedbackFixes(feedback)}
           {pronunciationResult ? renderPronunciationFeedback(pronunciationResult) : null}
           {!pronunciationResult && pronunciationError ? (
             <div className="card" style={{ padding: 12, boxShadow: "none", background: "var(--panel-strong)", border: "1px solid var(--border)" }}>
@@ -1810,17 +1813,6 @@ export function LessonPlayer({ lesson, session, exercises, languageItems }: Prop
               {renderMarkdown(explanation)}
             </details>
           ) : <p>{renderInline(explanation.replace(/\\n/g, "\n"))}</p>)}
-          {diagnosticFocus.length > 0 && (currentExercise.stepType === "production" || currentExercise.stepType === "transfer") ? (
-            <div style={{ marginTop: 8 }}>
-              <RepairSequence
-                issues={diagnosticFocus}
-                onRetry={handleRepairRetry}
-                onRevealModel={handleAdvance}
-                naturalModel={feedback.modelAnswer}
-                hasRetried={repairHasRetried}
-              />
-            </div>
-          ) : null}
           {currentExercise.stepType !== "feedback" && !isCleanSuccess(feedback) && (currentExercise.exampleAnswer || currentExercise.expectedOutputs[0]) && (
             <details className="feedback-model">
               <summary>{t("feedback.showModel")}</summary>
